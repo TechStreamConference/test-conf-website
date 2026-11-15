@@ -17,10 +17,8 @@
     }
     const { languageTag }: Props = $props();
 
-    // Whether `languageTag` is such a fallback. A page sets this via its own page data (not a prop, so it
-    // does not have to be threaded through every layout component), once it knows its own backend call
-    // fell back. We cannot tell a real `en` choice apart from a fallback to `en` by the tag value alone, so
-    // this has to be an explicit flag rather than something guessed from `languageTag` itself.
+    // True if `languageTag` is a fallback.
+    // We need this because a real choice of `en` looks the same as a fallback to `en`.
     const isLanguageFallback = $derived(page.data.isLanguageFallback ?? false);
 
     // No option is marked as selected for a fallback, since the visitor did not actually choose it.
