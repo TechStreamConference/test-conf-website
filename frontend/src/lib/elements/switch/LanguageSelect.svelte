@@ -4,7 +4,7 @@
 
     import type { SwitchItem } from '$lib/elements/switch/switch-item';
     import { i18n } from '$lib/helper/translate';
-    import { languageTagToFlagCountryCode } from '$lib/helper/language-flag';
+    import { normalizeLanguageTag } from '$lib/helper/translate';
     import { nativeLanguageName } from '$lib/helper/language-flag';
     import { withLanguagePrefix } from '$lib/helper/language-url';
     import Switch from '$lib/elements/switch/Switch.svelte';
@@ -58,16 +58,20 @@
 </script>
 
 {#snippet flagIcon(tag: string)}
-    {@const code = languageTagToFlagCountryCode(tag)}
-    <span class:fi={true} class:fi-de={code === 'de'} class:fi-gb={code === 'gb'} aria-hidden="true"
+    {@const normalized = normalizeLanguageTag(tag)}
+    <span
+        class:fi={true}
+        class:fi-de={normalized === 'de'}
+        class:fi-gb={normalized === 'en'}
+        aria-hidden="true"
     ></span>
 {/snippet}
 {#snippet triggerIcon()}
-    {@const code = languageTagToFlagCountryCode(selectedLanguageTag ?? languageTag)}
+    {@const normalized = normalizeLanguageTag(selectedLanguageTag ?? languageTag)}
     <span
         class:fi={true}
-        class:fi-de={code === 'de'}
-        class:fi-gb={code === 'gb'}
+        class:fi-de={normalized === 'de'}
+        class:fi-gb={normalized === 'en'}
         class:trigger-flag={true}
         aria-hidden="true"
     ></span>
