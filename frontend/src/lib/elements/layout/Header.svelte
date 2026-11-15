@@ -188,7 +188,7 @@
 
     .controls {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         justify-content: center;
         gap: 0.5rem;
     }
