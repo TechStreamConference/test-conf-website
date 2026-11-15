@@ -13,11 +13,34 @@
     const { items, selected, onSelect, triggerIcon, 'aria-label': ariaLabel }: Props = $props();
 
     let isOpen: boolean = $state(false);
+    let details: HTMLDetailsElement | undefined = $state(undefined);
     let options: HTMLDivElement | undefined = $state(undefined);
 
+    // Closes the options when a click lands outside of them. Plain `click`, not `pointerdown`/capturing, so
+    // the click still reaches whatever it actually hit.
+    $effect(() => {
+        if (!isOpen) {
+            return;
+        }
+
+        /**
+         * @brief Closes the options if the click was outside of them.
+         * @param event the document's click event.
+         */
+        function handleOutsideClick(event: MouseEvent): void {
+            if (event.target instanceof Node && !details?.contains(event.target)) {
+                isOpen = false;
+            }
+        }
+
+        document.addEventListener('click', handleOutsideClick);
+        return () => document.removeEventListener('click', handleOutsideClick);
+    });
+
     /**
-     * @brief Scrolls the open options into view. On small screens they open below the trigger and push the
-     * content down, so a scrollable parent does not clip them.
+     * @brief Scrolls the open options into view. They always open below the trigger.
+     * On small screens, that is more likely to push them past the bottom of the screen.
+     * So a scroll is triggert to move that back into the screen.
      * @param event the toggle event of the `<details>` element.
      */
     function handleToggle(event: Event): void {
@@ -37,7 +60,7 @@
     }
 </script>
 
-<details bind:open={isOpen} ontoggle={handleToggle}>
+<details bind:this={details} bind:open={isOpen} ontoggle={handleToggle}>
     <summary aria-label={ariaLabel}>
         {@render triggerIcon()}
     </summary>
