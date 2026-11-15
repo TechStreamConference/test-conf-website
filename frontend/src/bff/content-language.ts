@@ -1,6 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 
 import { getLanguageCookie } from '$lib/helper/language-cookie.server';
+import { stripLanguagePrefix } from '$lib/helper/language-url';
 
 // Mirrors `SESSION_COOKIE_NAME` in the backend's `session.py`.
 const SESSION_COOKIE_NAME = '__Host-session';
@@ -15,6 +16,9 @@ const SESSION_COOKIE_NAME = '__Host-session';
  * It does not have to be one of this site's UI languages: the backend falls back gracefully if it has no
  * content for it.
  *
+ * This function reads `event.url.pathname` directly. SvelteKit only reruns `load` on navigation, including
+ * the browser back and forward buttons, when `load` reads a changed `url` property itself.
+ *
  * @param event the request event
  * @returns the chosen language, or undefined if the backend negotiates the language
  */
@@ -22,7 +26,8 @@ export function getExplicitLanguage(event: RequestEvent): string | undefined {
     if (event.cookies.get(SESSION_COOKIE_NAME) !== undefined) {
         return undefined;
     }
-    return event.locals.urlLanguageTag ?? getLanguageCookie(event.cookies);
+    const urlLanguageTag = stripLanguagePrefix(event.url.pathname).languageCode;
+    return urlLanguageTag ?? getLanguageCookie(event.cookies);
 }
 
 /**

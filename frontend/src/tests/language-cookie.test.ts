@@ -23,10 +23,11 @@ function createCookies(values: Record<string, string> = {}): Cookies {
 }
 
 function createRequestEvent(cookies: Cookies, urlLanguageTag?: string): RequestEvent {
+    const pathname = urlLanguageTag === undefined ? '/imprint' : `/${urlLanguageTag}/imprint`;
     return {
         cookies,
         setHeaders: vi.fn(),
-        locals: { urlLanguageTag }
+        url: new URL(pathname, 'https://example.com')
     } as unknown as RequestEvent;
 }
 

@@ -25,7 +25,7 @@ vi.mock('$gen/sdk.gen', () => ({
 function createRequestEvent(cookies: Record<string, string>): RequestEvent {
     return {
         cookies: { get: (name: string) => cookies[name] },
-        locals: { urlLanguageTag: undefined }
+        url: new URL('/imprint', 'https://example.com')
     } as unknown as RequestEvent;
 }
 
