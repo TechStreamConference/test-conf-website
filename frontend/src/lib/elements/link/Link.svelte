@@ -6,8 +6,7 @@
 
     import { DEFAULT_LINK_TARGET } from '$lib/helper/link-options';
     import { getRel } from '$lib/helper/link-options';
-    import { stripLanguagePrefix } from '$lib/helper/language-url';
-    import { withLanguagePrefix } from '$lib/helper/language-url';
+    import { localizeHref } from '$lib/helper/language-url';
     import { LinkTarget } from '$lib/helper/link-options';
     import { LinkVariant } from '$lib/helper/link-options';
     import '$lib/styles/hover.css';
@@ -29,16 +28,7 @@
         ...rest
     }: Props = $props();
 
-    // Keeps the current URL's language prefix (e.g. `/de`) on an internal link, so navigating stays in the
-    // same language. An external link (not starting with `/`) is left alone, and nothing is injected if
-    // the current URL has no language prefix either.
-    const localizedHref: string = $derived.by(() => {
-        if (!href.startsWith('/')) {
-            return href;
-        }
-        const { languageCode } = stripLanguagePrefix(page.url.pathname);
-        return languageCode === undefined ? href : withLanguagePrefix(href, languageCode);
-    });
+    const localizedHref: string = $derived(localizeHref(href, page.url.pathname));
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -->

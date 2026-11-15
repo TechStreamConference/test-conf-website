@@ -31,3 +31,19 @@ export function withLanguagePrefix(pathname: string, languageTag: string): strin
     const { rest } = stripLanguagePrefix(pathname);
     return rest === '' ? `/${languageTag}` : `/${languageTag}/${rest}`;
 }
+
+/**
+ * @brief Keeps the current path's language prefix (e.g. `/de`) on an internal link.
+ *  An external link (not starting with `/`) is left alone.
+ * Also nothing is injected if the current path has no language prefix either.
+ * @param href the link's own href.
+ * @param pathname the current path.
+ * @returns `href` with the current path's language prefix, unless `href` is external or there is none.
+ */
+export function localizeHref(href: string, pathname: string): string {
+    if (!href.startsWith('/')) {
+        return href;
+    }
+    const { languageCode } = stripLanguagePrefix(pathname);
+    return languageCode === undefined ? href : withLanguagePrefix(href, languageCode);
+}

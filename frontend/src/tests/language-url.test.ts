@@ -2,6 +2,7 @@ import { describe } from 'vitest';
 import { expect } from 'vitest';
 import { it } from 'vitest';
 
+import { localizeHref } from '$lib/helper/language-url';
 import { stripLanguagePrefix } from '$lib/helper/language-url';
 import { withLanguagePrefix } from '$lib/helper/language-url';
 
@@ -40,5 +41,19 @@ describe('withLanguagePrefix', () => {
     it('replaces an existing language prefix instead of stacking another one', () => {
         expect(withLanguagePrefix('/de/imprint', 'en')).toBe('/en/imprint');
         expect(withLanguagePrefix('/fr/imprint', 'de')).toBe('/de/imprint');
+    });
+});
+
+describe('localizeHref', () => {
+    it('adds the current path’s language prefix to an internal href', () => {
+        expect(localizeHref('/events', '/de/imprint')).toBe('/de/events');
+    });
+
+    it('leaves an internal href unchanged without a language prefix on the current path', () => {
+        expect(localizeHref('/events', '/imprint')).toBe('/events');
+    });
+
+    it('leaves an external href alone, even with a language prefix on the current path', () => {
+        expect(localizeHref('https://example.com', '/de/imprint')).toBe('https://example.com');
     });
 });
