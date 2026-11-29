@@ -7,6 +7,7 @@ from sqlmodel import SQLModel
 from alembic import context
 from backend.config import SETTINGS
 from backend.models import tables  # type: ignore[reportUnusedImport]  # noqa: F401
+from backend.view_migrations import register_alembic_comparators
 
 config = context.config
 
@@ -14,6 +15,9 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 target_metadata = SQLModel.metadata
+
+# Lets autogenerate compare the views, functions and triggers of versioned entities.
+register_alembic_comparators()
 
 
 def run_migrations_offline() -> None:
