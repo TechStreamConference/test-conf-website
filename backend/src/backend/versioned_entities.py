@@ -298,6 +298,10 @@ class VersionedEntity:
             metadata,
         )
         self.child_tables: Final = {child.name: self._child_table(child, metadata) for child in children}
+        # The definitions of the child tables, by name.
+        self.children: Final = {child.name: child for child in children}
+        # The names of the columns of the revision table that are neither fields nor generated.
+        self.extra_column_names: Final = tuple(column.name for column in columns)
 
         make_append_only(self.revision_table)
         for table in self.child_tables.values():
