@@ -91,3 +91,7 @@ Use American English everywhere: in identifiers, comments, docstrings, test IDs,
 
 - Run `uv run poe check` for formatting, linting, and type checking.
 - Run `uv run poe test` when the required local integration services are available.
+
+## Pull requests
+
+- Open pull requests as drafts. Open a pull request that is ready for review only if you were explicitly granted an exception.
