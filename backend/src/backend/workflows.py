@@ -7,6 +7,8 @@ from typing import NamedTuple
 from typing import final
 
 
+# WARNING: Changing the `RevisionState` enum requires also creating a database
+#          migration to update the check constraints in the database.
 @final
 class RevisionState(StrEnum):
     """The workflow state of a revision."""
@@ -19,6 +21,8 @@ class RevisionState(StrEnum):
     REMOVED = auto()
 
 
+# WARNING: Changing the `RevisionAction` enum requires also creating a database
+#          migration to update the check constraints in the database.
 @final
 class RevisionAction(StrEnum):
     """What a revision did to its entity."""
