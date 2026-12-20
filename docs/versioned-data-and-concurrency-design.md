@@ -46,11 +46,11 @@ Rules:
 
 - We only add revisions. We never change or delete them. The only exception is anonymizing personal data after an erasure request (section 8). Every change of content and every change of state adds a new revision, even if the data stays the same. A change of state copies the data of the previous revision, including its child rows, such as translations.
 - An edit that changes neither the data (including child rows) nor the state does not add a revision. The backend compares the edit with the latest revision. If nothing changed, it returns the current state with the same `ETag` (section 7). Without this check, saving a form without changes, or sending the same data twice, would add copies to the history. It would also increase the token and cause conflicts for other users. The frontend can't prevent this, because the backend can't rely on its clients. The comparison uses normalized values, so a different order of child rows is not a change. The backend only compares with the latest revision, so going back to the content of an older revision is a real change.
-- A database trigger rejects `UPDATE` and `DELETE` on revision tables. The anonymization after an erasure request bypasses it on purpose (section 8).
+- Database triggers reject `UPDATE`, `DELETE` and `TRUNCATE` on revision tables and their child tables. The anonymization after an erasure request bypasses it on purpose (section 8).
 - Revision numbers count up per entity and start at 1. We never reuse them.
 - The identity table does not point to the current revision. Queries find the current state (section 4).
 - Sometimes the identity is already a row in another table, such as a user or an account. In that case, we don't create an identity table. The revisions point to that row directly.
-- Some tables only get new rows but are not versioned entities, such as the table that marks registration tokens as used. They also get the trigger that rejects `UPDATE` and `DELETE`.
+- Some tables only get new rows but are not versioned entities, such as the table that marks registration tokens as used. They also get the triggers that reject `UPDATE`, `DELETE` and `TRUNCATE`.
 
 ### Translations and other child tables
 
@@ -177,7 +177,7 @@ talk: Final = VersionedEntity(
 )
 ```
 
-The fields are a Pydantic model, so they are typed. The code derives the column types from the field types and their constraints. For example, a `str` with a maximum length becomes a `VARCHAR` with that length, and a `str` without one becomes `TEXT`.
+The fields are a Pydantic model, so they are typed. The code derives the column types from the field types and their constraints. For example, a `str` with a maximum length becomes a `VARCHAR` with that length, and a `str` without one becomes `TEXT`. Enums, including `state` and `action`, become a `VARCHAR` with a check constraint instead of a PostgreSQL enum type, so that several tables can use the same enum.
 
 The entity name is singular. Table and view names are plural, like all our other tables: `talk_identities`, `talk_revisions`, `talks` and `talk_history`. If adding an "s" doesn't give the right plural, the definition can set the plural.
 
@@ -190,13 +190,13 @@ Besides the fields and the workflow, a definition can:
 From the definition, the code creates:
 
 - the identity table and the revision table as SQLAlchemy tables,
-- their constraints and indexes, including the trigger that rejects `UPDATE` and `DELETE`,
+- their constraints and indexes, including the triggers that reject `UPDATE`, `DELETE` and `TRUNCATE`,
 - the check that compares an edit with the latest revision (section 2),
 - the two views of section 4,
 - a query helper that returns the latest revision number, which is the version token (section 7),
 - the workflow rules: the allowed changes of state and the public states.
 
-Alembic still runs the migrations. An existing extension, such as `sqlalchemy-declarative-extensions`, adds migration support for views, so autogenerate notices when a view changes. Our own code stays small and only generates the schema. It is not a migration framework.
+Alembic still runs the migrations. The extension `sqlalchemy-declarative-extensions` adds migration support for functions and triggers. A small comparator of our own adds it for views, so autogenerate notices when a view changes. It also orders the operations of a migration: PostgreSQL doesn't allow changing or dropping a column that a view uses, and a view can't use a column before it exists. So a migration first drops the changed views and the views of changed tables, then changes the tables, and at the end creates the triggers and the views. Our own code stays small and only generates the schema. It is not a migration framework.
 
 ## 6. Design principles
 
