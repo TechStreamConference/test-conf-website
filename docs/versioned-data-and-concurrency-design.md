@@ -45,7 +45,7 @@ Each revision contains:
 Rules:
 
 - We only add revisions. We never change or delete them. The only exception is anonymizing personal data after an erasure request (section 8). Every change of content and every change of state adds a new revision, even if the data stays the same. A change of state copies the data of the previous revision, including its child rows, such as translations.
-- An edit that changes neither the data (including child rows) nor the state does not add a revision. The backend compares the edit with the latest revision. If nothing changed, it returns the current state with the same `ETag` (section 7). Without this check, saving a form without changes, or sending the same data twice, would add copies to the history. It would also increase the token and cause conflicts for other users. The frontend can't prevent this, because the backend can't rely on its clients. The comparison uses normalized values, so a different order of child rows is not a change. The backend only compares with the latest revision, so going back to the content of an older revision is a real change.
+- An edit that changes neither the data (including child rows) nor the state does not add a revision. The backend compares the edit with the latest revision. If nothing changed, it returns the current state with the same `ETag` (section 7). Without this check, saving a form without changes, or sending the same data twice, would add copies to the history. It would also increase the token and cause conflicts for other users. The frontend can't prevent this, because the backend can't rely on its clients. The comparison uses normalized values, so a different order of child rows is not a change. The backend only compares with the latest revision, so going back to the content of an older revision is a real change. A request that repeats the current state, such as rejecting an already rejected change twice, is no error, even if the workflow doesn't allow a change from that state to itself.
 - Database triggers reject `UPDATE`, `DELETE` and `TRUNCATE` on revision tables and their child tables. The anonymization after an erasure request bypasses it on purpose (section 8).
 - Revision numbers count up per entity and start at 1. We never reuse them.
 - The identity table does not point to the current revision. Queries find the current state (section 4).
@@ -181,6 +181,8 @@ The fields are a Pydantic model, so they are typed. The code derives the column 
 
 The entity name is singular. Table and view names are plural, like all our other tables: `talk_identities`, `talk_revisions`, `talks` and `talk_history`. If adding an "s" doesn't give the right plural, the definition can set the plural.
 
+Shared code (`backend.revisions.add_revision`) writes the revisions of every entity. It assigns the next revision number, rejects changes of state that the workflow doesn't allow, copies the content on a change of state, and compares an edit with the latest revision (sections 2 and 3).
+
 Besides the fields and the workflow, a definition can:
 
 - use an existing table as the identity (section 2), or set the natural key of the generated identity table,
@@ -191,7 +193,6 @@ From the definition, the code creates:
 
 - the identity table and the revision table as SQLAlchemy tables,
 - their constraints and indexes, including the triggers that reject `UPDATE`, `DELETE` and `TRUNCATE`,
-- the check that compares an edit with the latest revision (section 2),
 - the two views of section 4,
 - a query helper that returns the latest revision number, which is the version token (section 7),
 - the workflow rules: the allowed changes of state and the public states.
