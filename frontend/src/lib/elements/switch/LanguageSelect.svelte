@@ -4,9 +4,10 @@
 
     import type { SwitchItem } from '$lib/elements/switch/switch-item';
     import { i18n } from '$lib/helper/translate';
-    import { normalizeLanguageTag } from '$lib/helper/translate';
+    import { flagCodesForLanguage } from '$lib/helper/language-flag';
     import { nativeLanguageName } from '$lib/helper/language-flag';
     import { withLanguagePrefix } from '$lib/helper/language-url';
+    import Flag from '$lib/elements/img/Flag.svelte';
     import Switch from '$lib/elements/switch/Switch.svelte';
 
     import { locales } from '$paraglide/runtime';
@@ -58,23 +59,12 @@
 </script>
 
 {#snippet flagIcon(tag: string)}
-    {@const normalized = normalizeLanguageTag(tag)}
-    <span
-        class:fi={true}
-        class:fi-de={normalized === 'de'}
-        class:fi-gb={normalized === 'en'}
-        aria-hidden="true"
-    ></span>
+    {@const flag = flagCodesForLanguage(tag)}
+    <Flag primary={flag.primary} secondary={flag.secondary} />
 {/snippet}
 {#snippet triggerIcon()}
-    {@const normalized = normalizeLanguageTag(selectedLanguageTag ?? languageTag)}
-    <span
-        class:fi={true}
-        class:fi-de={normalized === 'de'}
-        class:fi-gb={normalized === 'en'}
-        class:trigger-flag={true}
-        aria-hidden="true"
-    ></span>
+    {@const flag = flagCodesForLanguage(selectedLanguageTag ?? languageTag)}
+    <Flag primary={flag.primary} secondary={flag.secondary} trigger={true} />
 {/snippet}
 
 <Switch
@@ -84,10 +74,3 @@
     {triggerIcon}
     aria-label={i18n(m.global_languageSelect_aria, languageTag)}
 />
-
-<style>
-    .trigger-flag {
-        border-radius: var(--border-radius);
-        font-size: 1.4rem;
-    }
-</style>

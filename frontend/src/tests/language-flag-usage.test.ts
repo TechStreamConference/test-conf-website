@@ -5,75 +5,77 @@ import { describe } from 'vitest';
 import { expect } from 'vitest';
 import { it } from 'vitest';
 
+import { flagCodesForLanguage } from '$lib/helper/language-flag';
+
 import { locales } from '$paraglide/runtime';
 
-const LANGUAGE_SELECT_FILE = path.resolve(
-    import.meta.dirname,
-    '../lib/elements/switch/LanguageSelect.svelte'
-);
+const FLAG_FILE = path.resolve(import.meta.dirname, '../lib/elements/img/Flag.svelte');
 
-const SNIPPET_PATTERN = /\{#snippet (\w+)\([^)]*\)\}([\s\S]*?)\{\/snippet\}/g;
-const CONDITION_CODE_PATTERN = /class:fi-\w+=\{\s*\w+\s*===\s*'([a-z]{2})'\s*\}/g;
+const CONDITION_CODE_PATTERN = /(?:primary|code) === '([a-z]{2})'/g;
 
 /**
- * @brief Counts, for each `{#snippet ...}` in `LanguageSelect.svelte`, how often each country code
- * appears in a `class:fi-<anything>={... === '<code>'}` condition. The class name itself does not
- * matter here, only that the condition belongs to a `fi-` flag class.
+ * @brief The flag codes that the app actually needs, read from `flagCodesForLanguage` for every
+ * configured UI language. This comes from production code, not from a list written in this test: the
+ * test would otherwise only check itself, not the app.
  *
- * @returns for each snippet, how many times each found code appears
+ * @returns the required flag codes
  */
-function countConditionCodesBySnippet(): Record<string, Record<string, number>> {
-    const source = readFileSync(LANGUAGE_SELECT_FILE, 'utf-8');
-    const countsBySnippet: Record<string, Record<string, number>> = {};
-
-    for (const [, name, body] of source.matchAll(SNIPPET_PATTERN)) {
-        if (name === undefined || body === undefined) {
-            continue;
+function requiredFlagCodes(): string[] {
+    const codes = new Set<string>();
+    for (const locale of locales) {
+        const { primary, secondary } = flagCodesForLanguage(locale);
+        codes.add(primary);
+        if (secondary !== undefined) {
+            codes.add(secondary);
         }
-
-        const counts: Record<string, number> = {};
-        for (const [, code] of body.matchAll(CONDITION_CODE_PATTERN)) {
-            if (code !== undefined) {
-                counts[code] = (counts[code] ?? 0) + 1;
-            }
-        }
-        countsBySnippet[name] = counts;
     }
-
-    return countsBySnippet;
+    return [...codes];
 }
 
 /**
- * @brief Finds every snippet where a configured UI language's code does not appear exactly once.
- * @param countsBySnippet how many times each found code appears, per snippet
- * @returns one message per problem, e.g. `"flagIcon: 'gb' appears 0 times"`
+ * @brief Counts how often each flag code appears in a `primary === '<code>'` or `code === '<code>'`
+ * condition in `Flag.svelte`. `Flag` checks a flag code in two spots: once for a single flag, once in
+ * `flagSpan` for a combined flag. A code needs a class in both spots to actually render everywhere.
+ *
+ * @returns how many times each found code appears
  */
-function findCodeCountProblems(countsBySnippet: Record<string, Record<string, number>>): string[] {
+function countConditionCodes(): Record<string, number> {
+    const source = readFileSync(FLAG_FILE, 'utf-8');
+    const counts: Record<string, number> = {};
+
+    for (const [, code] of source.matchAll(CONDITION_CODE_PATTERN)) {
+        if (code !== undefined) {
+            counts[code] = (counts[code] ?? 0) + 1;
+        }
+    }
+
+    return counts;
+}
+
+/**
+ * @brief Finds every required flag code that does not appear exactly twice in `Flag.svelte`.
+ * @param requiredCodes the flag codes that the app actually needs
+ * @param counts how many times each found code appears
+ * @returns one message per problem, e.g. `"'gb' appears 1 times"`
+ */
+function findCodeCountProblems(requiredCodes: string[], counts: Record<string, number>): string[] {
     const problems: string[] = [];
-    for (const [name, counts] of Object.entries(countsBySnippet)) {
-        for (const code of locales) {
-            const count = counts[code] ?? 0;
-            if (count !== 1) {
-                problems.push(`${name}: '${code}' appears ${String(count)} times`);
-            }
+    for (const code of requiredCodes) {
+        const count = counts[code] ?? 0;
+        if (count !== 2) {
+            problems.push(`'${code}' appears ${String(count)} times`);
         }
     }
     return problems;
 }
 
-describe('LanguageSelect flag classes', () => {
-    const countsBySnippet = countConditionCodesBySnippet();
-
-    it('finds the icon snippets', () => {
-        expect(Object.keys(countsBySnippet).length).toBeGreaterThan(0);
-    });
-
-    it('checks every configured UI language code exactly once, in every icon snippet', () => {
-        const problems = findCodeCountProblems(countsBySnippet);
+describe('Flag classes', () => {
+    it('checks every flag code the app needs, in both the single and the combined flag', () => {
+        const problems = findCodeCountProblems(requiredFlagCodes(), countConditionCodes());
 
         expect(
             problems,
-            `Wrong number of flag checks in LanguageSelect. Problems: ${problems.join(', ')}`
+            `Wrong number of flag checks in Flag.svelte. Problems: ${problems.join(', ')}`
         ).toEqual([]);
     });
 });
