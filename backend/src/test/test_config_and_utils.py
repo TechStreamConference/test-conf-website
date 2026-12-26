@@ -36,6 +36,27 @@ def test_settings_build_oidc_and_database_urls() -> None:
     assert SETTINGS.database_url.endswith(f"/{SETTINGS.database_name}")
 
 
+@pytest.mark.parametrize(
+    ("frontend_root_uri", "expected"),
+    [
+        ("http://localhost", "http://localhost"),
+        ("http://localhost:5173/", "http://localhost:5173"),
+        ("https://Staging.Test-Conf.de/website/", "https://staging.test-conf.de"),
+        ("https://test-conf.de:443", "https://test-conf.de"),
+        ("http://test-conf.de:80", "http://test-conf.de"),
+        ("http://test-conf.de:443", "http://test-conf.de:443"),
+    ],
+)
+def test_frontend_origin_is_written_like_browsers_send_it(
+    monkeypatch: pytest.MonkeyPatch,
+    frontend_root_uri: str,
+    expected: str,
+) -> None:
+    monkeypatch.setenv("FRONTEND_ROOT_URI", frontend_root_uri)
+
+    assert Settings().frontend_origin == expected  # type: ignore[reportCallIssue]
+
+
 @pytest.mark.parametrize("locale", ["en_US", "not a locale"])
 def test_settings_reject_an_invalid_default_locale(monkeypatch: pytest.MonkeyPatch, locale: str) -> None:
     monkeypatch.setenv("DEFAULT_LOCALE", locale)

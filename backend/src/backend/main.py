@@ -4,6 +4,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Final
 
+from fastapi import Depends
 from fastapi import FastAPI
 from fastapi import Request
 from fastapi import Response
@@ -13,6 +14,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 
 from backend import logging
 from backend.config import SETTINGS
+from backend.csrf import require_csrf_protection
 from backend.health import check_dependencies
 from backend.logging.events_gen import ApplicationStarted
 from backend.logging.events_gen import ApplicationStopping
@@ -34,7 +36,12 @@ async def _lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     logging.info(ApplicationStopping())
 
 
-app: Final = FastAPI(root_path=SETTINGS.backend_root_uri, lifespan=_lifespan)
+app: Final = FastAPI(
+    root_path=SETTINGS.backend_root_uri,
+    lifespan=_lifespan,
+    # Applies to every route of the application, so that new state-changing routes are protected by default.
+    dependencies=[Depends(require_csrf_protection)],
+)
 
 app.include_router(v1_api.ROUTER)
 

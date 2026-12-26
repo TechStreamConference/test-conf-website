@@ -13,14 +13,18 @@ import sqlalchemy as sa
 from fastapi import APIRouter
 from fastapi.responses import RedirectResponse
 from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from sqlmodel import SQLModel
 
 from backend import routes
 from backend.config import Settings
+from backend.csrf import CSRF_HEADER_NAME
+from backend.database import get_session
 from backend.main import app
 from backend.models import responses
 from backend.models.responses import ApiResponseModel
+from backend.models.responses import CsrfProtectionResponseV1
 from backend.routes import v1_api
 from backend.session import SESSION_COOKIE_NAME
 from backend.versioned_entities import REVISION_TABLE_INFO_KEY
@@ -32,6 +36,12 @@ _FRONTEND_CONTENT_LANGUAGE_FILE = (
 )
 
 _FRONTEND_SESSION_COOKIE_NAME_PATTERN = re.compile(r"const SESSION_COOKIE_NAME = '([^']+)';")
+
+_FRONTEND_CSRF_FILE = Path(__file__).resolve().parents[3] / "frontend" / "src" / "lib" / "helper" / "csrf.ts"
+
+_FRONTEND_CSRF_HEADER_NAME_PATTERN = re.compile(r"const CSRF_HEADER_NAME = '([^']+)';")
+
+_READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 _CAMEL_CASE_PATTERN = re.compile(r"[a-z][a-zA-Z0-9]*")
 
@@ -228,6 +238,62 @@ def test_frontend_session_cookie_name_matches_backend() -> None:
 
     assert match is not None, f"'{_FRONTEND_CONTENT_LANGUAGE_FILE}' does not define SESSION_COOKIE_NAME"
     assert match.group(1) == SESSION_COOKIE_NAME
+
+
+def test_frontend_csrf_token_header_matches_backend() -> None:
+    source: Final = _FRONTEND_CSRF_FILE.read_text(encoding="utf-8")
+
+    match: Final = _FRONTEND_CSRF_HEADER_NAME_PATTERN.search(source)
+
+    assert match is not None, f"'{_FRONTEND_CSRF_FILE}' does not define CSRF_HEADER_NAME"
+    assert match.group(1) == CSRF_HEADER_NAME
+
+
+def _state_changing_operations() -> list[tuple[str, str]]:
+    return [
+        (method.upper(), path)
+        for path, operations in app.openapi()["paths"].items()
+        for method in operations
+        if method.upper() not in _READ_ONLY_METHODS
+    ]
+
+
+def test_all_state_changing_routes_are_in_the_openapi_document() -> None:
+    # The tests of the CSRF protection find the routes in the OpenAPI document.
+    number_of_routes: Final = sum(
+        len((route.methods or set()) - _READ_ONLY_METHODS) for route in _collect_routes(app.router)
+    )
+
+    assert number_of_routes > 0
+    assert len(_state_changing_operations()) == number_of_routes
+
+
+@pytest.mark.parametrize(("method", "path"), _state_changing_operations())
+def test_state_changing_routes_are_protected_against_csrf(method: str, path: str) -> None:
+    def override_session() -> None:
+        raise RuntimeError("The request has to be rejected before it reaches the database.")
+
+    app.dependency_overrides[get_session] = override_session
+    try:
+        # The placeholders of path parameters stay in the path: the request has to be rejected before that matters.
+        response: Final = TestClient(app).request(
+            method,
+            path,
+            headers={"Cookie": f"{SESSION_COOKIE_NAME}=session-token"},
+        )
+    finally:
+        _ = app.dependency_overrides.pop(get_session)
+
+    assert response.status_code == 403, f"{method} '{path}' is not protected against CSRF"
+    assert response.json() == CsrfProtectionResponseV1().model_dump()
+
+
+@pytest.mark.parametrize(("method", "path"), _state_changing_operations())
+def test_state_changing_routes_document_the_csrf_rejection(method: str, path: str) -> None:
+    responses_by_status: Final = app.openapi()["paths"][path][method.lower()]["responses"]
+
+    assert "403" in responses_by_status, f"{method} '{path}' does not document status code 403"
+    assert CsrfProtectionResponseV1.__name__ in str(responses_by_status["403"])
 
 
 def test_all_v1_operations_document_internal_server_error() -> None:

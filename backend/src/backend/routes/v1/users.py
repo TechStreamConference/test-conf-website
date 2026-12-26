@@ -20,6 +20,7 @@ from backend.models.requests import RegionalSettingsDecision
 from backend.models.requests import RegionalSettingsDecisionInputV1
 from backend.models.requests import ReportedRegionalSettingsInputV1
 from backend.models.requests import UserPreferencesInputV1
+from backend.models.responses import CsrfProtectionResponseV1
 from backend.models.responses import DisplayLanguageResponseV1
 from backend.models.responses import NotAuthenticatedResponseV1
 from backend.models.responses import RegionalSettingsChangeConflictResponseV1
@@ -46,7 +47,10 @@ ROUTER = APIRouter(prefix="/users/me")
     summary="Update current-user preferences",
     description="Replaces the current user's timezone and locale preferences.",
     status_code=status.HTTP_200_OK,
-    responses={status.HTTP_401_UNAUTHORIZED: {"model": NotAuthenticatedResponseV1}},
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"model": NotAuthenticatedResponseV1},
+        status.HTTP_403_FORBIDDEN: {"model": CsrfProtectionResponseV1},
+    },
     operation_id="update current user preferences v1",
 )
 async def update_preferences(
@@ -92,6 +96,7 @@ async def update_preferences(
     status_code=status.HTTP_200_OK,
     responses={
         status.HTTP_401_UNAUTHORIZED: {"model": NotAuthenticatedResponseV1},
+        status.HTTP_403_FORBIDDEN: {"model": CsrfProtectionResponseV1},
         # FastAPI rejects a body that doesn't match its type.
         status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "model": UnsupportedLanguageTagResponseV1 | RequestValidationErrorResponseV1,
@@ -132,7 +137,10 @@ async def set_display_language(
     summary="Clear the current user's preferred display language",
     description="Removes the display language that the current user chose, if any.",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={status.HTTP_401_UNAUTHORIZED: {"model": NotAuthenticatedResponseV1}},
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"model": NotAuthenticatedResponseV1},
+        status.HTTP_403_FORBIDDEN: {"model": CsrfProtectionResponseV1},
+    },
     operation_id="clear current user display language v1",
 )
 async def clear_display_language(
@@ -156,7 +164,10 @@ async def clear_display_language(
         + "existing preference, or is a no-op when the report is equivalent to what was last reported."
     ),
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={status.HTTP_401_UNAUTHORIZED: {"model": NotAuthenticatedResponseV1}},
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"model": NotAuthenticatedResponseV1},
+        status.HTTP_403_FORBIDDEN: {"model": CsrfProtectionResponseV1},
+    },
     operation_id="report regional settings v1",
 )
 async def report_regional_settings(
@@ -293,6 +304,7 @@ async def report_regional_settings(
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
         status.HTTP_401_UNAUTHORIZED: {"model": NotAuthenticatedResponseV1},
+        status.HTTP_403_FORBIDDEN: {"model": CsrfProtectionResponseV1},
         status.HTTP_409_CONFLICT: {"model": RegionalSettingsChangeConflictResponseV1},
     },
     operation_id="decide regional settings change v1",
