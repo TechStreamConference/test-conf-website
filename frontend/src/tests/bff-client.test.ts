@@ -125,6 +125,24 @@ describe('backendFetch', () => {
         expect(sentHeaders(fetchMock).get('origin')).toBe('https://attacker.test');
     });
 
+    it('should not let a call replace the CSRF token of the incoming request', async () => {
+        const { event, fetchMock } = createEvent({ 'x-csrf-token': 'incoming-token' });
+
+        await backendFetch(event)(BACKEND_URL, { headers: { 'x-csrf-token': 'other-token' } });
+
+        expect(sentHeaders(fetchMock).get('x-csrf-token')).toBe('incoming-token');
+    });
+
+    it('should not let a call add a CSRF token that the incoming request lacks', async () => {
+        const { event, fetchMock } = createEvent({});
+
+        await backendFetch(event)(
+            new Request(BACKEND_URL, { method: 'PUT', headers: { 'x-csrf-token': 'other-token' } })
+        );
+
+        expect(sentHeaders(fetchMock).has('x-csrf-token')).toBe(false);
+    });
+
     it('should still replay the backend Set-Cookie headers onto the response', async () => {
         const backendResponse = new Response(null, {
             headers: { 'set-cookie': 'session=abc; Path=/; SameSite=lax' }
