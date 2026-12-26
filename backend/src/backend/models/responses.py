@@ -212,6 +212,12 @@ class NotAuthenticatedResponseV1(ApiResponseModel):
 
 
 @final
+class CsrfProtectionResponseV1(ApiResponseModel):
+    # Deliberately generic: it doesn't tell whether the origin or the token was wrong.
+    detail: Literal["Request rejected by the CSRF protection."] = "Request rejected by the CSRF protection."
+
+
+@final
 class RegionalSettingsV1(ApiResponseModel):
     timezone: IanaTimezone
     locale: Bcp47Locale
@@ -241,6 +247,9 @@ class MeResponseV1(ApiResponseModel):
     regional_settings_change: Optional[RegionalSettingsChangeV1]
     # Missing if the user hasn't chosen a display language.
     preferred_display_language: Optional[ContentLanguageTag]
+    csrf_token: str = Field(
+        description="The value of the `X-CSRF-Token` header that state-changing requests of this session must send.",
+    )
 
 
 @final

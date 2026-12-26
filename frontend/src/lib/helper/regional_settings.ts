@@ -4,6 +4,8 @@ import type { RegionalSettingsDecisionInputV1 } from '$gen/types.gen';
 import type { RegionalSettingsV1 } from '$gen/types.gen';
 import type { ReportedRegionalSettingsInputV1 } from '$gen/types.gen';
 
+import { CSRF_HEADER_NAME } from '$lib/helper/csrf';
+
 // Mirrors `_MAX_LOCALE_LENGTH` in the backend’s `locales.py`.
 const MAX_LOCALE_LENGTH = 64;
 
@@ -13,6 +15,7 @@ export type PendingRegionalSettingsChange = {
     // preference (see the state machine in the design doc), so this is always
     // present alongside `change`.
     current: RegionalSettingsV1;
+    csrfToken: string;
 };
 
 // These calls go through this app’s own `/regional-settings` routes (the
@@ -52,7 +55,7 @@ export function toReportableLocale(language: string): string {
     return Intl.DateTimeFormat().resolvedOptions().locale;
 }
 
-async function report_browser_regional_settings(): Promise<void> {
+async function report_browser_regional_settings(csrfToken: string): Promise<void> {
     const body: ReportedRegionalSettingsInputV1 = {
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         locale: toReportableLocale(navigator.language)
@@ -60,7 +63,7 @@ async function report_browser_regional_settings(): Promise<void> {
     await fetch('/regional-settings', {
         method: 'PUT',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', [CSRF_HEADER_NAME]: csrfToken },
         body: JSON.stringify(body)
     });
 }
@@ -72,28 +75,34 @@ async function report_browser_regional_settings(): Promise<void> {
  * authenticated session or nothing is pending.
  */
 export async function init_regional_settings(): Promise<PendingRegionalSettingsChange | undefined> {
-    if ((await fetch_me()) == undefined) {
+    const user = await fetch_me();
+    if (user == undefined) {
         return undefined;
     }
 
-    await report_browser_regional_settings();
+    await report_browser_regional_settings(user.csrfToken);
 
     const me = await fetch_me();
     if (me?.regionalSettingsChange == undefined || me.regionalSettings == undefined) {
         return undefined;
     }
 
-    return { change: me.regionalSettingsChange, current: me.regionalSettings };
+    return {
+        change: me.regionalSettingsChange,
+        current: me.regionalSettings,
+        csrfToken: me.csrfToken
+    };
 }
 
 export async function decide_regional_settings_change(
     suggestion_id: string,
-    decision: RegionalSettingsDecisionInputV1
+    decision: RegionalSettingsDecisionInputV1,
+    csrfToken: string
 ): Promise<void> {
     await fetch(`/regional-settings/${suggestion_id}/decision`, {
         method: 'PUT',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', [CSRF_HEADER_NAME]: csrfToken },
         body: JSON.stringify(decision)
     });
 }

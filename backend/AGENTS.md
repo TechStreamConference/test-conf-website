@@ -74,6 +74,7 @@ Use American English everywhere: in identifiers, comments, docstrings, test IDs,
 - Session and browser secrets must come from a cryptographically secure generator. Store bearer tokens only as hashes and use constant-time comparison for secrets.
 - Preserve all `__Host-` cookie requirements, including on deletion: `Secure`, host-only (no `Domain`), and `Path=/`. Keep authentication cookies `HttpOnly` with the established `SameSite` policy.
 - OIDC login transactions are single-use and must be consumed before validation completes so failed or replayed callbacks cannot reuse them. Keep externally visible transaction errors deliberately generic.
+- State-changing requests are protected against CSRF by a dependency of the whole application. Document its 403 response (`CsrfProtectionResponseV1`) on every state-changing route. `src/test/test_meta.py` checks this.
 - Before changing login, logout, session, redirect, or CSRF behavior, read `../docs/authentication-session-design.md` and preserve its security decisions unless the task explicitly changes them.
 
 ## Logging and generated files
