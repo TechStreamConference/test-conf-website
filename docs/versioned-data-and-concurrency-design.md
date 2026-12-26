@@ -199,6 +199,8 @@ From the definition, the code creates:
 
 Alembic still runs the migrations. The extension `sqlalchemy-declarative-extensions` adds migration support for functions and triggers. A small comparator of our own adds it for views, so autogenerate notices when a view changes. It also orders the operations of a migration: PostgreSQL doesn't allow changing or dropping a column that a view uses, and a view can't use a column before it exists. So a migration first drops the changed views and the views of changed tables, then changes the tables, and at the end creates the triggers and the views. Our own code stays small and only generates the schema. It is not a migration framework.
 
+Autogenerate does not notice when a check constraint changes, for example because of a different workflow or a new enum value. We write such a migration by hand. A test compares the check constraints that the migrations create with those of the models, so it fails if the migration is missing.
+
 ## 6. Design principles
 
 1. One source of truth: we define the structure and the workflow of an entity once, in Python.
