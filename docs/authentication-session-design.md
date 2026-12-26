@@ -126,16 +126,33 @@ Authlib validates ZITADEL during the login flow. After that, the local FastAPI s
 
 Protect state-changing methods such as `POST`, `PUT`, `PATCH`, and `DELETE`.
 
-FastAPI has no single built-in "enable CSRF" switch. Implement this with middleware/dependencies or a suitable library.
+FastAPI has no single built-in "enable CSRF" switch. One dependency of the whole application (`require_csrf_protection` in `backend/csrf.py`) checks every request, so new routes are protected by default. A meta-test fails for a state-changing route without the protection.
 
-Use these protections together:
+A request with any method except `GET`, `HEAD`, and `OPTIONS` that contains the session cookie must fulfill both conditions:
 
-- require the expected `Origin` for browser state-changing requests;
-- ensure SvelteKit preserves the `Origin` header;
-- use a standard CSRF token mechanism;
-- keep the application session cookie HttpOnly;
-- send the CSRF value separately, for example via `X-CSRF-Token`;
-- keep `SameSite=Lax` as an additional protection, not the only protection.
+- `Origin` is the origin of `FRONTEND_ROOT_URI`. A missing `Origin` is rejected.
+- `X-CSRF-Token` contains the CSRF token of the session.
+
+Otherwise, FastAPI answers with status code 403 and `CsrfProtectionResponseV1`. The check only looks at the cookie, not at the database, so it also applies if the session has expired or was revoked. A request without the session cookie passes, because the browser added no credentials that another site could misuse.
+
+The session cookie stays `HttpOnly`, and `SameSite=Lax` stays as an additional protection. It is not enough on its own: subdomains of the same registrable domain count as the same site.
+
+### CSRF token
+
+```text
+csrf_token = HMAC-SHA-256(key = session_token, message = "csrf-token")
+```
+
+- The token is derived from the raw session token in the cookie whenever it is needed. It is not stored, and there is no additional secret to configure.
+- It is bound to the session: a new login results in a new token.
+- It reveals neither the session token nor its stored hash. The stored hash is not enough to compute it.
+- `GET /auth/me` returns it as `csrfToken`. The layout data of the frontend therefore contains it as `user.csrfToken`. Other origins cannot read these responses, because neither FastAPI nor SvelteKit sends CORS headers. Do not enable CORS with credentials for them.
+
+### SvelteKit
+
+- Code in the browser sends the token in the `X-CSRF-Token` header to the SvelteKit endpoint, which forwards it to FastAPI.
+- `backendFetch` forwards `Origin` and `X-CSRF-Token` unchanged. SvelteKit's `event.fetch` would replace a missing `Origin` with the website's own origin. `backendFetch` therefore sends `Origin: null` in this case, which FastAPI rejects.
+- The SvelteKit server must not fetch the token by itself to add it to a request. It would then vouch for a request that another site may have caused.
 
 ## 8. Logout
 
@@ -153,7 +170,7 @@ POST  /auth/logout
 GET   /auth/me
 ```
 
-`/auth/me` returns the current local user and application roles derived from the FastAPI session. It must not expose OIDC tokens.
+`/auth/me` returns the current local user, the application roles, and the CSRF token derived from the FastAPI session. It must not expose OIDC tokens.
 
 ## 10. Implementation rules
 
