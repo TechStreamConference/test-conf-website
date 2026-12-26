@@ -38,9 +38,8 @@
     });
 
     /**
-     * @brief Scrolls the open options into view. They always open below the trigger.
-     * On small screens, that is more likely to push them past the bottom of the screen.
-     * So a scroll is triggert to move that back into the screen.
+     * @brief Scrolls the open options into view. They open below the trigger, so they may end up
+     * outside of the screen.
      * @param event the toggle event of the `<details>` element.
      */
     function handleToggle(event: Event): void {
@@ -72,8 +71,10 @@
                 type="button"
                 aria-pressed={item.value === selected}
                 onclick={() => select(item.value)}
-                >{@render item.icon(item.value)} {item.label}</button
             >
+                {@render item.icon(item.value)}
+                {item.label}
+            </button>
         {/each}
     </div>
 </details>

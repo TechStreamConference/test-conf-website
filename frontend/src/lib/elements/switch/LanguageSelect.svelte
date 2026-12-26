@@ -34,8 +34,8 @@
     }));
 
     /**
-     * @brief Stores the chosen language in a cookie, then soft-navigates to its localized URL (e.g. `/de`):
-     * the browser does not reload, but `load` functions run again so texts update to the new language.
+     * @brief Stores the chosen language and navigates to the URL of the current page in this language.
+     * The browser does not reload, but the `load` functions run again, so that the texts change.
      * @param tag the newly selected language tag.
      */
     async function selectLanguage(tag: string): Promise<void> {
@@ -48,10 +48,9 @@
             body: JSON.stringify({ language: tag })
         });
 
-        // There is no fixed SvelteKit route for a language-prefixed path to resolve against: a hook
-        // strips the prefix again before the path reaches the router.
+        // `resolve` only knows the paths of routes, which have no language prefix.
         // eslint-disable-next-line svelte/no-navigation-without-resolve
-        await goto(withLanguagePrefix(page.url.pathname, tag) + page.url.search, {
+        await goto(withLanguagePrefix(page.url.pathname, tag) + page.url.search + page.url.hash, {
             invalidateAll: true,
             noScroll: true
         });
