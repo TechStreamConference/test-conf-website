@@ -8,26 +8,19 @@ from fastapi import Response
 
 from backend.models.responses import ContentLanguageV1
 from backend.models.responses import ImprintResponseV1
-from backend.models.tables import StaticPage
-from backend.models.tables import StaticPageKind
 from backend.routes.v1.imprint import get_imprint
 
 
-def _page(language_tag: str) -> StaticPage:
-    return StaticPage(
-        kind=StaticPageKind.IMPRINT,
-        language_tag=language_tag,
-        content=f"Imprint ({language_tag})",
-    )
+def _page(language_tag: str) -> tuple[str, str, str]:
+    return (language_tag, f"Imprint ({language_tag})", f"Language ({language_tag})")
 
 
 def _language(language_tag: str) -> ContentLanguageV1:
     return ContentLanguageV1(language_tag=language_tag, name=f"Language ({language_tag})")
 
 
-def _session_with_pages(pages: list[StaticPage]) -> AsyncMock:
+def _session_with_pages(rows: list[tuple[str, str, str]]) -> AsyncMock:
     session: Final = AsyncMock()
-    rows: Final = [(page, f"Language ({page.language_tag})") for page in pages]
     session.execute.return_value = Mock(all=Mock(return_value=rows))
     return session
 

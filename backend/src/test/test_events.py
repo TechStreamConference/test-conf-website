@@ -18,8 +18,8 @@ from backend.main import app
 from backend.models.responses import ContentLanguageV1
 from backend.models.responses import EventResponseV1
 from backend.models.responses import RequestValidationErrorResponseV1
-from backend.models.tables import Event
-from backend.models.tables import EventTranslation
+from backend.models.tables import EventFields
+from backend.models.tables import EventTranslationFields
 from backend.routes.v1.events import get_current_event
 from backend.routes.v1.events import get_event_by_year_and_sequence_number
 
@@ -29,52 +29,55 @@ def _event(
     start_date: date,
     *,
     frontpage_spotlight_date: datetime | None = None,
-) -> Event:
-    return Event(
-        id=event_id,
-        start_date=start_date,
-        end_date=start_date,
-        discord_url=None,
-        twitch_url=None,
-        youtube_channel_url=None,
-        publish_date=None,
-        call_for_papers_start=None,
-        call_for_papers_end=None,
-        frontpage_spotlight_date=frontpage_spotlight_date,
-        speakers_visible_from=None,
-        sponsors_visible_from=None,
-        media_partners_visible_from=None,
-        team_members_visible_from=None,
-        schedule_visible_from=None,
-    )
+) -> dict[str, object]:
+    return {
+        "event_id": event_id,
+        **EventFields(
+            start_date=start_date,
+            end_date=start_date,
+            discord_url=None,
+            twitch_url=None,
+            youtube_channel_url=None,
+            publish_date=None,
+            call_for_papers_start=None,
+            call_for_papers_end=None,
+            frontpage_spotlight_date=frontpage_spotlight_date,
+            speakers_visible_from=None,
+            sponsors_visible_from=None,
+            media_partners_visible_from=None,
+            team_members_visible_from=None,
+            schedule_visible_from=None,
+        ).model_dump(),
+    }
 
 
-def _translation(event_id: int, language_tag: str) -> EventTranslation:
-    return EventTranslation(
-        event_id=event_id,
-        language_tag=language_tag,
-        title=f"Title {event_id} ({language_tag})",
-        subtitle="Subtitle",
-        presskit_url=None,
-        trailer_url=None,
-        trailer_poster_url=None,
-        trailer_subtitles_url=None,
-        description_headline="Headline",
-        description="Description",
-    )
+def _translation(event_id: int, language_tag: str) -> dict[str, object]:
+    return {
+        "language_tag": language_tag,
+        **EventTranslationFields(
+            title=f"Title {event_id} ({language_tag})",
+            subtitle="Subtitle",
+            presskit_url=None,
+            trailer_url=None,
+            trailer_poster_url=None,
+            trailer_subtitles_url=None,
+            description_headline="Headline",
+            description="Description",
+        ).model_dump(),
+    }
 
 
 def _language(language_tag: str) -> ContentLanguageV1:
     return ContentLanguageV1(language_tag=language_tag, name=f"Language ({language_tag})")
 
 
-def _row(event: Event, translation: EventTranslation) -> tuple[Event, EventTranslation, str]:
-    return (event, translation, f"Language ({translation.language_tag})")
+def _row(event: dict[str, object], translation: dict[str, object]) -> dict[str, object]:
+    return {**event, **translation, "language_name": f"Language ({translation['language_tag']})"}
 
 
-def _session_with_rows(rows: list[tuple[Event, EventTranslation, str]]) -> AsyncMock:
+def _session_with_rows(rows: list[dict[str, object]]) -> AsyncMock:
     session: Final = AsyncMock()
-    session.execute.return_value = Mock(all=Mock(return_value=rows))
+    session.execute.return_value = Mock(mappings=Mock(return_value=Mock(all=Mock(return_value=rows))))
     return session
 
 

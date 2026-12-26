@@ -80,11 +80,24 @@ class GeneratedIdentity(NamedTuple):
 
 @final
 class ExternalIdentity(NamedTuple):
-    """An identity that exists outside of the entity, such as a row of another table or a value of an enum. The column
-    becomes the identity column of the revisions, and no identity table is generated.
+    """An identity that exists outside of the entity, such as a row of another table. The column becomes the identity
+    column of the revisions, and no identity table is generated.
     """
 
     column: _AnyColumn
+
+
+@final
+class EnumIdentity(NamedTuple):
+    """An identity that is a member of an enum. The identity column of the revisions is named `column_name`, and no
+    identity table is generated.
+    """
+
+    column_name: str
+    enum: type[StrEnum]
+
+
+type _Identity = GeneratedIdentity | ExternalIdentity | EnumIdentity
 
 
 @final
@@ -101,6 +114,8 @@ class ChildTable(NamedTuple):
     plural: str | None = None
     columns: tuple[_AnyColumn, ...] = ()
     constraints: tuple[sa.Constraint, ...] = ()
+    # The rows that every new content must have, given by the values of their `key` columns.
+    required_keys: frozenset[tuple[object, ...]] = frozenset()
 
 
 # A generated identity table without a natural key.
@@ -280,7 +295,7 @@ class VersionedEntity:
         name: str,
         workflow: Workflow,
         fields: type[BaseModel],
-        identity: GeneratedIdentity | ExternalIdentity = _NO_NATURAL_KEY,
+        identity: _Identity = _NO_NATURAL_KEY,
         plural: str | None = None,
         children: Sequence[ChildTable] = (),
         columns: Sequence[_AnyColumn] = (),
@@ -293,7 +308,7 @@ class VersionedEntity:
         self.workflow: Final = workflow
         self.fields: Final = fields
 
-        identity_table, identity_column = self._identity(identity, metadata)
+        identity_table, identity_column, identity_checks = self._identity(identity, metadata)
         self.identity_table: Final = identity_table
         # The column of the revision table that refers to the identity.
         self.identity_column: Final = identity_column
@@ -301,7 +316,7 @@ class VersionedEntity:
             workflow,
             fields,
             columns,
-            constraints,
+            [*identity_checks, *constraints],
             change_id,
             metadata,
         )
@@ -332,13 +347,21 @@ class VersionedEntity:
 
     def _identity(
         self,
-        identity: GeneratedIdentity | ExternalIdentity,
+        identity: _Identity,
         metadata: sa.MetaData,
-    ) -> tuple[sa.Table | None, _AnyColumn]:
-        """The identity table, if one is generated, and the column of the revision table that refers to the identity."""
+    ) -> tuple[sa.Table | None, _AnyColumn, list[sa.CheckConstraint]]:
+        """The identity table, if one is generated, the column of the revision table that refers to the identity, and
+        the check constraints of that column.
+        """
         match identity:
             case ExternalIdentity(column=column):
-                return None, column
+                return None, column, []
+            case EnumIdentity(column_name=column_name, enum=enum):
+                return (
+                    None,
+                    sa.Column(_require_snake_case(column_name), _enum_type(enum), nullable=False),
+                    [_in_check(_identifier(f"{self.name}_revisions"), column_name, _enum_values(enum))],
+                )
             case GeneratedIdentity(natural_key=natural_key):
                 name: Final = _identifier(f"{self.name}_identities")
                 unique: Final = (
@@ -358,11 +381,15 @@ class VersionedEntity:
                     *natural_key,
                     *unique,
                 )
-                return table, sa.Column(
-                    f"{self.name}_id",
-                    sa.Integer,
-                    sa.ForeignKey(table.c.id, ondelete="RESTRICT"),
-                    nullable=False,
+                return (
+                    table,
+                    sa.Column(
+                        f"{self.name}_id",
+                        sa.Integer,
+                        sa.ForeignKey(table.c.id, ondelete="RESTRICT"),
+                        nullable=False,
+                    ),
+                    [],
                 )
 
     def _revision_table(

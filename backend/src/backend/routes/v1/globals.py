@@ -6,9 +6,9 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import Response
 from fastapi import status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
-from sqlmodel import select
 
 from backend.content_language_selection import CONTENT_LANGUAGE_RESPONSE_HEADERS
 from backend.content_language_selection import get_requested_language_ranges
@@ -18,12 +18,14 @@ from backend.database import get_session
 from backend.models.responses import GlobalsNotFoundResponseV1
 from backend.models.responses import GlobalsResponseV1
 from backend.models.responses import UnsupportedLanguageTagResponseV1
+from backend.models.tables import GLOBAL_VALUE
 from backend.models.tables import ContentLanguage
 from backend.models.tables import GlobalKey
-from backend.models.tables import GlobalTranslation
 from backend.utils import create_http_exception
 
 ROUTER = APIRouter()
+
+_GLOBAL_VALUE_TRANSLATIONS = GLOBAL_VALUE.child_views["translation"]
 
 
 @ROUTER.get(
@@ -49,18 +51,23 @@ async def get_globals(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> GlobalsResponseV1:
     statement: Final = (
-        select(GlobalTranslation, col(ContentLanguage.name))
+        select(
+            _GLOBAL_VALUE_TRANSLATIONS.c.key,
+            _GLOBAL_VALUE_TRANSLATIONS.c.language_tag,
+            _GLOBAL_VALUE_TRANSLATIONS.c.value,
+            col(ContentLanguage.name),
+        )
         .join(
             ContentLanguage,
-            col(ContentLanguage.tag) == col(GlobalTranslation.language_tag),
+            col(ContentLanguage.tag) == _GLOBAL_VALUE_TRANSLATIONS.c.language_tag,
         )
-        .order_by(col(GlobalTranslation.language_tag))
+        .order_by(_GLOBAL_VALUE_TRANSLATIONS.c.language_tag)
     )
     values_by_language_tag: Final[defaultdict[str, dict[GlobalKey, str]]] = defaultdict(dict)
     language_names: Final[dict[str, str]] = {}
-    for translation, language_name in (await session.execute(statement)).all():
-        values_by_language_tag[translation.language_tag][translation.key] = translation.value
-        language_names[translation.language_tag] = language_name
+    for key, language_tag, value, language_name in (await session.execute(statement)).all():
+        values_by_language_tag[language_tag][key] = value
+        language_names[language_tag] = language_name
     # A language counts as available only if it has a value for every key.
     complete_values_by_language_tag: Final = {
         language_tag: values for language_tag, values in values_by_language_tag.items() if len(values) == len(GlobalKey)

@@ -74,6 +74,16 @@ class StateChangeNotAllowedError(Exception):
 
 
 @final
+class MissingChildRowsError(Exception):
+    """The content lacks rows that the child table requires. `missing_keys` are the keys of these rows."""
+
+    def __init__(self, child_name: str, missing_keys: frozenset[_Key]) -> None:
+        super().__init__(f"The child table `{child_name}` lacks rows with the keys {sorted(missing_keys, key=repr)}.")
+        self.child_name: Final = child_name
+        self.missing_keys: Final = missing_keys
+
+
+@final
 class _Snapshot(NamedTuple):
     # The values of the fields and the extra columns of the revision.
     values: _Values
@@ -124,6 +134,9 @@ def _child_values(child: ChildTable, rows: Sequence[ChildRow]) -> dict[_Key, _Va
             message = f"The child table `{child.name}` has more than one row with the key {key}."
             raise ValueError(message)
         values[key] = {**row.key, **row.fields.model_dump(), **row.columns}
+    missing_keys: Final = child.required_keys - values.keys()
+    if missing_keys:
+        raise MissingChildRowsError(child.name, missing_keys)
     return values
 
 
@@ -239,7 +252,9 @@ async def add_revision(
     @param action: What the new revision does, such as `RevisionAction.SUBMITTED`.
     @param created_by: The user who makes the change, or `None` for a seeder or another automatic process.
     @param content: The complete content of the new revision. `None` copies the content of the latest revision, which
-        is how a change of state keeps the content. Required for the first revision.
+        is how a change of state keeps the content. Required for the first revision. Raises `MissingChildRowsError` if
+        it lacks a row that a child table requires. Copied content isn't checked, so an entity can still be removed
+        after a child table started to require more rows.
     """
     latest: Final = await _latest_revision(session, entity, identity)
     snapshot: _Snapshot

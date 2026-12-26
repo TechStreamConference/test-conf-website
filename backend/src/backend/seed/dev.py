@@ -13,13 +13,20 @@ from faker import Faker
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models.content_language_types import ContentLanguageTag
-from backend.models.tables import Event
-from backend.models.tables import EventTranslation
+from backend.models.tables import EVENT
+from backend.models.tables import GLOBAL_VALUE
+from backend.models.tables import STATIC_PAGE
+from backend.models.tables import EventFields
+from backend.models.tables import EventTranslationFields
 from backend.models.tables import GlobalKey
-from backend.models.tables import GlobalTranslation
-from backend.models.tables import StaticPage
+from backend.models.tables import GlobalValueFields
+from backend.models.tables import GlobalValueTranslationFields
+from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
+from backend.models.tables import StaticPageTranslationFields
 from backend.models.tables import User
+from backend.seed.content import add_event_identity
+from backend.seed.content import seed_translated_content
 
 # To avoid putting large bodies of text into the code, we store them in
 # separate files. These live under the `./data` directory.
@@ -64,8 +71,8 @@ async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
     }
 
     _seed_users_table(session, num_users)
-    _seed_global_translations_table(session)
-    _seed_static_pages_table(session)
+    await _seed_global_values(session)
+    await _seed_static_pages(session)
     await _seed_events_data(
         session,
         rng=rng,
@@ -80,34 +87,43 @@ def _seed_users_table(session: AsyncSession, num_users: int) -> None:
         session.add(User())
 
 
-def _seed_global_translations_table(session: AsyncSession) -> None:
-    for (key, language), value in {
-        (GlobalKey.FOOTER_TEXT, "de"): (
-            "TECH STREAM CONFERENCE – Online-Konferenz mit Vorträgen aus den "
-            + "Bereichen Programmierung, Maker-Szene und Spieleentwicklung"
-        ),
-        (GlobalKey.FOOTER_TEXT, "en"): (
-            "TECH STREAM CONFERENCE – Online conference with talks on "
-            + "programming, the maker scene and game development"
-        ),
-    }.items():
-        session.add(GlobalTranslation(key=key, language_tag=language, value=value))
-
-
-def _seed_static_pages_table(session: AsyncSession) -> None:
-    for (kind, language), content_file in {
-        (StaticPageKind.IMPRINT, "de"): _DATA_PATH / "imprint.de.md",
-        (StaticPageKind.IMPRINT, "en"): _DATA_PATH / "imprint.en.md",
-    }.items():
-        session.add(
-            StaticPage(
-                kind=kind,
-                language_tag=language,
-                content=content_file.read_text(
-                    encoding="utf-8",
+async def _seed_global_values(session: AsyncSession) -> None:
+    await seed_translated_content(
+        session,
+        GLOBAL_VALUE,
+        GlobalKey.FOOTER_TEXT,
+        fields=GlobalValueFields(),
+        translations={
+            "de": GlobalValueTranslationFields(
+                value=(
+                    "TECH STREAM CONFERENCE – Online-Konferenz mit Vorträgen aus den "
+                    + "Bereichen Programmierung, Maker-Szene und Spieleentwicklung"
                 ),
             ),
-        )
+            "en": GlobalValueTranslationFields(
+                value=(
+                    "TECH STREAM CONFERENCE – Online conference with talks on "
+                    + "programming, the maker scene and game development"
+                ),
+            ),
+        },
+    )
+
+
+async def _seed_static_pages(session: AsyncSession) -> None:
+    await seed_translated_content(
+        session,
+        STATIC_PAGE,
+        StaticPageKind.IMPRINT,
+        fields=StaticPageFields(),
+        translations={
+            language: StaticPageTranslationFields(content=content_file.read_text(encoding="utf-8"))
+            for language, content_file in {
+                "de": _DATA_PATH / "imprint.de.md",
+                "en": _DATA_PATH / "imprint.en.md",
+            }.items()
+        },
+    )
 
 
 def _date_to_datetime(date: date) -> datetime:
@@ -273,7 +289,7 @@ async def _seed_events_data(
             prefer_max_days=21,
         )
 
-        event = Event(
+        fields = EventFields(
             start_date=start_date,
             end_date=end_date,
             discord_url="https://discord.gg/techstream" if rng.random() > 0.3 else None,
@@ -289,33 +305,33 @@ async def _seed_events_data(
             team_members_visible_from=team_members_visible,
             schedule_visible_from=schedule_visible,
         )
-        session.add(event)
-        await session.flush()  # Populate `event.id` before creating translations.
-        if event.id is None:
-            raise RuntimeError("event.id was not populated after flush")
-
+        translations: dict[ContentLanguageTag, EventTranslationFields] = {}
         for language in event_spec.languages:
             faker = fakers_by_language[language]
 
             has_trailer = rng.random() > 0.5
             has_subtitles = has_trailer and rng.random() > 0.5
-            session.add(
-                EventTranslation(
-                    event_id=event.id,
-                    language_tag=language,
-                    title=f"{_CONFERENCE_NAME} {year}",
-                    subtitle=faker.sentence(nb_words=6).rstrip("."),
-                    description_headline=faker.sentence(nb_words=4).rstrip("."),
-                    description=faker.paragraph(nb_sentences=5),
-                    presskit_url=f"https://example.com/presskit/{year}/{language}" if rng.random() > 0.5 else None,
-                    trailer_url=f"https://youtube.com/watch?v=techstream{year}{language}" if has_trailer else None,
-                    trailer_poster_url=(
-                        f"https://example.com/trailer/{year}/{language}/poster.jpg" if has_trailer else None
-                    ),
-                    trailer_subtitles_url=(
-                        f"https://example.com/trailer/{year}/{language}/subtitles.vtt" if has_subtitles else None
-                    ),
+            translations[language] = EventTranslationFields(
+                title=f"{_CONFERENCE_NAME} {year}",
+                subtitle=faker.sentence(nb_words=6).rstrip("."),
+                description_headline=faker.sentence(nb_words=4).rstrip("."),
+                description=faker.paragraph(nb_sentences=5),
+                presskit_url=f"https://example.com/presskit/{year}/{language}" if rng.random() > 0.5 else None,
+                trailer_url=f"https://youtube.com/watch?v=techstream{year}{language}" if has_trailer else None,
+                trailer_poster_url=(
+                    f"https://example.com/trailer/{year}/{language}/poster.jpg" if has_trailer else None
+                ),
+                trailer_subtitles_url=(
+                    f"https://example.com/trailer/{year}/{language}/subtitles.vtt" if has_subtitles else None
                 ),
             )
+
+        await seed_translated_content(
+            session,
+            EVENT,
+            await add_event_identity(session),
+            fields=fields,
+            translations=translations,
+        )
 
         prev_end_date = end_date
