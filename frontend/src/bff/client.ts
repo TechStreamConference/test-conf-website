@@ -5,7 +5,11 @@ import { env } from '$env/dynamic/private';
 
 import { client } from '$gen/client.gen';
 
+import { CSRF_HEADER_NAME } from '$lib/helper/csrf';
+
 export { client };
+
+const FORWARDED_HEADERS = ['Accept-Language', CSRF_HEADER_NAME];
 
 /**
  * @brief Sets the base URL of the generated backend client from `BACKEND_ROOT_URI`.
@@ -28,11 +32,13 @@ function configureClient(): void {
  * cookies to the backend is already handled by SvelteKit's `event.fetch`; this
  * additionally replays the backend's `Set-Cookie` response headers onto the
  * real response, which does not happen automatically for a cross-service call.
- * It also forwards the incoming request's `Accept-Language` header, which
- * `event.fetch` omits for cross-origin requests, unless the call sets one itself.
+ * It also forwards the incoming request's `Accept-Language` and `X-CSRF-Token` headers,
+ * which `event.fetch` omits for cross-origin requests, unless the call sets them itself.
+ * The `Origin` header always is the one of the incoming request, or `null` if it has none,
+ * so that the backend can tell which site a request comes from.
  * @param event the request event whose `fetch` and cookies are used
- * @returns a `fetch` that forwards the `Accept-Language` header to the backend and
- * the backend's `Set-Cookie` headers to the response
+ * @returns a `fetch` that forwards these request headers to the backend and the backend's
+ * `Set-Cookie` headers to the response
  */
 export function backendFetch(event: RequestEvent): typeof fetch {
     configureClient();
@@ -41,10 +47,15 @@ export function backendFetch(event: RequestEvent): typeof fetch {
         const headers = new Headers(
             init?.headers ?? (input instanceof Request ? input.headers : undefined)
         );
-        const acceptLanguage: string | null = event.request.headers.get('accept-language');
-        if (acceptLanguage !== null && !headers.has('accept-language')) {
-            headers.set('accept-language', acceptLanguage);
+        for (const name of FORWARDED_HEADERS) {
+            const value: string | null = event.request.headers.get(name);
+            if (value !== null && !headers.has(name)) {
+                headers.set(name, value);
+            }
         }
+        // `event.fetch` replaces a missing `Origin` with the origin of the website, which would make a
+        // request of unknown origin look trustworthy. `null` is how browsers write an unknown origin.
+        headers.set('origin', event.request.headers.get('origin') ?? 'null');
 
         // `event.fetch` ignores `init` when it gets a `Request`, which is what the generated
         // client passes, so the headers go into a new `Request` instead.

@@ -96,6 +96,35 @@ describe('backendFetch', () => {
         expect(sentHeaders(second.fetchMock).get('accept-language')).toBe('de');
     });
 
+    it('should forward the incoming Origin and X-CSRF-Token headers unchanged', async () => {
+        const { event, fetchMock } = createEvent({
+            origin: 'https://attacker.test',
+            'x-csrf-token': 'token'
+        });
+
+        await backendFetch(event)(new Request(BACKEND_URL, { method: 'PUT' }));
+
+        expect(sentHeaders(fetchMock).get('origin')).toBe('https://attacker.test');
+        expect(sentHeaders(fetchMock).get('x-csrf-token')).toBe('token');
+    });
+
+    it('should not make up an Origin or a CSRF token that the incoming request lacks', async () => {
+        const { event, fetchMock } = createEvent({});
+
+        await backendFetch(event)(new Request(BACKEND_URL, { method: 'PUT' }));
+
+        expect(sentHeaders(fetchMock).get('origin')).toBe('null');
+        expect(sentHeaders(fetchMock).has('x-csrf-token')).toBe(false);
+    });
+
+    it('should not let a call replace the Origin of the incoming request', async () => {
+        const { event, fetchMock } = createEvent({ origin: 'https://attacker.test' });
+
+        await backendFetch(event)(BACKEND_URL, { headers: { origin: 'http://frontend.test' } });
+
+        expect(sentHeaders(fetchMock).get('origin')).toBe('https://attacker.test');
+    });
+
     it('should still replay the backend Set-Cookie headers onto the response', async () => {
         const backendResponse = new Response(null, {
             headers: { 'set-cookie': 'session=abc; Path=/; SameSite=lax' }
