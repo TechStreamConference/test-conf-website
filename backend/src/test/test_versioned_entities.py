@@ -337,28 +337,55 @@ def test_child_column_with_the_name_of_a_revision_column_is_rejected() -> None:
         )
 
 
-def test_child_column_can_repeat_a_revision_column_that_a_foreign_key_keeps_equal() -> None:
-    entity: Final = _simple_entity(
+def _entity_with_repeated_format(*, foreign_key_columns: list[str], nullable: bool) -> VersionedEntity:
+    """An entity whose child table repeats the column `format` of the revision table and has a foreign key that contains
+    the given columns.
+    """
+    return _simple_entity(
         _metadata_with_users(),
         columns=[sa.Column("format", sa.Text, nullable=False)],
-        constraints=[sa.UniqueConstraint("talk_id", "revision", "format")],
+        constraints=[sa.UniqueConstraint(*foreign_key_columns)],
         children=[
             ChildTable(
                 name="speaker",
                 fields=_TranslationFields,
                 key=(sa.Column("contributor_id", sa.Integer),),
-                columns=(sa.Column("format", sa.Text, nullable=False),),
+                columns=(sa.Column("format", sa.Text, nullable=nullable),),
                 constraints=(
                     sa.ForeignKeyConstraint(
-                        ["talk_id", "revision", "format"],
-                        ["talk_revisions.talk_id", "talk_revisions.revision", "talk_revisions.format"],
+                        foreign_key_columns,
+                        [f"talk_revisions.{column}" for column in foreign_key_columns],
                     ),
                 ),
             ),
         ],
     )
 
+
+def test_child_column_can_repeat_a_revision_column_that_a_foreign_key_keeps_equal() -> None:
+    entity: Final = _entity_with_repeated_format(
+        foreign_key_columns=["talk_id", "revision", "format"],
+        nullable=False,
+    )
+
     assert [column.name for column in entity.child_views["speaker"].columns].count("format") == 1
+
+
+@pytest.mark.parametrize(
+    ("foreign_key_columns", "nullable"),
+    [
+        (["format"], False),
+        (["talk_id", "format"], False),
+        (["talk_id", "revision", "format"], True),
+    ],
+    ids=["other entity or revision", "other revision", "nullable"],
+)
+def test_child_column_that_may_differ_from_the_revision_is_rejected(
+    foreign_key_columns: list[str],
+    nullable: bool,
+) -> None:
+    with pytest.raises(ValueError, match=r"\['format'\] exist in both"):
+        _ = _entity_with_repeated_format(foreign_key_columns=foreign_key_columns, nullable=nullable)
 
 
 def test_change_id_takes_its_values_from_a_sequence() -> None:

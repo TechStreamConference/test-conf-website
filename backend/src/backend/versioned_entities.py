@@ -435,16 +435,23 @@ class VersionedEntity:
     def _columns_missing_in_child(self, child: ChildTable) -> list[_AnyColumn]:
         """The columns of the revision table that the child table doesn't have.
 
-        A column may only exist in both tables if a foreign key keeps both values equal. Otherwise, the view of the
-        child table couldn't show both under the same name, so this raises a `ValueError`.
+        A column may only exist in both tables if both values are always equal: it is not nullable, and a foreign key
+        contains it together with the identity column and the revision. Otherwise, the view of the child table couldn't
+        show both under the same name, so this raises a `ValueError`.
         """
         revisions: Final = self.revision_table
         table: Final = self.child_tables[child.name]
-        equal_names: Final = {
-            foreign_key.parent.name
-            for foreign_key in table.foreign_keys
-            if foreign_key.target_fullname == f"{revisions.name}.{foreign_key.parent.name}"
-        }
+        equal_names: Final[set[str]] = set()
+        for constraint in table.foreign_key_constraints:
+            names = {
+                foreign_key.parent.name
+                for foreign_key in constraint.elements
+                if foreign_key.target_fullname == f"{revisions.name}.{foreign_key.parent.name}"
+            }
+            # Without the identity and the revision, the foreign key may refer to another revision.
+            if {self.identity_column.name, "revision"} <= names:
+                # PostgreSQL doesn't check a composite foreign key if one of its columns is NULL.
+                equal_names.update(name for name in names if not table.c[name].nullable)
         ambiguous_names: Final = sorted((set(table.c.keys()) & set(revisions.c.keys())) - equal_names)
         if ambiguous_names:
             message: Final = f"The columns {ambiguous_names} exist in both `{table.name}` and `{revisions.name}`."

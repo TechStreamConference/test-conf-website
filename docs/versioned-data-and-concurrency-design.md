@@ -163,7 +163,7 @@ Each child table gets one more view:
 | --- | --- |
 | Child view (`event_translations`) | The child rows of the revisions that the default view shows, for example one row per event and language. It has the columns of the child table and those of the revision, so queries need no further join. |
 
-If the child table and the revision table both had a column with the same name, the view could not show both. So the definition rejects this, unless a foreign key keeps both values equal, as for the identity ID and the revision number.
+If the child table and the revision table both had a column with the same name, the view could not show both. So the definition rejects this, unless a foreign key keeps both values equal, as for the identity ID and the revision number. Such a foreign key contains the column together with the identity ID and the revision number, and the column is not nullable.
 
 We write special queries by hand as query helpers in the module of the feature. An example is "all pending revisions that are newer than the last approved revision". We don't generate views for them.
 
