@@ -2,8 +2,11 @@
     import type { HTMLAnchorAttributes } from 'svelte/elements';
     import type { Snippet } from 'svelte';
 
+    import { page } from '$app/state';
+
     import { DEFAULT_LINK_TARGET } from '$lib/helper/link-options';
     import { getRel } from '$lib/helper/link-options';
+    import { localizeHref } from '$lib/helper/language-url';
     import { LinkTarget } from '$lib/helper/link-options';
     import { LinkVariant } from '$lib/helper/link-options';
     import '$lib/styles/hover.css';
@@ -24,6 +27,8 @@
         rel: relName,
         ...rest
     }: Props = $props();
+
+    const localizedHref: string = $derived(localizeHref(href, page.url.pathname));
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
@@ -33,7 +38,7 @@
     class:menu={variant === LinkVariant.Menu || variant === LinkVariant.Footer}
     class:footer={variant === LinkVariant.Footer}
     class:plain={variant === LinkVariant.Plain}
-    {href}
+    href={localizedHref}
     {target}
     aria-label={ariaLabel}
     rel={getRel(target, relName)}

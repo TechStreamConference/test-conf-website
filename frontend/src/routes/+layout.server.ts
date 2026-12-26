@@ -19,13 +19,12 @@ export const load: LayoutServerLoad = async (event) => {
         throw new GenericBackendError('getCurrentUser', user);
     }
 
-    // The language of the page is the first one that exists of these:
-    // the language that a logged-out visitor chose, the language of the user, the default language.
+    setLanguageHeaders(event, user.ok || getExplicitLanguage(event) !== undefined);
+    // The backend picks the language of the page. The globals exist in every UI language.
     // A page can replace it with `withLanguage`.
-    const explicitLanguage = getExplicitLanguage(event);
-    const userLanguageTag = user.ok ? user.data.regionalSettings?.locale : undefined;
-    setLanguageHeaders(event, user.ok || explicitLanguage !== undefined);
-    return withDefaultLanguage(event, explicitLanguage ?? userLanguageTag, {
+    const { languageTag, isLanguageFallback } = globals.languageDetails;
+    return withDefaultLanguage(event, languageTag, {
+        isLanguageFallback,
         userState: user.ok ? UserState.LoggedIn : UserState.LoggedOut,
         user: user.ok ? user.data : null,
         footerText: globals.footerText

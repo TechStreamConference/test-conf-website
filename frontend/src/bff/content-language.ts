@@ -1,21 +1,27 @@
 import type { RequestEvent } from '@sveltejs/kit';
 
-import type { Locale } from '$paraglide/runtime';
-
 import { getLanguageCookie } from '$lib/helper/language-cookie.server';
+import { stripLanguagePrefix } from '$lib/helper/language-url';
 
 // Mirrors `SESSION_COOKIE_NAME` in the backend's `session.py`.
 const SESSION_COOKIE_NAME = '__Host-session';
 
 /**
- * @brief Returns the website language that the visitor chose, but only for a visitor who is not logged in.
- * The backend stores the language of a logged-in user and picks it by itself.
- * A language that we send to the backend would replace the stored one, so we return nothing for a logged-in user.
+ * @brief Returns the language that the visitor explicitly asked for with this request.
+ * The language in the URL (e.g. `de` for `/de/imprint`) always wins. Without one, it is the language in the
+ * cookie, but only for a visitor who is not logged in: the backend stores the language of a logged-in user and
+ * picks it by itself. The language in the URL is not necessarily a UI language.
+ *
+ * This reads `event.url`, so SvelteKit runs a `load` function that calls it again when the URL changes.
  *
  * @param event the request event
- * @returns the chosen UI language, or undefined if the backend negotiates the language
+ * @returns the language, or undefined if the backend negotiates the language
  */
-export function getExplicitLanguage(event: RequestEvent): Locale | undefined {
+export function getExplicitLanguage(event: RequestEvent): string | undefined {
+    const { languageCode } = stripLanguagePrefix(event.url.pathname);
+    if (languageCode !== undefined) {
+        return languageCode;
+    }
     if (event.cookies.get(SESSION_COOKIE_NAME) !== undefined) {
         return undefined;
     }
@@ -32,7 +38,7 @@ export function getExplicitLanguage(event: RequestEvent): Locale | undefined {
  * @param event the request event
  * @returns a query with the `language` parameter, or an empty query
  */
-export function getLanguageQuery(event: RequestEvent): { language?: Locale } {
+export function getLanguageQuery(event: RequestEvent): { language?: string } {
     const language = getExplicitLanguage(event);
     return language === undefined ? {} : { language };
 }

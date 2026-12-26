@@ -11,6 +11,8 @@ declare global {
         }
         interface PageData {
             languageTag?: LanguageTag;
+            // Whether `languageTag` is a fallback, because the requested language is not available.
+            isLanguageFallback?: boolean;
             headerMenu?: Menu;
             footerMenu?: Menu;
         }
