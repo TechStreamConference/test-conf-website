@@ -1,20 +1,11 @@
-import { iso6393 } from 'iso-639-3';
-
-// Both ISO 639-1 (2-letter, e.g. `de`) and ISO 639-3 (3-letter, e.g. `deu`) codes, since a path
-// segment could be either, whether or not this site's UI actually supports that language.
-const LANGUAGE_CODES: ReadonlySet<string> = new Set(
-    iso6393
-        .flatMap((language) => [language.iso6391, language.iso6393])
-        .filter((code) => code !== undefined)
-);
+// Two or three letters, optionally followed by a region of two letters or three digits.
+const LANGUAGE_CODE_PATTERN = /^[a-z]{2,3}(?:-(?:[a-z]{2}|\d{3}))?$/i;
 
 /**
- * @brief Checks whether a path segment is a language code, not whether this site's UI supports it.
- * A hook strips such a segment from the path before it reaches the router, so our own URL rewriting
- * has to recognize the same segments, including ones we do not (yet) offer as a UI language.
- * @param segment the path segment to check, e.g. `de` or `imprint`.
- * @returns true if the segment is a known ISO 639-1 or ISO 639-3 language code.
+ * @brief Checks whether a text has the form of a language code, not whether the language exists.
+ * @param text the text to check, e.g. `de`, `de-AT` or `imprint`.
+ * @returns true if the text looks like a language code.
  */
-export function isLanguageCode(segment: string): boolean {
-    return LANGUAGE_CODES.has(segment.toLowerCase());
+export function looksLikeLanguageCode(text: string): boolean {
+    return LANGUAGE_CODE_PATTERN.test(text);
 }

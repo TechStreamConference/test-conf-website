@@ -1,47 +1,53 @@
-import { isLanguageCode } from '$lib/helper/language-code';
+import { LANGUAGE_LIKE_ROUTES } from '$lib/helper/language-like-routes';
+import { looksLikeLanguageCode } from '$lib/helper/language-code';
 
 export interface StrippedLanguagePrefix {
     languageCode: string | undefined;
-    rest: string;
+    pathname: string;
 }
 
 /**
- * @brief Splits a path into its leading language code, if any, and the rest of the path without it.
- * Used both to route a language-prefixed path and to build one, so both recognize the same prefixes.
+ * @brief Splits a path into its language prefix, if any, and the path without it.
+ * A first segment that looks like a language code is a language prefix, unless it is the name of a route.
+ *
+ * @see LANGUAGE_LIKE_ROUTES
+ *
  * @param pathname an absolute path, e.g. `/de/imprint` or `/imprint`.
- * @returns the language code (undefined if the path has none) and the remaining path.
+ * @returns the lowercase language code (undefined if the path has none) and the absolute path without it.
  */
 export function stripLanguagePrefix(pathname: string): StrippedLanguagePrefix {
-    const segments = pathname.split('/');
-    const firstSegment = segments[1];
-    const hasLanguagePrefix = firstSegment !== undefined && isLanguageCode(firstSegment);
-    const rest = (hasLanguagePrefix ? segments.slice(2) : segments.slice(1)).join('/');
-    return { languageCode: hasLanguagePrefix ? firstSegment : undefined, rest };
+    const [, firstSegment = '', ...remainingSegments] = pathname.split('/');
+    if (!looksLikeLanguageCode(firstSegment) || LANGUAGE_LIKE_ROUTES.has(firstSegment)) {
+        return { languageCode: undefined, pathname };
+    }
+    return {
+        languageCode: firstSegment.toLowerCase(),
+        pathname: `/${remainingSegments.join('/')}`
+    };
 }
 
 /**
- * @brief Rewrites a path so it starts with the given language, replacing an existing language prefix if
- * there is one (e.g. `/de/imprint` + `en` becomes `/en/imprint`, and `/fr/imprint` + `de` becomes
- * `/de/imprint`, even though `fr` is not a language this site's UI offers).
- * @param pathname the current path, e.g. `/imprint` or `/de/imprint`.
+ * @brief Adds a language prefix to a path and replaces an existing one,
+ * e.g. `/imprint` and `/de/imprint` both become `/en/imprint` for `en`.
+ * @param pathname an absolute path with or without a language prefix.
  * @param languageTag the language to prefix the path with.
  * @returns the path with exactly one language prefix.
  */
 export function withLanguagePrefix(pathname: string, languageTag: string): string {
-    const { rest } = stripLanguagePrefix(pathname);
-    return rest === '' ? `/${languageTag}` : `/${languageTag}/${rest}`;
+    const { pathname: strippedPathname } = stripLanguagePrefix(pathname);
+    return strippedPathname === '/' ? `/${languageTag}` : `/${languageTag}${strippedPathname}`;
 }
 
 /**
- * @brief Keeps the current path's language prefix (e.g. `/de`) on an internal link.
- *  An external link (not starting with `/`) is left alone.
- * Also nothing is injected if the current path has no language prefix either.
- * @param href the link's own href.
+ * @brief Adds the language prefix of the current path to an internal link.
+ * An external link stays unchanged, and so does every link if the current path has no language prefix.
+ * @param href the target of the link. It is internal if it is an absolute path.
  * @param pathname the current path.
- * @returns `href` with the current path's language prefix, unless `href` is external or there is none.
+ * @returns the target of the link, with the language prefix of the current path if there is one.
  */
 export function localizeHref(href: string, pathname: string): string {
-    if (!href.startsWith('/')) {
+    // A URL such as `//example.com` leads to another host.
+    if (!href.startsWith('/') || href.startsWith('//')) {
         return href;
     }
     const { languageCode } = stripLanguagePrefix(pathname);

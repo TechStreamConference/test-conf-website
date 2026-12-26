@@ -17,12 +17,12 @@ describe('reroute', () => {
         expect(reroute(routeArgument('/de'))).toBe('/');
     });
 
-    it('routes any ISO 639 code as a prefix, not only a supported UI language', () => {
+    it('routes the code of a language that is not a UI language as a prefix, too', () => {
         expect(reroute(routeArgument('/fr/imprint'))).toBe('/imprint');
     });
 
     it('leaves a path without a language prefix unchanged', () => {
-        expect(reroute(routeArgument('/imprint'))).toBeUndefined();
-        expect(reroute(routeArgument('/'))).toBeUndefined();
+        expect(reroute(routeArgument('/imprint'))).toBe('/imprint');
+        expect(reroute(routeArgument('/'))).toBe('/');
     });
 });
