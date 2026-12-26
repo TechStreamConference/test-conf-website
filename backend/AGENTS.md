@@ -65,7 +65,7 @@ Use American English everywhere: in identifiers, comments, docstrings, test IDs,
 - Every schema change requires an Alembic migration. Create revisions through `just backend-migration <message>` from the repository root (or the equivalent Alembic command), then review the generated operations.
 - Changes to Python enums persisted as SQLAlchemy enum types require a matching migration that updates the PostgreSQL enum type.
 - Define data that changes over time as a `VersionedEntity` in `backend.models.tables`, as described in `../docs/versioned-data-and-concurrency-design.md`. Its revisions are append-only: add a new revision with `backend.revisions.add_revision` instead of updating or deleting one.
-- Routes read versioned entities only through their views and query helpers, never from a revision table directly. `src/test/test_meta.py` checks this.
+- Routes read versioned entities only through their views and query helpers, never from a revision table or a child table directly. `src/test/test_meta.py` checks this.
 
 ## Authentication and security
 

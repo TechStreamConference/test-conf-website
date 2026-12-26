@@ -41,7 +41,7 @@ class _TalkFields(BaseModel):
 
 @final
 class _TranslationFields(BaseModel):
-    title: str
+    summary: str
 
 
 def _talk_entity(metadata: sa.MetaData) -> VersionedEntity:
@@ -51,7 +51,7 @@ def _talk_entity(metadata: sa.MetaData) -> VersionedEntity:
         fields=_TalkFields,
         children=[
             ChildTable(
-                name="translations",
+                name="translation",
                 fields=_TranslationFields,
                 key=(sa.Column("language_tag", sa.Text),),
             ),
@@ -115,20 +115,19 @@ def _add_talk(connection: sa.Connection, *states: RevisionState) -> int:
         )
         _ = connection.execute(
             _TALK
-            .child_tables["translations"]
+            .child_tables["translation"]
             .insert()
             .values(
                 talk_id=talk_id,
                 revision=revision,
                 language_tag="en",
-                title=f"Translation {revision}",
+                summary=f"Translation {revision}",
             ),
         )
     return talk_id
 
 
-def _shown_revision(connection: sa.Connection, talk_id: int) -> int | None:
-    view: Final = _TALK.default_view
+def _shown_revision(connection: sa.Connection, view: sa.TableClause, talk_id: int) -> int | None:
     return connection.execute(
         sa.select(view.c.revision).where(view.c.talk_id == talk_id),
     ).scalar_one_or_none()
@@ -146,7 +145,7 @@ def _shown_revision(connection: sa.Connection, talk_id: int) -> int | None:
         ((_APPROVED, _REMOVED, _APPROVED), 3),
     ],
 )
-def test_default_view_shows_the_latest_public_revision_unless_removed(
+def test_views_show_the_latest_public_revision_unless_removed(
     engine: sa.Engine,
     states: tuple[RevisionState, ...],
     shown_revision: int | None,
@@ -155,8 +154,38 @@ def test_default_view_shows_the_latest_public_revision_unless_removed(
         talk_id: Final = _add_talk(connection, *states)
         other_talk_id: Final = _add_talk(connection, _APPROVED)
 
-        assert _shown_revision(connection, talk_id) == shown_revision
-        assert _shown_revision(connection, other_talk_id) == 1
+        for view in (_TALK.default_view, _TALK.child_views["translation"]):
+            assert _shown_revision(connection, view, talk_id) == shown_revision
+            assert _shown_revision(connection, view, other_talk_id) == 1
+
+
+def test_child_view_shows_every_child_row_with_the_columns_of_its_revision(engine: sa.Engine) -> None:
+    with engine.begin() as connection:
+        talk_id: Final = _add_talk(connection, _APPROVED, _APPROVED, _DRAFT)
+        _ = connection.execute(
+            _TALK
+            .child_tables["translation"]
+            .insert()
+            .values(
+                talk_id=talk_id,
+                revision=2,
+                language_tag="de",
+                summary="Übersetzung 2",
+            ),
+        )
+
+        view: Final = _TALK.child_views["translation"]
+        rows: Final = connection.execute(
+            sa
+            .select(view.c.language_tag, view.c.summary, view.c.title, view.c.state)
+            .where(view.c.talk_id == talk_id)
+            .order_by(view.c.language_tag),
+        ).all()
+
+    assert [tuple(row) for row in rows] == [
+        ("de", "Übersetzung 2", "Revision 2", _APPROVED),
+        ("en", "Translation 2", "Revision 2", _APPROVED),
+    ]
 
 
 def test_history_view_shows_all_revisions(engine: sa.Engine) -> None:
@@ -189,12 +218,17 @@ def test_change_ids_count_up(engine: sa.Engine) -> None:
     assert change_ids[0] < change_ids[1]
 
 
-@pytest.mark.parametrize("table_name", ["talk_revisions", "talk_translations"])
+def _changed_values(table: sa.Table, value: str) -> dict[str, str]:
+    """New values for the only text field of the revision table or the child table."""
+    return {"title" if table is _TALK.revision_table else "summary": value}
+
+
+@pytest.mark.parametrize("table_name", ["talk_revisions", "talk_translation_revisions"])
 @pytest.mark.parametrize("operation", ["update", "delete", "truncate"])
 def test_revisions_are_append_only(engine: sa.Engine, table_name: str, operation: str) -> None:
     table: Final = _METADATA.tables[table_name]
     statements: Final[dict[str, sa.Executable]] = {
-        "update": table.update().values(title="Changed"),
+        "update": table.update().values(_changed_values(table, "Changed")),
         "delete": table.delete(),
         "truncate": sa.text(f'TRUNCATE "{table.name}" CASCADE'),
     }
@@ -206,7 +240,7 @@ def test_revisions_are_append_only(engine: sa.Engine, table_name: str, operation
             _ = connection.execute(statements[operation])
 
 
-@pytest.mark.parametrize("table_name", ["talk_revisions", "talk_translations"])
+@pytest.mark.parametrize("table_name", ["talk_revisions", "talk_translation_revisions"])
 def test_flag_allows_changes_only_in_its_transaction(engine: sa.Engine, table_name: str) -> None:
     table: Final = _METADATA.tables[table_name]
     with engine.begin() as connection:
@@ -215,13 +249,13 @@ def test_flag_allows_changes_only_in_its_transaction(engine: sa.Engine, table_na
     with engine.connect() as connection:
         with connection.begin():
             _ = connection.execute(sa.text(f"SELECT set_config('{ALLOW_REVISION_CHANGES_SETTING}', 'on', true)"))
-            changed: Final = connection.execute(table.update().values(title="Anonymized"))
+            changed: Final = connection.execute(table.update().values(_changed_values(table, "Anonymized")))
             assert changed.rowcount == 1
 
         # The same connection no longer has the flag, and the setting is now an empty string instead of NULL.
         with pytest.raises(DBAPIError, match="append-only"):
             with connection.begin():
-                _ = connection.execute(table.update().values(title="Changed"))
+                _ = connection.execute(table.update().values(_changed_values(table, "Changed")))
 
 
 def test_state_outside_of_the_workflow_is_rejected(engine: sa.Engine) -> None:

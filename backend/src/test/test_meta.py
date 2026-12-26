@@ -37,8 +37,8 @@ _CAMEL_CASE_PATTERN = re.compile(r"[a-z][a-zA-Z0-9]*")
 
 _ROUTES_DIRECTORY = Path(routes.__file__).parent
 
-# The attribute of a versioned entity that holds its revision table.
-_REVISION_TABLE_ATTRIBUTE = "revision_table"
+# The attributes of a versioned entity that hold its revision table and its child tables.
+_REVISION_TABLE_ATTRIBUTES = frozenset({"revision_table", "child_tables"})
 
 # Framework response classes carry no generated client model, so the versioning
 # rule cannot apply to them. Matched by identity so that a same-named local class
@@ -79,13 +79,13 @@ def _revision_table_names(metadata: sa.MetaData) -> frozenset[str]:
 
 
 def _revision_table_accesses(source: str, revision_table_names: frozenset[str]) -> list[str]:
-    """Finds the places in `source` that use a revision table: the attribute `revision_table`, or a string that
-    contains the name of a revision table, such as raw SQL.
+    """Finds the places in `source` that use a revision table or a child table: the attributes `revision_table` and
+    `child_tables`, or a string that contains the name of such a table, such as raw SQL.
     """
     accesses: Final[list[str]] = []
     for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Attribute) and node.attr == _REVISION_TABLE_ATTRIBUTE:
-            accesses.append(f"line {node.lineno}: `.{_REVISION_TABLE_ATTRIBUTE}`")
+        if isinstance(node, ast.Attribute) and node.attr in _REVISION_TABLE_ATTRIBUTES:
+            accesses.append(f"line {node.lineno}: `.{node.attr}`")
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             accesses.extend(
                 f"line {node.lineno}: `{name}`"
@@ -100,6 +100,8 @@ def _revision_table_accesses(source: str, revision_table_names: frozenset[str]) 
     [
         ("rows = select(talk.default_view)", []),
         ("rows = select(talk.revision_table)", ["line 1: `.revision_table`"]),
+        ('rows = select(talk.child_views["translation"])', []),
+        ('rows = select(talk.child_tables["translation"])', ["line 1: `.child_tables`"]),
         ('rows = text("SELECT * FROM talk_revisions")', ["line 1: `talk_revisions`"]),
         ('rows = text("SELECT * FROM old_talk_revisions_backup")', []),
         ('name = "talks"', []),
