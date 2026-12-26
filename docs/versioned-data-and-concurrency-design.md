@@ -21,7 +21,7 @@ It applies to every feature that stores shared data.
 | --- | --- |
 | Versioned entities | Each entity has an identity table and a revision table. We only add rows to the revision table. Every change of content or state adds a new revision (section 2). |
 | Workflows | Each entity uses one of a few workflows. A workflow defines the states, the allowed changes between states, and which states are public (section 3). |
-| Views | Each entity gets two views: a default view and a history view. We write special queries by hand (section 4). |
+| Views | Each entity gets a default view and a history view, and each of its child tables gets a view of the current rows. We write special queries by hand (section 4). |
 | Definition | We define each entity once in Python. The code creates the tables, constraints, indexes, views and workflow rules from this definition. Alembic still runs the migrations (section 5). |
 | Concurrency | Every change of shared data sends a version token in `If-Match`. The backend first takes the locks, then checks the permission and the token, and then writes the change (section 7). |
 | Audit trail | The revision history is the audit trail. We don't need separate audit tables (section 8). |
@@ -56,6 +56,8 @@ Rules:
 
 We store translated content per revision. A translation table is a child of the revision table. Its primary key is the identity ID, the revision and the language tag. A composite foreign key points to the revision table. Other child tables, such as the speakers of a talk, work the same way.
 
+Child tables are named like revision tables, because their rows belong to revisions: `event_translation_revisions`. The plural (`event_translations`) is the name of the view that shows the current rows (section 4).
+
 - Every new revision contains all child rows. We copy the rows that didn't change. So a revision is always a complete snapshot of the content in all languages, and one request writes one revision for all languages.
 - The token of such content (section 7) is the latest revision number. If two people change different languages at the same time, the changes conflict, and the second person has to reload.
 - We check rules about the whole set on the complete set of the new revision. An example is "every supported display language is present".
@@ -66,7 +68,8 @@ Here is an example for events. The existing `events` table becomes `event_identi
 event_identities      id PK
 event_revisions       event_id, revision (PK), dates, URLs, visibility dates,
                       state, action, created_at, created_by
-event_translations    event_id, revision, language_tag (PK), translated fields
+event_translation_revisions
+                      event_id, revision, language_tag (PK), translated fields
                       FK (event_id, revision) -> event_revisions
                       FK language_tag -> content_languages.tag
 ```
@@ -147,18 +150,26 @@ stateDiagram-v2
 
 ## 4. Views
 
-Each entity gets two generated views:
+Each entity gets these generated views:
 
 | View | Content |
 | --- | --- |
 | Default view (`talks`) | For each entity, the latest revision in a public state. If a newer revision is `Removed`, the entity is not shown. |
 | History view (`talk_history`) | All revisions. |
 
+Each child table gets one more view:
+
+| View | Content |
+| --- | --- |
+| Child view (`event_translations`) | The child rows of the revisions that the default view shows, for example one row per event and language. It has the columns of the child table and those of the revision, so queries need no further join. |
+
+If the child table and the revision table both had a column with the same name, the view could not show both. So the definition rejects this, unless a foreign key keeps both values equal, as for the identity ID and the revision number.
+
 We write special queries by hand as query helpers in the module of the feature. An example is "all pending revisions that are newer than the last approved revision". We don't generate views for them.
 
 We don't generate a view of the latest revision in any state. It would also contain `Removed` revisions, so it would not fit most uses, such as an edit form that shows the latest `Pending` or `Approved` revision. Such uses get their own query helpers.
 
-Routes read data only through the views and query helpers. They never read a revision table directly. A test checks this.
+Routes read data only through the views and query helpers. They never read a revision table or a child table directly. A test checks this.
 
 ## 5. Definition in Python and migrations
 
@@ -181,6 +192,8 @@ The fields are a Pydantic model, so they are typed. The code derives the column 
 
 The entity name is singular. Table and view names are plural, like all our other tables: `talk_identities`, `talk_revisions`, `talks` and `talk_history`. If adding an "s" doesn't give the right plural, the definition can set the plural.
 
+The definition also names a child table in the singular, such as `translation`, and can set its plural. For the entity `event`, this gives the table `event_translation_revisions` and the view `event_translations`.
+
 Shared code (`backend.revisions.add_revision`) writes the revisions of every entity. It assigns the next revision number, rejects changes of state that the workflow doesn't allow, copies the content on a change of state, and compares an edit with the latest revision (sections 2 and 3).
 
 Besides the fields and the workflow, a definition can:
@@ -193,7 +206,7 @@ From the definition, the code creates:
 
 - the identity table and the revision table as SQLAlchemy tables,
 - their constraints and indexes, including the triggers that reject `UPDATE`, `DELETE` and `TRUNCATE`,
-- the two views of section 4,
+- the views of section 4,
 - a query helper that returns the latest revision number, which is the version token (section 7),
 - the workflow rules: the allowed changes of state and the public states.
 

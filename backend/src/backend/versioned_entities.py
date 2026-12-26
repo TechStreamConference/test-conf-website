@@ -1,10 +1,11 @@
 """Versioned entities: one definition in Python generates the identity table, the revision table, the child tables, the
-trigger that keeps revisions append-only, the default view and the history view.
+trigger that keeps revisions append-only, the default view, the history view and the views of the child tables.
 """
 
 import re
 import types
 import typing
+from collections.abc import Iterable
 from collections.abc import Sequence
 from datetime import date
 from enum import Enum
@@ -41,7 +42,7 @@ type _AnyColumn = sa.Column[Any]
 # The transaction-local setting that lets changes of append-only rows pass the trigger.
 ALLOW_REVISION_CHANGES_SETTING = "app.allow_revision_changes"
 
-# The key in `sa.Table.info` that marks a revision table.
+# The key in `sa.Table.info` that marks a table whose rows belong to revisions: a revision table or a child table.
 REVISION_TABLE_INFO_KEY = "is_revision_table"
 
 # The key in `sa.MetaData.info` of a `dict` that maps the name of each generated view to the names of the tables it
@@ -88,13 +89,16 @@ class ExternalIdentity(NamedTuple):
 
 @final
 class ChildTable(NamedTuple):
-    """A table `<entity name>_<name>` whose rows belong to one revision, such as translations. Its primary key is the
-    identity column, the revision and the `key` columns.
+    """A table `<entity name>_<name>_revisions` whose rows belong to one revision, such as translations. Its primary key
+    is the identity column, the revision and the `key` columns.
     """
 
+    # The singular snake_case name of one row, such as `translation`.
     name: str
     fields: type[BaseModel]
     key: tuple[_AnyColumn, ...]
+    # The plural of `name`, which names the view `<entity name>_<plural>`. Without it, the plural is `name` with an "s".
+    plural: str | None = None
     columns: tuple[_AnyColumn, ...] = ()
     constraints: tuple[sa.Constraint, ...] = ()
 
@@ -226,9 +230,13 @@ def make_append_only(table: sa.Table) -> None:
     )
 
 
-def _view_table(name: str, source: sa.Table) -> sa.TableClause:
-    """A selectable with the columns of `source` under the name of a view."""
-    return sa.table(name, *(sa.column(column.name, column.type) for column in source.columns))
+def _plural(name: str, plural: str | None) -> str:
+    return _require_snake_case(plural if plural is not None else f"{name}s")
+
+
+def _view_table(name: str, columns: Iterable[_AnyColumn]) -> sa.TableClause:
+    """A selectable with the names and the types of `columns` under the name of a view."""
+    return sa.table(name, *(sa.column(column.name, column.type) for column in columns))
 
 
 def _register_view(
@@ -281,7 +289,7 @@ class VersionedEntity:
         metadata: sa.MetaData = SQLModel.metadata,
     ) -> None:
         self.name: Final = _require_snake_case(name)
-        self.plural: Final = _require_snake_case(plural if plural is not None else f"{name}s")
+        self.plural: Final = _plural(name, plural)
         self.workflow: Final = workflow
         self.fields: Final = fields
 
@@ -307,10 +315,20 @@ class VersionedEntity:
         for table in self.child_tables.values():
             make_append_only(table)
 
-        self.default_view: Final = _view_table(_identifier(self.plural), self.revision_table)
-        self.history_view: Final = _view_table(_identifier(f"{name}_history"), self.revision_table)
+        self.default_view: Final = _view_table(_identifier(self.plural), self.revision_table.columns)
+        self.history_view: Final = _view_table(_identifier(f"{name}_history"), self.revision_table.columns)
+        # For each child table, by name, the view of the rows of the revisions that the default view shows.
+        self.child_views: Final = {
+            child.name: _view_table(
+                _identifier(f"{name}_{_plural(child.name, child.plural)}"),
+                [*self.child_tables[child.name].columns, *self._columns_missing_in_child(child)],
+            )
+            for child in children
+        }
         _register_view(metadata, self.default_view, self._default_view_definition())
         _register_view(metadata, self.history_view, sa.select(*self.revision_table.columns))
+        for child in children:
+            _register_view(metadata, self.child_views[child.name], self._child_view_definition(child))
 
     def _identity(
         self,
@@ -386,7 +404,7 @@ class VersionedEntity:
         )
 
     def _child_table(self, child: ChildTable, metadata: sa.MetaData) -> sa.Table:
-        name: Final = _identifier(f"{self.name}_{_require_snake_case(child.name)}")
+        name: Final = _identifier(f"{self.name}_{_require_snake_case(child.name)}_revisions")
         identity_name: Final = self.identity_column.name
         field_columns, field_checks = _field_columns(name, child.fields)
         return sa.Table(
@@ -411,6 +429,43 @@ class VersionedEntity:
             ),
             *field_checks,
             *child.constraints,
+            info={REVISION_TABLE_INFO_KEY: True},
+        )
+
+    def _columns_missing_in_child(self, child: ChildTable) -> list[_AnyColumn]:
+        """The columns of the revision table that the child table doesn't have.
+
+        A column may only exist in both tables if a foreign key keeps both values equal. Otherwise, the view of the
+        child table couldn't show both under the same name, so this raises a `ValueError`.
+        """
+        revisions: Final = self.revision_table
+        table: Final = self.child_tables[child.name]
+        equal_names: Final = {
+            foreign_key.parent.name
+            for foreign_key in table.foreign_keys
+            if foreign_key.target_fullname == f"{revisions.name}.{foreign_key.parent.name}"
+        }
+        ambiguous_names: Final = sorted((set(table.c.keys()) & set(revisions.c.keys())) - equal_names)
+        if ambiguous_names:
+            message: Final = f"The columns {ambiguous_names} exist in both `{table.name}` and `{revisions.name}`."
+            raise ValueError(message)
+        return [column for column in revisions.columns if column.name not in table.c]
+
+    def _child_view_definition(self, child: ChildTable) -> sa.Select[*tuple[Any, ...]]:
+        """The child rows of the revisions that the default view shows, with the columns of their revision."""
+        table: Final = self.child_tables[child.name]
+        current: Final = self._default_view_definition().subquery("current_revisions")
+        identity_name: Final = self.identity_column.name
+        return sa.select(
+            *table.columns,
+            *(current.c[column.name] for column in self._columns_missing_in_child(child)),
+        ).join_from(
+            table,
+            current,
+            sa.and_(
+                table.c[identity_name] == current.c[identity_name],
+                table.c.revision == current.c.revision,
+            ),
         )
 
     def _default_view_definition(self) -> sa.Select[*tuple[Any, ...]]:
