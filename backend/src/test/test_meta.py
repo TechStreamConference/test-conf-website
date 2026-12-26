@@ -1,3 +1,4 @@
+import ast
 import inspect
 import re
 import sys
@@ -8,17 +9,21 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+import sqlalchemy as sa
 from fastapi import APIRouter
 from fastapi.responses import RedirectResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
+from sqlmodel import SQLModel
 
+from backend import routes
 from backend.config import Settings
 from backend.main import app
 from backend.models import responses
 from backend.models.responses import ApiResponseModel
 from backend.routes import v1_api
 from backend.session import SESSION_COOKIE_NAME
+from backend.versioned_entities import REVISION_TABLE_INFO_KEY
 
 _ENV_EXAMPLE_FILE = Path(__file__).resolve().parents[3] / ".env.example"
 
@@ -29,6 +34,11 @@ _FRONTEND_CONTENT_LANGUAGE_FILE = (
 _FRONTEND_SESSION_COOKIE_NAME_PATTERN = re.compile(r"const SESSION_COOKIE_NAME = '([^']+)';")
 
 _CAMEL_CASE_PATTERN = re.compile(r"[a-z][a-zA-Z0-9]*")
+
+_ROUTES_DIRECTORY = Path(routes.__file__).parent
+
+# The attribute of a versioned entity that holds its revision table.
+_REVISION_TABLE_ATTRIBUTE = "revision_table"
 
 # Framework response classes carry no generated client model, so the versioning
 # rule cannot apply to them. Matched by identity so that a same-named local class
@@ -62,6 +72,56 @@ def _union_members(model_type: type) -> tuple[type, ...]:
     if typing.get_origin(model_type) in {typing.Union, types.UnionType}:
         return typing.get_args(model_type)
     return (model_type,)
+
+
+def _revision_table_names(metadata: sa.MetaData) -> frozenset[str]:
+    return frozenset(table.name for table in metadata.tables.values() if table.info.get(REVISION_TABLE_INFO_KEY))
+
+
+def _revision_table_accesses(source: str, revision_table_names: frozenset[str]) -> list[str]:
+    """Finds the places in `source` that use a revision table: the attribute `revision_table`, or a string that
+    contains the name of a revision table, such as raw SQL.
+    """
+    accesses: Final[list[str]] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Attribute) and node.attr == _REVISION_TABLE_ATTRIBUTE:
+            accesses.append(f"line {node.lineno}: `.{_REVISION_TABLE_ATTRIBUTE}`")
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            accesses.extend(
+                f"line {node.lineno}: `{name}`"
+                for name in sorted(revision_table_names)
+                if re.search(rf"\b{name}\b", node.value) is not None
+            )
+    return accesses
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("rows = select(talk.default_view)", []),
+        ("rows = select(talk.revision_table)", ["line 1: `.revision_table`"]),
+        ('rows = text("SELECT * FROM talk_revisions")', ["line 1: `talk_revisions`"]),
+        ('rows = text("SELECT * FROM old_talk_revisions_backup")', []),
+        ('name = "talks"', []),
+    ],
+)
+def test_revision_table_accesses_are_found(source: str, expected: list[str]) -> None:
+    assert _revision_table_accesses(source, frozenset({"talk_revisions"})) == expected
+
+
+@pytest.mark.parametrize(
+    "path",
+    sorted(_ROUTES_DIRECTORY.rglob("*.py")),
+    ids=lambda path: str(path.relative_to(_ROUTES_DIRECTORY)),
+)
+def test_routes_do_not_read_revision_tables(path: Path) -> None:
+    # Routes read versioned entities through their views and query helpers, which know the workflow.
+    accesses: Final = _revision_table_accesses(
+        path.read_text(encoding="utf-8"),
+        _revision_table_names(SQLModel.metadata),
+    )
+
+    assert not accesses, f"'{path}' reads a revision table directly: {accesses}"
 
 
 @pytest.fixture(scope="module")
