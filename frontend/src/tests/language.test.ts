@@ -8,6 +8,7 @@ import path from 'node:path';
 import { vi } from 'vitest';
 
 import { getCurrentUser } from '$bff/v1/auth.server';
+import { loadGlobals } from '$bff/v1/globals.server';
 import { GenericBackendError } from '$bff/errors';
 
 import type { MeResponseV1 } from '$gen/types.gen';
@@ -26,7 +27,16 @@ vi.mock('$logging', () => ({
     logger: { info: vi.fn() }
 }));
 vi.mock('$bff/v1/globals.server', () => ({
-    loadGlobals: vi.fn(() => Promise.resolve({ footerText: 'Footer text' }))
+    loadGlobals: vi.fn(() =>
+        Promise.resolve({
+            footerText: 'Footer text',
+            languageDetails: {
+                availableLanguages: [],
+                languageTag: 'en',
+                isLanguageFallback: false
+            }
+        })
+    )
 }));
 vi.mock('$bff/v1/auth.server', () => ({
     getCurrentUser: vi.fn(() => Promise.resolve({ ok: false, status: 401 }))
@@ -47,9 +57,23 @@ function createRequestEvent(cookies: Record<string, string> = {}): RequestEvent 
 
 interface LayoutData {
     languageTag: string;
+    isLanguageFallback: boolean;
     userState: UserState;
     user: MeResponseV1 | null;
     footerText: string;
+}
+
+/**
+ * @brief Sets the language of the next globals that the backend returns.
+ *
+ * @param languageTag the language of the globals
+ * @param isLanguageFallback whether the language is a fallback
+ */
+function mockGlobalsLanguage(languageTag: string, isLanguageFallback: boolean): void {
+    vi.mocked(loadGlobals).mockResolvedValueOnce({
+        footerText: 'Footer text',
+        languageDetails: { availableLanguages: [], languageTag, isLanguageFallback }
+    });
 }
 
 /**
@@ -273,41 +297,28 @@ describe('lang attribute of the html', () => {
 });
 
 describe('root layout load', () => {
-    it('returns the default language and sets it for the request', async () => {
-        const event = createRequestEvent();
-
-        const data = await runLayoutLoad(event);
-
-        expect(data.languageTag).toBe(DEFAULT_LANGUAGE_TAG);
-        expect(event.locals.languageTag).toBe(DEFAULT_LANGUAGE_TAG);
-    });
-
-    it('uses the locale of the user as its language', async () => {
+    it('uses the language that the backend picked, not the locale of the user', async () => {
         const user = {
             id: 1,
             username: 'alice',
-            regionalSettings: { timezone: 'Europe/Berlin', locale: 'de-DE' }
+            regionalSettings: { timezone: 'Europe/Berlin', locale: 'en-US' }
         } as unknown as MeResponseV1;
         vi.mocked(getCurrentUser).mockResolvedValueOnce({ ok: true, data: user });
+        mockGlobalsLanguage('de', false);
         const event = createRequestEvent();
-
         const data = await runLayoutLoad(event);
 
-        expect(data.languageTag).toBe('de-DE');
-        expect(event.locals.languageTag).toBe('de-DE');
+        expect(data.languageTag).toBe('de');
+        expect(data.isLanguageFallback).toBe(false);
+        expect(event.locals.languageTag).toBe('de');
     });
 
-    it('uses the default language for a user without regional settings', async () => {
-        const user = {
-            id: 1,
-            username: 'alice',
-            regionalSettings: null
-        } as unknown as MeResponseV1;
-        vi.mocked(getCurrentUser).mockResolvedValueOnce({ ok: true, data: user });
-
+    it('returns that the language is a fallback', async () => {
+        mockGlobalsLanguage('en', true);
         const data = await runLayoutLoad(createRequestEvent());
 
-        expect(data.languageTag).toBe(DEFAULT_LANGUAGE_TAG);
+        expect(data.languageTag).toBe('en');
+        expect(data.isLanguageFallback).toBe(true);
     });
 
     it('does not overwrite the language a page set before', async () => {
@@ -362,27 +373,12 @@ describe('root layout load', () => {
     });
 });
 
-describe('root layout load with a chosen language', () => {
+describe('caching headers of the root layout load', () => {
     const LOGGED_IN_USER = {
         id: 1,
         username: 'alice',
         regionalSettings: { timezone: 'Europe/Berlin', locale: 'en-US' }
     } as unknown as MeResponseV1;
-
-    it('uses the chosen language of a logged-out visitor', async () => {
-        const event = createRequestEvent({ language: 'de' });
-
-        const data = await runLayoutLoad(event);
-
-        expect(data.languageTag).toBe('de');
-        expect(event.locals.languageTag).toBe('de');
-    });
-
-    it('ignores a chosen language that is not a UI language', async () => {
-        const data = await runLayoutLoad(createRequestEvent({ language: 'fr' }));
-
-        expect(data.languageTag).toBe(DEFAULT_LANGUAGE_TAG);
-    });
 
     it('tells caches that the page depends on the Accept-Language header and the cookies', async () => {
         const event = createRequestEvent();
@@ -415,15 +411,5 @@ describe('root layout load with a chosen language', () => {
             vary: 'Accept-Language, Cookie',
             'cache-control': 'private'
         });
-    });
-
-    it('prefers the language of a logged-in user over a left-over choice', async () => {
-        vi.mocked(getCurrentUser).mockResolvedValueOnce({ ok: true, data: LOGGED_IN_USER });
-
-        const data = await runLayoutLoad(
-            createRequestEvent({ language: 'de', '__Host-session': 'token' })
-        );
-
-        expect(data.languageTag).toBe('en-US');
     });
 });

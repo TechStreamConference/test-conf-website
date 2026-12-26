@@ -110,10 +110,10 @@ describe('getExplicitLanguage', () => {
         expect(getExplicitLanguage(event)).toBe('de');
     });
 
-    it('ignores the language in the URL while a session exists, same as the cookie', () => {
+    it('prefers the language in the URL while a session exists, too', () => {
         const event = createRequestEvent(createCookies({ [SESSION_COOKIE_NAME]: 'token' }), 'fr');
 
-        expect(getExplicitLanguage(event)).toBeUndefined();
+        expect(getExplicitLanguage(event)).toBe('fr');
     });
 });
 

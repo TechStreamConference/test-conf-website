@@ -7,27 +7,25 @@ import { stripLanguagePrefix } from '$lib/helper/language-url';
 const SESSION_COOKIE_NAME = '__Host-session';
 
 /**
- * @brief Returns the website language that the visitor chose, but only for a visitor who is not logged in.
- * The backend stores the language of a logged-in user and picks it by itself.
- * A language that we send to the backend would replace the stored one, so we return nothing for a logged-in user.
+ * @brief Returns the language that the visitor explicitly asked for with this request.
+ * The language in the URL (e.g. `de` for `/de/imprint`) always wins. Without one, it is the language in the
+ * cookie, but only for a visitor who is not logged in: the backend stores the language of a logged-in user and
+ * picks it by itself. The language in the URL is not necessarily a UI language.
  *
- * The language in the URL (e.g. `de` for `/de/imprint`) wins over the cookie, since it is the more specific,
- * more recent choice; unlike the cookie, it only applies to this one request and is never persisted here.
- * It does not have to be one of this site's UI languages: the backend falls back gracefully if it has no
- * content for it.
- *
- * This function reads `event.url.pathname` directly. SvelteKit only reruns `load` on navigation, including
- * the browser back and forward buttons, when `load` reads a changed `url` property itself.
+ * This reads `event.url`, so SvelteKit runs a `load` function that calls it again when the URL changes.
  *
  * @param event the request event
- * @returns the chosen language, or undefined if the backend negotiates the language
+ * @returns the language, or undefined if the backend negotiates the language
  */
 export function getExplicitLanguage(event: RequestEvent): string | undefined {
+    const { languageCode } = stripLanguagePrefix(event.url.pathname);
+    if (languageCode !== undefined) {
+        return languageCode;
+    }
     if (event.cookies.get(SESSION_COOKIE_NAME) !== undefined) {
         return undefined;
     }
-    const urlLanguageTag = stripLanguagePrefix(event.url.pathname).languageCode;
-    return urlLanguageTag ?? getLanguageCookie(event.cookies);
+    return getLanguageCookie(event.cookies);
 }
 
 /**
