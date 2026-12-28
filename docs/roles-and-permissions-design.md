@@ -62,6 +62,7 @@ administrator_revisions
 Rules:
 
 - Only owners manage administrators. An owner can promote any user with an account to admin or owner, and can demote admins and other owners.
+- A blocked user can't be promoted. An admin has to unblock them first (section 4).
 - An owner can never demote or remove themselves. The transaction also checks, under the lock of section 7, that at least one active owner remains. Together, this guarantees that at least one owner always exists.
 
 ### Seeding the initial owners
@@ -72,7 +73,7 @@ Owners are created by the seeders. There is no "first user becomes owner" rule.
 - Only the seeder that runs needs its list. The backend does not read the lists, so they are read by the seeder code and are not part of the application `Settings`. A seeder fails with a clear error if its list is missing or empty.
 - The seeder creates the `users` and `accounts` rows. `email` and `username` stay `NOT NULL`, so the seeder writes placeholders that are unique per account, derived from the ZITADEL user ID: `<id>@placeholder.invalid` (`.invalid` is a reserved top-level domain that never resolves) and `pending-<id>`. The first login overwrites them.
 - The first revision of each seeded administrator has `created_by` NULL, because nobody granted it.
-- Seeders only add rows. They never demote or remove an owner or admin. They can be run again safely.
+- Seeders only add rows. They never demote or remove an owner or admin. They can be run again safely. A seeder fails with a clear error if it would promote a blocked user.
 
 ### Roles on every request
 
@@ -81,7 +82,7 @@ Roles are derived from the database on every request:
 - Admin and owner come from the view `administrators`.
 - Speaker and team member come from the views of section 4 and the block state.
 
-`GET /v1/auth/me` returns the effective roles as flags in a nested object, e.g. `roles: {owner, admin, speaker, teamMember}`. The `admin` flag is also true for owners. Next to `roles`, it returns `participationBlocked`, so that the frontend can tell a blocked user apart from a user without a role. This is not a role, because it takes rights away and does not affect admin rights. Routes are guarded by FastAPI dependencies for each role and for combinations of roles. For changes, the authoritative check happens inside the transaction (section 7).
+`GET /v1/auth/me` returns the effective roles as flags in a nested object, e.g. `roles: {owner, admin, speaker, teamMember}`. The `admin` flag is also true for owners. Next to `roles`, it returns `participationBlocked`, so that the frontend can tell a blocked user apart from a user without a role. This is not a role, because it takes rights away. Routes are guarded by FastAPI dependencies for each role and for combinations of roles. For changes, the authoritative check happens inside the transaction (section 7).
 
 ## 4. Event contributors
 
@@ -157,7 +158,9 @@ participation_block_revisions
   state, action, created_at, created_by
 ```
 
-Blocking adds a `Published` revision, unblocking a `Removed` one. A user is blocked if they are in the default view `participation_blocks`. A blocked user can't apply, edit, copy an entry or submit talks, and the speaker and team member flags are false. `GET /v1/auth/me` returns the block state as `participationBlocked` (section 3). A block doesn't affect admin rights. Entries and talks that were published stay published. Admins can unblock a user at any time.
+Blocking adds a `Published` revision, unblocking a `Removed` one. A user is blocked if they are in the default view `participation_blocks`. A blocked user can't apply, edit, copy an entry or submit talks, and the speaker and team member flags are false. `GET /v1/auth/me` returns the block state as `participationBlocked` (section 3). Entries and talks that were published stay published. Admins can unblock a user at any time.
+
+Admins and owners can't be blocked. Otherwise, a blocked admin could simply unblock themselves. To block an admin, an owner has to demote them first. Together with the rule that a blocked user can't be promoted, nobody is ever blocked and an admin at the same time. Both checks happen under the `administrators` lock (section 7): blocking takes it shared, promoting takes it exclusively.
 
 ### Talks
 
@@ -229,10 +232,11 @@ A current entry is not automatically public. Visibility per event is controlled 
 | Edit an own entry (new revision) | The contributor, not blocked |
 | Copy an entry to another event | Speaker, not blocked |
 | Submit a talk | Speaker with a current entry for that event, not blocked |
-| Create stubs, approve, reject, remove from an event, block, unpublish talks, create and edit panels | Admin |
+| Create stubs, approve, reject, remove from an event, unpublish talks, create and edit panels | Admin |
+| Block a user who is not an admin or owner, unblock a user | Admin |
 | Create virtual users, labels and registration links | Admin |
-| Promote or demote admins | Owner |
-| Promote to owner, demote another owner | Owner |
+| Promote a user who is not blocked to admin, demote admins | Owner |
+| Promote a user who is not blocked to owner, demote another owner | Owner |
 
 ## 6. Registration links
 

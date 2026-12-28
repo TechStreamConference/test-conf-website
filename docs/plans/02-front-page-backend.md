@@ -46,9 +46,11 @@ An admin can ban a user from taking part in all current and future events. (This
 
 - can still log in,
 - can't apply, edit or copy a profile, or submit talks,
-- loses the roles speaker and team member, but keeps admin rights.
+- loses the roles speaker and team member.
 
 Profiles and talks that are already public stay public. An admin can end the ban at any time.
+
+Admins and owners can't be banned. Otherwise, they could end their own ban. An owner has to remove their admin rights first. A banned user can't become an admin.
 
 Removing a person is different: it affects only one event, and the person can apply again.
 
