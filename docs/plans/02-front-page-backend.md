@@ -145,7 +145,16 @@ What the backup from December 28 contains:
 | Images | 106 |
 | Users | 60, of which 12 have no account (they can't log in, an admin entered them) |
 
-The old website does not store real passwords, only bcrypt hashes (values from which the password can't be read). We test whether ZITADEL accepts these hashes. If yes, users can keep their passwords.
+### Accounts and passwords
+
+The old website does not store real passwords, only bcrypt hashes (values from which the password can't be read). We tested the import with made-up accounts in a local ZITADEL v4.17.1, the version on our server:
+
+- ZITADEL accepts the hashes. **Users can keep their passwords.**
+- Email addresses can be imported as verified, so users don't have to confirm them again.
+- All usernames that the old website allows are accepted.
+- We can choose the user IDs. A second import of the same user is rejected, so there are no duplicates.
+- ZITADEL allows several users with the same email address. The import has to check this itself.
+- ZITADEL needs a first and a last name, but the old website has only a username. The import uses the username as the first name and "-" as the last name.
 
 ## Tests
 
