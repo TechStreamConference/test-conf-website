@@ -7,29 +7,50 @@
 ## Not in this block
 
 - Routes that change data, and the protection against conflicting changes (from block 3)
-- Review workflow, such as comments when an admin requests changes (block 6)
+- The pages and routes to review changes, such as comments when an admin requests changes (block 6)
 - Copying profiles, deleting accounts, VDO.Ninja links (block 6)
 - Managing admins, removing people from an event, inviting people to register (block 7)
 
 ## Data model
 
-All entities are versioned.
+All entities are versioned: a change never overwrites old data. It adds a new version, called a revision.
 
-| Entity | Belongs to | Content | Workflow |
+There are two workflows:
+
+- **Auto publish:** a change is active immediately. Used for data that only admins change.
+- **Review:** a change waits until someone approves it. Until then, the last approved version stays active.
+
+| Entity | What it is | Content | Workflow |
 | --- | --- | --- | --- |
-| `event`, `global_value`, `static_page` | – | as today, plus the privacy policy | auto publish |
-| `administrator` | account | level | auto publish |
-| `participation_block` | user | note | auto publish |
-| `event_contributor` | user, event | name, short bio, bio, photo | review |
-| `speaker_release` | contributor | public date of a speaker | auto publish |
-| `social_link` | user | type, URL | review |
-| `sponsor`, `media_partner` | event | name, URL, logos, alternative text, copyright | auto publish |
-| `tag` | – | text, color | auto publish |
-| `talk_duration` | – | allowed minutes | auto publish |
-| `talk` | event | format, title, description, notes, speakers, tags, possible durations | review |
-| `time_slot` | event | start, duration, live or extra video | auto publish |
-| `talk_schedule` | talk | time slot | review |
-| `talk_recordings` | talk | one or more links | auto publish |
+| `event` | One conference | as today | auto publish |
+| `global_value` | A text that is used on the whole website, such as the footer | as today | auto publish |
+| `static_page` | A page with fixed text: the imprint, and new the privacy policy | text | auto publish |
+| `administrator` | Gives an account admin rights | level: admin or owner (an owner can also manage admins) | auto publish |
+| `participation_block` | Bans a user from taking part in events, see below | internal note, such as the reason | auto publish |
+| `event_contributor` | The profile of a speaker or team member for one event | name, short bio, bio, photo | review |
+| `speaker_release` | Says when a speaker becomes public at one event | public date | auto publish |
+| `social_link` | A link to a profile of a person, such as GitHub or YouTube | type, URL | review |
+| `sponsor`, `media_partner` | A company or group that supports one event | name, URL, logos, alternative text for screen readers, copyright | auto publish |
+| `tag` | A topic of a talk, such as "Rust" | text, color | auto publish |
+| `talk_duration` | A length that speakers can choose for their talks | minutes | auto publish |
+| `talk` | A talk or a panel discussion at one event | format (talk or panel), title, description, notes for the organizers, people, tags, possible durations | review |
+| `time_slot` | A time in the program of an event, still without a talk | start, duration, live or extra video | auto publish |
+| `talk_schedule` | Connects a talk with a time slot | time slot | review (by the speaker, see "Time slots") |
+| `talk_recordings` | The videos of a talk after the event | one or more links | auto publish |
+
+An *extra video* is a talk that is not part of the live stream. It is published on YouTube.
+
+### Participation block
+
+An admin can ban a user from taking part in all current and future events. (This has nothing to do with the blocks of the roadmap.) A banned user:
+
+- can still log in,
+- can't apply, edit or copy a profile, or submit talks,
+- loses the roles speaker and team member, but keeps admin rights.
+
+Profiles and talks that are already public stay public. An admin can end the ban at any time.
+
+Removing a person is different: it affects only one event, and the person can apply again.
 
 ### Admin data is stored separately
 
@@ -52,6 +73,8 @@ The old website has none, so we need a new text. AI writes it in German and Engl
 
 ## When is something public?
 
+*Presenters* are the people who give a talk. A panel has moderators and panelists (guests) instead.
+
 | What | Public when |
 | --- | --- |
 | Event | its `publish_date` is reached |
@@ -59,12 +82,12 @@ The old website has none, so we need a new text. AI writes it in German and Engl
 | Team members | the profile is approved and `team_members_visible_from` of the event is reached |
 | Sponsors | `sponsors_visible_from` of the event is reached |
 | Media partners | `media_partners_visible_from` of the event is reached |
-| Talk | it is approved, its time slot is accepted, `schedule_visible_from` of the event is reached, and all presenters are public |
+| Talk | all of this is true: it is approved, its time slot is accepted, `schedule_visible_from` of the event is reached, and all presenters are public |
 | Panel | like a talk, but it does not wait for its people. People who are not public yet are left out. |
 
 - The own date of each speaker replaces `speakers_visible_from` of the event. This lets us announce speakers in groups, as we did in 2025 and 2026.
 - The backend checks these rules. The API never returns hidden data, so the frontend can't show it by mistake.
-- If someone is removed or blocked, their published talks stay public.
+- If a person is removed from an event or banned, their published talks stay public.
 
 ### Time slots
 
@@ -72,13 +95,17 @@ The admin suggests a time slot (`Pending`). The speaker accepts it (`Approved`) 
 
 ## Roles
 
-As described in the roles document. This block contains the owners and admins, the block state of users, the roles of the current user in `/me`, and guards for routes.
+As described in the roles document. Block 2 contains:
+
+- owners, admins and participation blocks,
+- the route `/me`, which tells the frontend the roles of the logged-in user,
+- checks that allow a route only for certain roles.
 
 ## Files
 
-- Files are stored on the server in a Docker volume. The database stores name, type, size and uploader.
-- File names are random. A file never changes. A new version is a new file, so browsers can cache files forever.
-- Images are converted to WebP in several sizes, for short loading times. The old files include JPEG, PNG, GIF and WebP.
+- Files are stored on the server in a Docker volume (a folder that is kept when the containers are replaced). The database stores name, type, size and uploader.
+- File names are random, so nobody can guess the address of a photo that is not public yet. A file never changes. A new version is a new file, so browsers can cache files forever.
+- Images are converted to WebP (an image format with small files) in several sizes, for short loading times. The old files include JPEG, PNG, GIF and WebP.
 - Trailers, captions and press kits are stored unchanged.
 
 ## Public API
@@ -95,7 +122,7 @@ Internal data is never returned, such as notes for the organizers or email addre
 
 ## Data import
 
-1. **Export:** reads a backup of the old website (database and images) and writes files. For staging, it anonymizes personal data.
+1. **Export:** reads a backup of the old website (database and images) and writes files. For staging, it replaces personal data, such as names and email addresses, with made-up data.
 2. **Import:** writes these files into an empty database, with the same checks as the rest of the backend.
 
 - Exported data is never committed, because the repository is public.
@@ -114,9 +141,9 @@ What the backup from December 28 contains:
 | Talks, including 7 with guests | 58 |
 | Sponsors and media partners | 19 |
 | Images | 106 |
-| Users | 60, of which 12 have no account |
+| Users | 60, of which 12 have no account (they can't log in, an admin entered them) |
 
-All passwords are stored as bcrypt hashes. We test whether ZITADEL accepts them.
+The old website does not store real passwords, only bcrypt hashes (values from which the password can't be read). We test whether ZITADEL accepts these hashes. If yes, users can keep their passwords.
 
 ## Tests
 
