@@ -13,13 +13,14 @@ export function nativeLanguageName(languageTag: string): string {
     );
 }
 
+export type FlagCode = 'de' | 'gb' | 'us';
+
 /**
- * @brief The `flag-icons` code(s) that show a UI language's flag, for the `Flag` component.
- * @see Flag
+ * @brief The flag of a UI language. With `secondary`, it is a combination of two flags.
  */
 export interface FlagCodes {
-    primary: string;
-    secondary?: string;
+    primary: FlagCode;
+    secondary?: FlagCode;
 }
 
 // The flag for each UI language. TypeScript requires an entry for every language in `Locale`, so this
@@ -30,7 +31,7 @@ const LANGUAGE_FLAGS: Record<Locale, FlagCodes> = {
 };
 
 /**
- * @brief The `flag-icons` code(s) to show for a UI language.
+ * @brief The code(s) of the flag(s) to show for a UI language.
  * @param languageTag the language tag (e.g. from the backend).
  * @returns the flag code(s) for the language.
  */

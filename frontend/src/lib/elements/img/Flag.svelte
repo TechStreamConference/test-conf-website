@@ -1,64 +1,62 @@
 <script lang="ts">
+    import flagDe from 'flag-icons/flags/4x3/de.svg';
+    import flagGb from 'flag-icons/flags/4x3/gb.svg';
+    import flagUs from 'flag-icons/flags/4x3/us.svg';
+
+    import type { FlagCode } from '$lib/helper/language-flag';
+
     /**
-     * @brief Shows one `flag-icons` flag. With `secondary`, it shows two flags instead, cut diagonally
-     * into each other: `primary` fills the upper-left triangle, `secondary` the lower-right triangle.
+     * @brief Shows one flag. With `secondary`, it shows two flags instead, cut diagonally into each
+     * other: `primary` fills the upper-left triangle, `secondary` the lower-right triangle.
      */
     interface Props {
-        primary: string;
-        secondary?: string | undefined;
+        primary: FlagCode;
+        secondary?: FlagCode | undefined;
         trigger?: boolean;
     }
     const { primary, secondary, trigger = false }: Props = $props();
+
+    // Each flag is imported on its own, because the stylesheet of `flag-icons` contains all flags.
+    const FLAG_IMAGES: Record<FlagCode, string> = {
+        de: flagDe,
+        gb: flagGb,
+        us: flagUs
+    };
 </script>
 
-{#snippet flagSpan(code: string)}
-    <span
-        class:fi={true}
-        class:fi-de={code === 'de'}
-        class:fi-gb={code === 'gb'}
-        class:fi-us={code === 'us'}
-    ></span>
-{/snippet}
-
-{#if secondary === undefined}
-    <span
-        class:fi={true}
-        class:fi-de={primary === 'de'}
-        class:fi-gb={primary === 'gb'}
-        class:fi-us={primary === 'us'}
-        class:trigger-flag={trigger}
-        aria-hidden="true"
-    ></span>
-{:else}
-    <span
-        class:fi={true}
-        class:flag-combined={true}
-        class:trigger-flag={trigger}
-        aria-hidden="true"
-    >
-        {@render flagSpan(primary)}
-        {@render flagSpan(secondary)}
-    </span>
-{/if}
+<span class:combined={secondary !== undefined} class:trigger>
+    <img src={FLAG_IMAGES[primary]} alt="" />
+    {#if secondary !== undefined}
+        <img src={FLAG_IMAGES[secondary]} alt="" />
+    {/if}
+</span>
 
 <style>
-    .trigger-flag {
-        border-radius: var(--border-radius);
+    span {
+        display: inline-block;
+        position: relative;
+
+        width: calc(4em / 3);
+        height: 1em;
+    }
+    .trigger {
         font-size: 1.4rem;
     }
 
-    .flag-combined .fi {
+    img {
         position: absolute;
         inset: 0;
+
         width: 100%;
         height: 100%;
     }
-
-    .flag-combined span:first-child {
+    .trigger:not(.combined) img {
+        border-radius: var(--border-radius);
+    }
+    .combined img:first-child {
         clip-path: polygon(0 0, 100% 0, 0 100%);
     }
-
-    .flag-combined span:last-child {
+    .combined img:last-child {
         clip-path: polygon(100% 0, 100% 100%, 0 100%);
     }
 </style>
