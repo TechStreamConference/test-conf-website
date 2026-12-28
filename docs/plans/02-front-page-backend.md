@@ -100,7 +100,7 @@ The admin suggests a time slot (`Pending`). The speaker accepts it (`Approved`) 
 As described in the roles document. Block 2 contains:
 
 - owners, admins and participation blocks,
-- the route `/me`, which tells the frontend the roles of the logged-in user,
+- new fields in the existing route `/me`: the roles of the logged-in user, and whether they are banned,
 - checks that allow a route only for certain roles.
 
 ## Files
