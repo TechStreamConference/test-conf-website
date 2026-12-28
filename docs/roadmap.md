@@ -14,7 +14,7 @@ Each block has three steps:
 2. **Develop:** pull requests to an integration branch, e.g. `integration/02-front-page-backend`. Checks must pass, no human approval needed.
 3. **Review:** a pull request from the integration branch to `main`. Needs human approval.
 
-**Exception:** changes to authentication, permissions, migrations, personal data, `.github/` or `ops/` always need human approval.
+**Exception:** changes to authentication, permissions, personal data, `.github/` or `ops/` always need human approval.
 
 Rules for integration branches:
 
