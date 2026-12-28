@@ -6,7 +6,9 @@ future environment).
 
 The deployment flow is:
 
-1. A PR is merged into `main` (or the workflow is triggered manually).
+1. A PR is merged into the integration branch with the highest number (such as
+   `integration/02-front-page-backend`), or into `main` if there is no integration
+   branch. A manual run of the workflow deploys the selected branch.
 2. GitHub Actions builds the backend and frontend Docker images and pushes them to
    GitHub Container Registry (GHCR).
 3. GitHub Actions SSHes into the target server as a restricted deploy user.
@@ -264,5 +266,5 @@ visibility setting.
 - [ ] `https://<env>.test-conf.de/api/health` returns `{"status": "up"}`
 - [ ] `https://<env>.test-conf.de/api/health/dependencies` returns `"status": "up"`
       with every dependency listed as `"up"`
-- [ ] Merging a PR into `main` triggers the workflow and the running containers
+- [ ] Merging a PR into `main` (while there is no integration branch) triggers the workflow and the running containers
       are updated automatically
