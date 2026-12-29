@@ -36,7 +36,7 @@ There are three workflows:
 | `tag` | A topic of a talk, such as "Rust" | text, color | auto publish |
 | `talk_duration` | A length that speakers can choose for their talks | minutes | auto publish |
 | `talk` | A talk or a panel discussion at one event | format (talk or panel), title, description, notes for the organizers, people, tags, possible durations | review |
-| `schedule` | The whole program of one event, see "Schedule" | talks, extra videos and pause blocks, each with track, start and length | draft and publish |
+| `schedule` | The whole program of one event, see "Schedule" | entries with track, start and length. An entry is a pause block or refers to a talk (live or extra video) | draft and publish |
 | `talk_recordings` | The videos of a talk after the event | one or more links | auto publish |
 
 An *extra video* is a talk that is not part of the live stream. It is published on YouTube, and its start is the time of the premiere.
@@ -99,6 +99,7 @@ The old website has none, so we need a new text. AI writes it in German and Engl
 
 - The schedule of an event is always published as a whole. Changes are a draft that only admins see. Visitors see the last published version until the next one is published.
 - A *pause block* is a longer break that visitors see, such as the lunch break. Short breaks between talks are not stored. They are the time between two talks.
+- The schedule does not contain the talks. It only refers to them with a foreign key to the identity of the talk, not to one of its revisions. So a change of a talk does not change the schedule, and the published schedule shows the latest approved version of each talk.
 - Items on the same track never overlap. The backend checks this.
 
 How admins plan the schedule, and how people accept their times, is described in the design of the administrator dashboard (#600).
