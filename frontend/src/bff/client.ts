@@ -5,6 +5,8 @@ import { env } from '$env/dynamic/private';
 
 import { client } from '$gen/client.gen';
 
+import { CSRF_HEADER_NAME } from '$lib/helper/csrf';
+
 export { client };
 
 /**
@@ -30,9 +32,12 @@ function configureClient(): void {
  * real response, which does not happen automatically for a cross-service call.
  * It also forwards the incoming request's `Accept-Language` header, which
  * `event.fetch` omits for cross-origin requests, unless the call sets one itself.
+ * The `Origin` and `X-CSRF-Token` headers always are those of the incoming request, so
+ * that the backend can tell whether the website sent it. A call can't set them itself.
+ * Without them, `Origin` is `null` and `X-CSRF-Token` is omitted.
  * @param event the request event whose `fetch` and cookies are used
- * @returns a `fetch` that forwards the `Accept-Language` header to the backend and
- * the backend's `Set-Cookie` headers to the response
+ * @returns a `fetch` that forwards these request headers to the backend and the backend's
+ * `Set-Cookie` headers to the response
  */
 export function backendFetch(event: RequestEvent): typeof fetch {
     configureClient();
@@ -44,6 +49,15 @@ export function backendFetch(event: RequestEvent): typeof fetch {
         const acceptLanguage: string | null = event.request.headers.get('accept-language');
         if (acceptLanguage !== null && !headers.has('accept-language')) {
             headers.set('accept-language', acceptLanguage);
+        }
+        // `event.fetch` replaces a missing `Origin` with the origin of the website, which would make a
+        // request of unknown origin look trustworthy. `null` is how browsers write an unknown origin.
+        headers.set('origin', event.request.headers.get('origin') ?? 'null');
+        const csrfToken: string | null = event.request.headers.get(CSRF_HEADER_NAME);
+        if (csrfToken === null) {
+            headers.delete(CSRF_HEADER_NAME);
+        } else {
+            headers.set(CSRF_HEADER_NAME, csrfToken);
         }
 
         // `event.fetch` ignores `init` when it gets a `Request`, which is what the generated

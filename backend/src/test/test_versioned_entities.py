@@ -43,7 +43,7 @@ class _SimpleFields(BaseModel):
 
 @final
 class _TranslationFields(BaseModel):
-    title: str
+    summary: str
 
 
 def _metadata_with_users() -> sa.MetaData:
@@ -260,15 +260,16 @@ def test_child_table_belongs_to_one_revision() -> None:
         _metadata_with_users(),
         children=[
             ChildTable(
-                name="translations",
+                name="translation",
                 fields=_TranslationFields,
                 key=(sa.Column("language_tag", sa.Text),),
             ),
         ],
     )
-    translations: Final = entity.child_tables["translations"]
+    translations: Final = entity.child_tables["translation"]
 
-    assert translations.name == "talk_translations"
+    assert translations.name == "talk_translation_revisions"
+    assert translations.info[REVISION_TABLE_INFO_KEY] is True
     assert [column.name for column in translations.primary_key.columns] == ["talk_id", "revision", "language_tag"]
     foreign_keys: Final = [
         constraint for constraint in translations.constraints if isinstance(constraint, sa.ForeignKeyConstraint)
@@ -278,6 +279,113 @@ def test_child_table_belongs_to_one_revision() -> None:
         "talk_revisions.talk_id",
         "talk_revisions.revision",
     ]
+
+
+def test_child_view_has_the_columns_of_the_child_table_and_of_the_revision() -> None:
+    metadata: Final = _metadata_with_users()
+    entity: Final = _simple_entity(
+        metadata,
+        children=[
+            ChildTable(name="translation", fields=_TranslationFields, key=(sa.Column("language_tag", sa.Text),)),
+        ],
+    )
+    view: Final = entity.child_views["translation"]
+
+    assert view.name == "talk_translations"
+    assert [column.name for column in view.columns] == [
+        "talk_id",
+        "revision",
+        "language_tag",
+        "summary",
+        "title",
+        "state",
+        "action",
+        "created_at",
+        "created_by",
+    ]
+    definition: Final = " ".join(_view_definitions(metadata)["talk_translations"].split())
+    assert "talk_translation_revisions.talk_id = current_revisions.talk_id" in definition
+    assert "talk_translation_revisions.revision = current_revisions.revision" in definition
+
+
+def test_child_table_can_set_the_plural_of_its_view() -> None:
+    entity: Final = _simple_entity(
+        _metadata_with_users(),
+        children=[
+            ChildTable(
+                name="person",
+                plural="people",
+                fields=_TranslationFields,
+                key=(sa.Column("person_id", sa.Integer),),
+            ),
+        ],
+    )
+
+    assert entity.child_tables["person"].name == "talk_person_revisions"
+    assert entity.child_views["person"].name == "talk_people"
+
+
+def test_child_column_with_the_name_of_a_revision_column_is_rejected() -> None:
+    with pytest.raises(
+        ValueError, match=r"\['title'\] exist in both `talk_translation_revisions` and `talk_revisions`"
+    ):
+        _ = _simple_entity(
+            _metadata_with_users(),
+            children=[
+                ChildTable(name="translation", fields=_SimpleFields, key=(sa.Column("language_tag", sa.Text),)),
+            ],
+        )
+
+
+def _entity_with_repeated_format(*, foreign_key_columns: list[str], nullable: bool) -> VersionedEntity:
+    """An entity whose child table repeats the column `format` of the revision table and has a foreign key that contains
+    the given columns.
+    """
+    return _simple_entity(
+        _metadata_with_users(),
+        columns=[sa.Column("format", sa.Text, nullable=False)],
+        constraints=[sa.UniqueConstraint(*foreign_key_columns)],
+        children=[
+            ChildTable(
+                name="speaker",
+                fields=_TranslationFields,
+                key=(sa.Column("contributor_id", sa.Integer),),
+                columns=(sa.Column("format", sa.Text, nullable=nullable),),
+                constraints=(
+                    sa.ForeignKeyConstraint(
+                        foreign_key_columns,
+                        [f"talk_revisions.{column}" for column in foreign_key_columns],
+                    ),
+                ),
+            ),
+        ],
+    )
+
+
+def test_child_column_can_repeat_a_revision_column_that_a_foreign_key_keeps_equal() -> None:
+    entity: Final = _entity_with_repeated_format(
+        foreign_key_columns=["talk_id", "revision", "format"],
+        nullable=False,
+    )
+
+    assert [column.name for column in entity.child_views["speaker"].columns].count("format") == 1
+
+
+@pytest.mark.parametrize(
+    ("foreign_key_columns", "nullable"),
+    [
+        (["format"], False),
+        (["talk_id", "format"], False),
+        (["talk_id", "revision", "format"], True),
+    ],
+    ids=["other entity or revision", "other revision", "nullable"],
+)
+def test_child_column_that_may_differ_from_the_revision_is_rejected(
+    foreign_key_columns: list[str],
+    nullable: bool,
+) -> None:
+    with pytest.raises(ValueError, match=r"\['format'\] exist in both"):
+        _ = _entity_with_repeated_format(foreign_key_columns=foreign_key_columns, nullable=nullable)
 
 
 def test_change_id_takes_its_values_from_a_sequence() -> None:
@@ -304,9 +412,7 @@ def test_revision_and_child_tables_are_append_only() -> None:
     metadata: Final = _metadata_with_users()
     _ = _simple_entity(
         metadata,
-        children=[
-            ChildTable(name="translations", fields=_TranslationFields, key=(sa.Column("language_tag", sa.Text),))
-        ],
+        children=[ChildTable(name="translation", fields=_TranslationFields, key=(sa.Column("language_tag", sa.Text),))],
     )
     _ = VersionedEntity(name="page", workflow=Workflow.AUTO_PUBLISH, fields=_SimpleFields, metadata=metadata)
 
@@ -317,8 +423,8 @@ def test_revision_and_child_tables_are_append_only() -> None:
     assert {(trigger.on, trigger.name) for trigger in triggers} == {
         ("talk_revisions", "talk_revisions_append_only"),
         ("talk_revisions", "talk_revisions_append_only_truncate"),
-        ("talk_translations", "talk_translations_append_only"),
-        ("talk_translations", "talk_translations_append_only_truncate"),
+        ("talk_translation_revisions", "talk_translation_revisions_append_only"),
+        ("talk_translation_revisions", "talk_translation_revisions_append_only_truncate"),
         ("page_revisions", "page_revisions_append_only"),
         ("page_revisions", "page_revisions_append_only_truncate"),
     }
@@ -338,11 +444,17 @@ def test_other_tables_can_be_append_only() -> None:
 
 def test_views_record_the_tables_they_read() -> None:
     metadata: Final = _metadata_with_users()
-    _ = _simple_entity(metadata)
+    _ = _simple_entity(
+        metadata,
+        children=[
+            ChildTable(name="translation", fields=_TranslationFields, key=(sa.Column("language_tag", sa.Text),)),
+        ],
+    )
 
     assert metadata.info[VIEW_SOURCES_INFO_KEY] == {
         "talks": frozenset({"talk_revisions"}),
         "talk_history": frozenset({"talk_revisions"}),
+        "talk_translations": frozenset({"talk_revisions", "talk_translation_revisions"}),
     }
 
 

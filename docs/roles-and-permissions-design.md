@@ -183,7 +183,7 @@ talk_revisions
   ...
   UNIQUE (talk_id, revision, format)
 
-talk_speakers
+talk_speaker_revisions
   talk_id, revision, format   FK -> talk_revisions (talk_id, revision, format)
   contributor_id              FK -> event_contributor_identities.id, a contributor of kind speaker
   role                        NOT NULL, enum: presenter | moderator | panelist
@@ -193,6 +193,7 @@ talk_speakers
          OR (format = 'panel' AND role IN ('moderator', 'panelist')))
 ```
 
+- The view `talk_speakers` shows the speakers of the current revisions.
 - `format` is repeated in the speakers table so that the `CHECK` constraint can see it. The composite foreign key keeps both copies equal. The database therefore rejects a role that doesn't fit the format, such as a presenter of a panel.
 - The primary key gives each person exactly one role per talk revision.
 - Changing a role or the order of the speakers is a new talk revision.
