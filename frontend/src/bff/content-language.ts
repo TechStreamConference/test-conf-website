@@ -7,6 +7,15 @@ import { stripLanguagePrefix } from '$lib/helper/language-url';
 const SESSION_COOKIE_NAME = '__Host-session';
 
 /**
+ * @brief Whether the browser sent a session cookie. The session can still be expired, only the backend knows.
+ * @param event the request event
+ * @returns true if there is a session cookie
+ */
+export function hasSessionCookie(event: RequestEvent): boolean {
+    return event.cookies.get(SESSION_COOKIE_NAME) !== undefined;
+}
+
+/**
  * @brief Returns the language that the visitor explicitly asked for with this request.
  * The language in the URL (e.g. `de` for `/de/imprint`) always wins. Without one, it is the language in the
  * cookie, but only for a visitor who is not logged in: the backend stores the language of a logged-in user and
@@ -22,7 +31,7 @@ export function getExplicitLanguage(event: RequestEvent): string | undefined {
     if (languageCode !== undefined) {
         return languageCode;
     }
-    if (event.cookies.get(SESSION_COOKIE_NAME) !== undefined) {
+    if (hasSessionCookie(event)) {
         return undefined;
     }
     return getLanguageCookie(event.cookies);

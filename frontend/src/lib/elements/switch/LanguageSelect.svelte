@@ -3,6 +3,7 @@
     import { page } from '$app/state';
 
     import type { SwitchItem } from '$lib/elements/switch/switch-item';
+    import { CSRF_HEADER_NAME } from '$lib/helper/csrf';
     import { i18n } from '$lib/helper/translate';
     import { flagCodesForLanguage } from '$lib/helper/language-flag';
     import { nativeLanguageName } from '$lib/helper/language-flag';
@@ -41,10 +42,17 @@
     async function selectLanguage(tag: string): Promise<void> {
         selectedLanguageTag = tag;
 
+        const headers = new Headers({ 'Content-Type': 'application/json' });
+        // The backend needs the token to store the language of a logged-in user.
+        const csrfToken = page.data.user?.csrfToken;
+        if (csrfToken !== undefined) {
+            headers.set(CSRF_HEADER_NAME, csrfToken);
+        }
+
         await fetch('/language', {
             method: 'PUT',
             credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
+            headers,
             body: JSON.stringify({ language: tag })
         });
 
