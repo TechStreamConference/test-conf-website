@@ -111,9 +111,15 @@ Only pause blocks are visible in the public schedule. Short breaks are just gaps
 
 ### Moving and locking
 
-If a talk or a break gets longer or shorter, all later items on this timeline move by the same time on that day. Their breaks keep their length. If a talk is taken out, it leaves a gap, and nothing else moves.
+The later items on the same timeline and day move automatically, and their breaks keep their length:
 
-Items can be **locked**. A locked item keeps its start:
+- If a talk or a break gets longer or shorter, the later items move by the same time.
+- If a talk is taken out, the later items move up.
+- If a talk is inserted, the later items move back.
+
+Example: you take out a talk, so all later talks move up and are out of date. Then you insert another talk with the same length and the same break. The later talks are back at their old times, so they get their earlier state back (see "Answers").
+
+Items can be **locked**. A locked item keeps its start, and the items after it don't move either:
 
 - Talks with an accepted time are locked automatically. Admins can unlock them, and they can lock any other item.
 - Items before a locked item can only move as long as they fit. Otherwise, the editor does not allow the change and shows which item is in the way.
@@ -145,7 +151,7 @@ Only people who are affected are asked:
 
 By default, **all** people of a talk or panel discussion have to accept the time. Each person answers separately. A talk without people, such as a panel discussion that is still being planned, has to be accepted by an admin.
 
-Extra videos don't need to be accepted. Their time is public as soon as the draft is sent, if the normal rules for talks allow it.
+Extra videos don't need to be accepted. Their time counts as accepted as soon as the draft is sent.
 
 The schedule clearly shows the state of each talk. The inspector shows it for each person.
 
@@ -168,6 +174,8 @@ The state is not stored. It is calculated by comparing the draft with the time t
 For each person, we store which time they were told and when. So admins can see who still has to be informed, or who only knows an old time.
 
 ### When is a new time public?
+
+Nothing of the schedule is public before `schedule_visible_from` of the event, not even accepted times, extra videos or pause blocks. The other rules for talks are in the plan for block 2.
 
 If a talk has a public time and is moved, the old time stays public until the new one is accepted. This allows changes while an event is running.
 
