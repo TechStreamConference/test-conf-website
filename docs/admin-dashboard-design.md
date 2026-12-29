@@ -75,7 +75,7 @@ Bans and admin rights affect the whole website, so they are on the page "Users".
 
 **Canceling a talk:** a dialog asks for the reason and lists the people of the talk with checkboxes. All are selected by default. The selected people are notified immediately. If the talk is in the public schedule, it stays visible there until the next version of the schedule is published.
 
-**Changes by admins** to talks and profiles are public immediately if the talk or profile is public. The admin can choose to notify the person. The notification shows what was changed.
+**Changes by admins** to talks and profiles are public immediately if the talk or profile is public. The person is notified and sees what was changed. The admin can turn this off for each change, for example for a typo.
 
 If the person has a change that still waits for a review, the page shows it, so that it is not lost by accident. The admin can:
 

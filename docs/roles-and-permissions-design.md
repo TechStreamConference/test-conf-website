@@ -138,7 +138,7 @@ The other changes:
 | Edit | The applicant adds a new `Pending` revision with the changed content. This also replaces an earlier pending revision. It is allowed outside the call-for-papers window. A blocked user can't edit. |
 | Approve | An admin adds an `Approved` revision that copies the pending one. Admins may approve their own entries. |
 | Reject | An admin adds a `Rejected` revision that copies the pending one. The applicant may apply again. |
-| Admin edit | An admin adds an `Approved` revision with the changed content. The admin can choose to notify the person. If there is a pending change, the admin either edits it and approves it in one step, or decides about it first. |
+| Admin edit | An admin adds an `Approved` revision with the changed content. The person is notified, unless the admin turns this off for the change. If there is a pending change, the admin either edits it and approves it in one step, or decides about it first. |
 | Copy to another event | A speaker copies their current entry to another event. The new contributor gets an `Approved` revision 1 with `copied_from` set. Only possible while the call for papers of the target event is open, while the user is not blocked, and if the target has neither a pending change nor a current entry. Team members cannot do this. An admin does it for them. |
 
 A call for papers is open only if its start and end are set and the current time lies between them. A missing date counts as closed.
