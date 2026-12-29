@@ -360,7 +360,7 @@ async def test_me_maps_current_account() -> None:
     session: Final = _session()
     _store(session)
 
-    result: Final = await me(_authenticated(), session)
+    result: Final = await me(_authenticated(), session, "csrf-token")
 
     assert result.model_dump() == {
         "id": 42,
@@ -369,6 +369,7 @@ async def test_me_maps_current_account() -> None:
         "regionalSettings": None,
         "regionalSettingsChange": None,
         "preferredDisplayLanguage": None,
+        "csrfToken": "csrf-token",
     }
 
 
@@ -377,7 +378,7 @@ async def test_me_exposes_stored_preferences() -> None:
     session: Final = _session()
     _store(session, UserPreferences(user_id=42, timezone="Europe/Istanbul", locale="tr-TR"))
 
-    result: Final = await me(_authenticated(), session)
+    result: Final = await me(_authenticated(), session, "csrf-token")
 
     assert result.regional_settings is not None
     assert result.regional_settings.timezone == "Europe/Istanbul"
@@ -391,7 +392,7 @@ async def test_me_exposes_preferred_display_language_without_regional_settings()
     session: Final = _session()
     _store(session, UserDisplayLanguagePreference(user_id=42, language_tag="de"))
 
-    result: Final = await me(_authenticated(), session)
+    result: Final = await me(_authenticated(), session, "csrf-token")
 
     assert result.preferred_display_language == "de"
     assert result.regional_settings is None
@@ -405,7 +406,7 @@ async def test_me_exposes_pending_regional_settings_change() -> None:
     pending: Final = RegionalSettingsSuggestion(session_id=1, timezone="America/New_York", locale=None)
     session.execute.return_value = Mock(scalar_one_or_none=Mock(return_value=pending))
 
-    result: Final = await me(_authenticated(), session)
+    result: Final = await me(_authenticated(), session, "csrf-token")
 
     assert result.regional_settings_change is not None
     assert result.regional_settings_change.id == pending.id
@@ -420,7 +421,7 @@ async def test_me_exposes_pending_locale_change() -> None:
     pending: Final = RegionalSettingsSuggestion(session_id=1, timezone=None, locale="en-US")
     session.execute.return_value = Mock(scalar_one_or_none=Mock(return_value=pending))
 
-    result: Final = await me(_authenticated(), session)
+    result: Final = await me(_authenticated(), session, "csrf-token")
 
     assert result.regional_settings_change is not None
     assert result.regional_settings_change.timezone is None

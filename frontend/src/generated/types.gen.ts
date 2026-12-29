@@ -25,6 +25,16 @@ export type ContentLanguageV1 = {
 };
 
 /**
+ * CsrfProtectionResponseV1
+ */
+export type CsrfProtectionResponseV1 = {
+    /**
+     * Detail
+     */
+    detail?: 'Request rejected by the CSRF protection.';
+};
+
+/**
  * DependencyHealthResponseV1
  *
  * Status of the backend's dependencies.
@@ -380,6 +390,12 @@ export type MeResponseV1 = {
      * Preferred Display Language
      */
     preferredDisplayLanguage: ContentLanguageTag | null;
+    /**
+     * Csrf Token
+     *
+     * The value of the `X-CSRF-Token` header that state-changing requests of this session must send.
+     */
+    csrfToken: string;
 };
 
 /**
@@ -862,6 +878,10 @@ export type UpdateCurrentUserPreferencesV1Errors = {
      */
     401: NotAuthenticatedResponseV1;
     /**
+     * Forbidden
+     */
+    403: CsrfProtectionResponseV1;
+    /**
      * Validation Error
      */
     422: HttpValidationError;
@@ -895,6 +915,10 @@ export type ClearCurrentUserDisplayLanguageV1Errors = {
      */
     401: NotAuthenticatedResponseV1;
     /**
+     * Forbidden
+     */
+    403: CsrfProtectionResponseV1;
+    /**
      * Validation Error
      */
     422: HttpValidationError;
@@ -927,6 +951,10 @@ export type SetCurrentUserDisplayLanguageV1Errors = {
      * Unauthorized
      */
     401: NotAuthenticatedResponseV1;
+    /**
+     * Forbidden
+     */
+    403: CsrfProtectionResponseV1;
     /**
      * Response 422 Set Current User Display Language V1
      *
@@ -962,6 +990,10 @@ export type ReportRegionalSettingsV1Errors = {
      * Unauthorized
      */
     401: NotAuthenticatedResponseV1;
+    /**
+     * Forbidden
+     */
+    403: CsrfProtectionResponseV1;
     /**
      * Validation Error
      */
@@ -1000,6 +1032,10 @@ export type DecideRegionalSettingsChangeV1Errors = {
      * Unauthorized
      */
     401: NotAuthenticatedResponseV1;
+    /**
+     * Forbidden
+     */
+    403: CsrfProtectionResponseV1;
     /**
      * Conflict
      */
