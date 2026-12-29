@@ -141,7 +141,14 @@ An admin sends the draft with a button. First, a dialog asks for confirmation an
 - which people have no account and can't be asked
 - which public talks are on a spare timeline and therefore keep their old time
 
-Only people who are affected are asked:
+The dialog lists the affected people with checkboxes. All are selected by default, so the whole draft is sent. Admins can also contact only some of them:
+
+- A talk is only sent if at least one of its people is selected.
+- If only some people of a talk are selected, the talk keeps waiting until the others are asked, too. They are shown as "not asked yet".
+- Extra videos and pause blocks have their own checkboxes, because nobody has to accept them.
+- Everything that is not selected stays in the draft and can be sent later.
+
+Only people who are affected are in the list:
 
 - If the start or the length of a talk changed, all its people are asked.
 - If a person was added to a talk, only this person is asked.
@@ -151,14 +158,14 @@ Only people who are affected are asked:
 
 By default, **all** people of a talk or panel discussion have to accept the time. Each person answers separately. A talk without people, such as a panel discussion that is still being planned, has to be accepted by an admin.
 
-Extra videos don't need to be accepted. Their time counts as accepted as soon as the draft is sent.
+Extra videos don't need to be accepted. Their time counts as accepted as soon as it is sent.
 
 The schedule clearly shows the state of each talk. The inspector shows it for each person.
 
 | State | Meaning |
 | --- | --- |
 | Not sent | Nobody was asked yet. |
-| Waiting | The people were asked, but not everyone has answered. |
+| Waiting | The talk was sent, but not everyone was asked or has answered. |
 | Accepted | Everyone has accepted, or an admin has. |
 | Rejected | At least one person has rejected the time. |
 | Out of date | The talk was sent, but its start or length in the draft is different now. |
@@ -191,7 +198,7 @@ The public schedule never contains overlaps. If two talks are swapped, both new 
 | `talk_schedule` | The time of a talk that was sent to its people | track, start, length, live or extra video | review |
 | `schedule_pause` | A public pause block | track, start, length, name | auto publish |
 
-- **Sending** adds a `Pending` revision of `talk_schedule` for each talk with a new time. It becomes `Approved` when all people have accepted, or when an admin accepts it, and when it does not overlap with another public time. Extra videos skip the first condition.
+- **Sending** adds a `Pending` revision of `talk_schedule` for each selected talk with a new time. It becomes `Approved` when all people have accepted, or when an admin accepts it, and when it does not overlap with another public time. Extra videos skip the first condition.
 - **Answers and notifications** are stored for each person and each revision of `talk_schedule`: the answer, the reason for a rejection, who entered it, and when the person was told.
 - **Conflicts:** the draft has one version for the whole event. Every change is saved at once, so a conflict affects only the last change.
 
