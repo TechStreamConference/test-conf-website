@@ -183,7 +183,7 @@ The public schedule never contains overlaps. If two talks are swapped, both new 
 
 ## Data model for the schedule
 
-The plan for block 2 has a `time_slot` without a talk, and a `talk_schedule` that connects it with a talk. With timelines, empty time slots are no longer needed. We need this instead:
+`talk_schedule` and `schedule_pause` are part of the plan for block 2, because the front page needs them. `schedule_draft`, the answers and the notifications are only needed for the dashboards.
 
 | Entity | What it is | Content | Workflow |
 | --- | --- | --- | --- |
@@ -196,8 +196,3 @@ The plan for block 2 has a `time_slot` without a talk, and a `talk_schedule` tha
 - **Conflicts:** the draft has one version for the whole event. Every change is saved at once, so a conflict affects only the last change.
 
 "Auto publish" only means that there is no approval. The API returns `schedule_draft` only to admins.
-
-## Changes to other documents
-
-- **Plan for block 2:** the data model for the schedule, see above.
-- **Roles document:** changes by admins are always approved immediately. Today, admins can choose between approved and pending.
