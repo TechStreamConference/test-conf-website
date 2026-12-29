@@ -190,7 +190,9 @@ Speakers of extra videos are in this list, too. This is how they learn the time 
 
 The schedule is one versioned entity for each event, with the workflow `DRAFT_AND_PUBLISH`. It is part of the plan for block 2, because the front page needs the published version.
 
-- **Content:** the timelines, and their talks, extra videos and pause blocks with start, length and lock.
+- **Content:** the timelines and their entries. Each entry has a start, a length and a lock.
+- **Talks are only referenced:** the entry of a talk or extra video has a foreign key to the identity of the talk, not to one of its revisions. So a change of the talk does not change the schedule, and taking a talk out of the schedule does not change the talk.
+- **Pause blocks** exist only in the schedule.
 - **Version:** each change adds a revision of the whole schedule. The default view contains the last published one.
 - **Answers and notifications** are stored separately for each person, talk and time: the answer, the reason for a rejection, who entered it, and when the person was told. They are only needed for the dashboards.
 - **Conflicts** are handled as described in `versioned-data-and-concurrency-design.md`. The version token belongs to the whole schedule. Every change is saved at once, so a conflict affects only the last change.
