@@ -21,6 +21,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import DBAPIError
 from testcontainers.community.postgres import PostgresContainer
 
+from backend.versioned_entities import ChildTable
 from backend.versioned_entities import VersionedEntity
 from backend.versioned_entities import _register_view  # type: ignore[reportPrivateUsage]
 from backend.view_migrations import register_alembic_comparators
@@ -239,3 +240,62 @@ def test_undeclared_view_is_dropped(engine: sa.Engine) -> None:
 
     assert _operation_names(upgrade) == ["DropViewOp"]
     assert "old_talks" not in sa.inspect(engine).get_view_names()
+
+
+@final
+class _TranslationFields(BaseModel):
+    summary: Annotated[str, StringConstraints(max_length=50)]
+
+
+@final
+class _TranslationFieldsWithLongerSummary(BaseModel):
+    summary: Annotated[str, StringConstraints(max_length=100)]
+
+
+def _metadata_with_translations(fields: type[BaseModel], translation_fields: type[BaseModel]) -> sa.MetaData:
+    metadata: Final = sa.MetaData()
+    _ = sa.Table("users", metadata, sa.Column("id", sa.Integer, primary_key=True))
+    _ = VersionedEntity(
+        name="talk",
+        workflow=Workflow.AUTO_PUBLISH,
+        fields=fields,
+        children=[
+            ChildTable(name="translation", fields=translation_fields, key=(sa.Column("language_tag", sa.Text),)),
+        ],
+        metadata=metadata,
+    )
+    return metadata
+
+
+@pytest.mark.parametrize(
+    ("fields", "translation_fields", "rebuilt_views"),
+    [
+        (_Fields, _TranslationFieldsWithLongerSummary, 1),
+        (_FieldsWithLongerTitle, _TranslationFields, 3),
+    ],
+    ids=["change the child table", "change the revision table"],
+)
+def test_child_view_is_rebuilt_if_one_of_its_tables_changes(
+    engine: sa.Engine,
+    fields: type[BaseModel],
+    translation_fields: type[BaseModel],
+    rebuilt_views: int,
+) -> None:
+    before: Final = _metadata_with_translations(_Fields, _TranslationFields)
+    after: Final = _metadata_with_translations(fields, translation_fields)
+    _ = _migrate(engine, before)
+    assert _differences(engine, before) == []
+
+    upgrade, downgrade = _migrate(engine, after)
+
+    assert _operation_names(upgrade) == [
+        *["DropViewOp"] * rebuilt_views,
+        "ModifyTableOps",
+        *["CreateViewOp"] * rebuilt_views,
+    ]
+    assert _differences(engine, after) == []
+
+    with engine.begin() as connection:
+        _run(connection, downgrade)
+
+    assert _differences(engine, before) == []

@@ -63,7 +63,7 @@ class _TalkFields(BaseModel):
 
 @final
 class _TranslationFields(BaseModel):
-    title: str
+    summary: str
 
 
 @final
@@ -80,7 +80,7 @@ _TALK: Final = VersionedEntity(
     columns=[sa.Column("track", sa.Text, nullable=False)],
     children=[
         ChildTable(
-            name="translations",
+            name="translation",
             fields=_TranslationFields,
             key=(sa.Column("language_tag", sa.Text),),
             columns=(sa.Column("reviewed", sa.Boolean, nullable=False),),
@@ -91,10 +91,10 @@ _TALK: Final = VersionedEntity(
 register_sqlalchemy_events(_METADATA, views=True, functions=True, triggers=True)
 
 
-def _translation(language_tag: str, title: str, *, reviewed: bool = False) -> ChildRow:
+def _translation(language_tag: str, summary: str, *, reviewed: bool = False) -> ChildRow:
     return ChildRow(
         key={"language_tag": language_tag},
-        fields=_TranslationFields(title=title),
+        fields=_TranslationFields(summary=summary),
         columns={"reviewed": reviewed},
     )
 
@@ -108,7 +108,7 @@ def _content(
     return RevisionContent(
         fields=_TalkFields(title=title, format=_Format.TALK, starts_at=starts_at),
         columns={"track": "Main"},
-        children={"translations": translations or (_translation("de", "Titel"), _translation("en", "Title"))},
+        children={"translation": translations or (_translation("de", "Titel"), _translation("en", "Title"))},
     )
 
 
@@ -177,15 +177,15 @@ async def _revisions(engine: AsyncEngine, talk_id: int) -> list[sa.RowMapping]:
 
 
 async def _translations(engine: AsyncEngine, talk_id: int, revision: int) -> dict[str, tuple[str, bool]]:
-    table: Final = _TALK.child_tables["translations"]
+    table: Final = _TALK.child_tables["translation"]
     async with AsyncSession(engine) as session:
         rows: Final = await session.execute(
-            sa.select(table.c.language_tag, table.c.title, table.c.reviewed).where(
+            sa.select(table.c.language_tag, table.c.summary, table.c.reviewed).where(
                 table.c.talk_id == talk_id,
                 table.c.revision == revision,
             ),
         )
-        return {language_tag: (title, reviewed) for language_tag, title, reviewed in rows}
+        return {language_tag: (summary, reviewed) for language_tag, summary, reviewed in rows}
 
 
 @pytest.mark.asyncio
@@ -350,7 +350,7 @@ async def test_going_back_to_older_content_is_a_change(engine: AsyncEngine) -> N
     [
         (
             RevisionContent(
-                fields=_OtherFields(title="Title"), columns={"track": "Main"}, children={"translations": ()}
+                fields=_OtherFields(title="Title"), columns={"track": "Main"}, children={"translation": ()}
             ),
             TypeError,
             "_TalkFields",
@@ -358,14 +358,14 @@ async def test_going_back_to_older_content_is_a_change(engine: AsyncEngine) -> N
         (_content()._replace(columns={}), ValueError, "extra columns"),
         (_content()._replace(children={}), ValueError, "child tables"),
         (
-            _content(translations=(ChildRow(key={"language": "de"}, fields=_TranslationFields(title="Titel")),)),
+            _content(translations=(ChildRow(key={"language": "de"}, fields=_TranslationFields(summary="Titel")),)),
             ValueError,
-            "key columns of `translations`",
+            "key columns of `translation`",
         ),
         (
-            _content(translations=(ChildRow(key={"language_tag": "de"}, fields=_TranslationFields(title="Titel")),)),
+            _content(translations=(ChildRow(key={"language_tag": "de"}, fields=_TranslationFields(summary="Titel")),)),
             ValueError,
-            "extra columns of `translations`",
+            "extra columns of `translation`",
         ),
         (
             _content(translations=(_translation("de", "Titel"), _translation("de", "Anderer Titel"))),
