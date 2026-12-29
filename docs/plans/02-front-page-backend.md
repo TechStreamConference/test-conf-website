@@ -9,6 +9,7 @@
 - Routes that change data, and the protection against conflicting changes (from block 3)
 - The pages and routes to review changes, such as comments when an admin requests changes (block 6)
 - Copying profiles, deleting accounts, VDO.Ninja links (block 6)
+- Planning the schedule: the draft for admins, and the answers of each person (blocks 6 and 7)
 - Managing admins, removing people from an event, inviting people to register (block 7)
 
 ## Data model
@@ -34,11 +35,13 @@ There are two workflows:
 | `tag` | A topic of a talk, such as "Rust" | text, color | auto publish |
 | `talk_duration` | A length that speakers can choose for their talks | minutes | auto publish |
 | `talk` | A talk or a panel discussion at one event | format (talk or panel), title, description, notes for the organizers, people, tags, possible durations | review |
-| `time_slot` | A time in the program of an event, still without a talk | start, duration, live or extra video | auto publish |
-| `talk_schedule` | Connects a talk with a time slot | time slot | review (by the speaker, see "Time slots") |
+| `talk_schedule` | The time of a talk | track, start, length, live or extra video | review (by the people of the talk, see "Schedule") |
+| `schedule_pause` | A longer break that is shown in the schedule, such as the lunch break | track, start, length, name | auto publish |
 | `talk_recordings` | The videos of a talk after the event | one or more links | auto publish |
 
-An *extra video* is a talk that is not part of the live stream. It is published on YouTube.
+An *extra video* is a talk that is not part of the live stream. It is published on YouTube, and its start is the time of the premiere.
+
+A *track* is one row of the program. Today, an event has only one. With several tracks, talks could run at the same time.
 
 ### Participation block
 
@@ -56,7 +59,7 @@ Removing a person is different: it affects only one event, and the person can ap
 
 ### Admin data is stored separately
 
-Public dates, time slots and recording links are not part of the profile or the talk.
+Public dates, times and recording links are not part of the profile or the talk.
 
 Example: a speaker changes their profile, and the change waits for approval. Then an admin sets the public date. If the date were part of the profile, this would create a new approved version of the profile. The waiting change would no longer be the latest version, so it would be lost.
 
@@ -84,16 +87,23 @@ The old website has none, so we need a new text. AI writes it in German and Engl
 | Team members | the profile is approved and `team_members_visible_from` of the event is reached |
 | Sponsors | `sponsors_visible_from` of the event is reached |
 | Media partners | `media_partners_visible_from` of the event is reached |
-| Talk | all of this is true: it is approved, its time slot is accepted, `schedule_visible_from` of the event is reached, and all presenters are public |
+| Talk | all of this is true: it is approved, its time is accepted, `schedule_visible_from` of the event is reached, and all presenters are public |
 | Panel | like a talk, but it does not wait for its people. People who are not public yet are left out. |
+| Pause block | `schedule_visible_from` of the event is reached |
 
 - The own date of each speaker replaces `speakers_visible_from` of the event. This lets us announce speakers in groups, as we did in 2025 and 2026.
 - The backend checks these rules. The API never returns hidden data, so the frontend can't show it by mistake.
 - If a person is removed from an event or banned, their published talks stay public.
 
-### Time slots
+### Schedule
 
-The admin suggests a time slot (`Pending`). The speaker accepts it (`Approved`) or rejects it (`Rejected`). If a talk moves, the old time slot stays public until the new one is accepted.
+- An admin suggests a time (`Pending`). It is accepted (`Approved`) when all people of the talk have accepted it, or when an admin accepts it for them.
+- Extra videos don't need to be accepted. They are `Approved` immediately.
+- If a talk moves, the old time stays public until the new one is accepted.
+- Accepted times and pause blocks on the same track never overlap. The backend checks this.
+- Short breaks between talks are not stored. They are the time between two talks.
+
+How admins plan the schedule is described in the design of the administrator dashboard (#600). This block only stores the result, which is what the front page shows.
 
 ## Roles
 
@@ -117,6 +127,7 @@ For the current event, and for an event by year and number:
 - speakers and team members, with their social links
 - sponsors and media partners
 - talks, with time, tags, speakers and recordings
+- pause blocks
 
 Also: a list of all public events, the privacy policy, and files.
 
@@ -159,5 +170,6 @@ The old website does not store real passwords, only bcrypt hashes (values from w
 ## Tests
 
 - For each public date: data is hidden before it and visible after it.
+- Accepted times and pause blocks on the same track can't overlap.
 - Changes that are waiting, rejected or removed are never public.
 - CI runs the import with small, made-up data.
