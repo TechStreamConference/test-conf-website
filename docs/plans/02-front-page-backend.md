@@ -9,17 +9,18 @@
 - Routes that change data, and the protection against conflicting changes (from block 3)
 - The pages and routes to review changes, such as comments when an admin requests changes (block 6)
 - Copying profiles, deleting accounts, VDO.Ninja links (block 6)
-- Planning the schedule: the draft for admins, and the answers of each person (blocks 6 and 7)
+- Planning the schedule: the editor for admins, and the answers of each person (blocks 6 and 7)
 - Managing admins, removing people from an event, inviting people to register (block 7)
 
 ## Data model
 
 All entities are versioned: a change never overwrites old data. It adds a new version, called a revision.
 
-There are two workflows:
+There are three workflows:
 
 - **Auto publish:** a change is active immediately. Used for data that only admins change.
 - **Review:** a change waits until someone approves it. Until then, the last approved version stays active.
+- **Draft and publish:** admins prepare a draft and publish it when it is ready. Until then, the last published version stays active.
 
 | Entity | What it is | Content | Workflow |
 | --- | --- | --- | --- |
@@ -35,8 +36,7 @@ There are two workflows:
 | `tag` | A topic of a talk, such as "Rust" | text, color | auto publish |
 | `talk_duration` | A length that speakers can choose for their talks | minutes | auto publish |
 | `talk` | A talk or a panel discussion at one event | format (talk or panel), title, description, notes for the organizers, people, tags, possible durations | review |
-| `talk_schedule` | The time of a talk | track, start, length, live or extra video | review (by the people of the talk, see "Schedule") |
-| `schedule_pause` | A longer break that is shown in the schedule, such as the lunch break | track, start, length, name | auto publish |
+| `schedule` | The whole program of one event, see "Schedule" | talks, extra videos and pause blocks, each with track, start and length | draft and publish |
 | `talk_recordings` | The videos of a talk after the event | one or more links | auto publish |
 
 An *extra video* is a talk that is not part of the live stream. It is published on YouTube, and its start is the time of the premiere.
@@ -59,7 +59,7 @@ Removing a person is different: it affects only one event, and the person can ap
 
 ### Admin data is stored separately
 
-Public dates, times and recording links are not part of the profile or the talk.
+Public dates, the schedule and recording links are not part of the profile or the talk.
 
 Example: a speaker changes their profile, and the change waits for approval. Then an admin sets the public date. If the date were part of the profile, this would create a new approved version of the profile. The waiting change would no longer be the latest version, so it would be lost.
 
@@ -87,9 +87,9 @@ The old website has none, so we need a new text. AI writes it in German and Engl
 | Team members | the profile is approved and `team_members_visible_from` of the event is reached |
 | Sponsors | `sponsors_visible_from` of the event is reached |
 | Media partners | `media_partners_visible_from` of the event is reached |
-| Talk | all of this is true: it is approved, its time is accepted, `schedule_visible_from` of the event is reached, and all presenters are public |
+| Talk | all of this is true: it is approved, it is in the published schedule, `schedule_visible_from` of the event is reached, and all presenters are public |
 | Panel | like a talk, but it does not wait for its people. People who are not public yet are left out. |
-| Pause block | `schedule_visible_from` of the event is reached |
+| Pause block | it is in the published schedule, and `schedule_visible_from` of the event is reached |
 
 - The own date of each speaker replaces `speakers_visible_from` of the event. This lets us announce speakers in groups, as we did in 2025 and 2026.
 - The backend checks these rules. The API never returns hidden data, so the frontend can't show it by mistake.
@@ -97,13 +97,11 @@ The old website has none, so we need a new text. AI writes it in German and Engl
 
 ### Schedule
 
-- An admin suggests a time (`Pending`). It is accepted (`Approved`) when all people of the talk have accepted it, or when an admin accepts it for them.
-- Extra videos don't need to be accepted. They are `Approved` immediately.
-- If a talk moves, the old time stays public until the new one is accepted.
-- Accepted times and pause blocks on the same track never overlap. The backend checks this.
-- Short breaks between talks are not stored. They are the time between two talks.
+- The schedule of an event is always published as a whole. Changes are a draft that only admins see. Visitors see the last published version until the next one is published.
+- A *pause block* is a longer break that visitors see, such as the lunch break. Short breaks between talks are not stored. They are the time between two talks.
+- Items on the same track never overlap. The backend checks this.
 
-How admins plan the schedule is described in the design of the administrator dashboard (#600). This block only stores the result, which is what the front page shows.
+How admins plan the schedule, and how people accept their times, is described in the design of the administrator dashboard (#600).
 
 ## Roles
 
@@ -170,6 +168,7 @@ The old website does not store real passwords, only bcrypt hashes (values from w
 ## Tests
 
 - For each public date: data is hidden before it and visible after it.
-- Accepted times and pause blocks on the same track can't overlap.
+- Items on the same track can't overlap.
+- A draft of the schedule is never public, and it doesn't change the published version.
 - Changes that are waiting, rejected or removed are never public.
 - CI runs the import with small, made-up data.
