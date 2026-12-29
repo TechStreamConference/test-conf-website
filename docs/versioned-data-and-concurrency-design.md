@@ -241,6 +241,8 @@ Tokens are integers. All features use the same rules:
 4. The backend runs the change in one transaction, in this order: take the locks, check the permission, compare the token, write the change.
 5. If the state has changed in the meantime, the backend rolls back the transaction. It answers with `412 Precondition Failed` and a versioned error response. The frontend tells the user that someone else changed the data, and asks them to reload and make their change again.
 
+The frontend never reloads the data automatically after a conflict, because the user would lose their input. The message says that the data is out of date, and that the current changes are lost when it is reloaded. So the user can copy their input first. A button reloads the data, after one more confirmation. This applies to the whole website.
+
 Settings of a single user are not protected, because sending them twice has the same result. Examples are the display language, the preferences and the decisions about regional settings. The last write wins.
 
 ### Checking permissions inside the transaction

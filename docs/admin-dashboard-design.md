@@ -44,7 +44,8 @@ The backend calculates the to-dos from the data. Nobody has to create them or ch
 - a person waits for a review
 - someone rejected a time slot
 - someone has not answered yet
-- the schedule has changes that were not sent
+- someone was not asked yet
+- the schedule has changes that are not published
 - an approved talk has no time yet
 - an approved speaker has no public date
 
@@ -57,14 +58,6 @@ Reviews are grouped by person. One entry shows everything of this person that wa
 Admins decide about each part separately: approve, request changes (with a text) or reject (with a reason).
 
 Social links belong to a person, not to an event. If a person does not take part in the next event, their entry is shown on the first page.
-
-## Conflicts between admins
-
-If two admins change the same data at the same time, the second change is not saved. The page does **not** reload automatically, because the admin would lose their input.
-
-Instead, a message says that the data is out of date and has to be reloaded, and that the current changes are lost then. The admin can first copy their input. A button reloads the data, after one more confirmation.
-
-This is the same for all pages, including the schedule.
 
 ## People
 
@@ -80,6 +73,8 @@ Bans and admin rights affect the whole website, so they are on the page "Users".
 - Create panel discussions and choose their moderators and panelists.
 - Edit or cancel a talk, also after it was accepted.
 
+**Canceling a talk:** a dialog asks for the reason and lists the people of the talk with checkboxes. All are selected by default. The selected people are notified immediately. If the talk is in the public schedule, it stays visible there until the next version of the schedule is published.
+
 **Changes by admins** to talks and profiles are public immediately if the talk or profile is public. The admin can choose to notify the person. The notification shows what was changed.
 
 If the person has a change that still waits for a review, the page shows it, so that it is not lost by accident. The admin can:
@@ -94,7 +89,7 @@ If the person has a change that still waits for a review, the page shows it, so 
 The page shows a list of approved talks without a time, and next to it one or more timelines:
 
 - **Tracks** are part of the program. Today, an event has one track. More are possible later.
-- **Spare timelines** are only for planning. For example, you can put a talk there while you swap two others. They are never public.
+- **Spare timelines** are only a temporary place while you edit. For example, you can put a talk there while you swap two others. They have to be empty before you can ask people or publish.
 
 ### Editing
 
@@ -105,7 +100,7 @@ The page shows a list of approved talks without a time, and next to it one or mo
 - **Extra video:** a talk that is not part of the live stream. It is on the same timeline, and its start is the time of the YouTube premiere. It is marked, so that admins can tell it apart.
 - **Step size:** all changes with the mouse use steps, such as 5 minutes. Each admin can choose the size.
 
-Only pause blocks are visible in the public schedule. Short breaks are just gaps.
+Of the breaks, only pause blocks are visible in the public schedule. Short breaks are just gaps.
 
 **Without dragging:** everything is also possible with forms in the inspector. This is needed for keyboards, screen readers and phones.
 
@@ -130,23 +125,25 @@ Only the start and the length of talks and pause blocks are stored, and if they 
 
 Items on the same timeline must not overlap.
 
-### Draft and sending
+### From the draft to the public schedule
 
-The schedule is a draft that all admins share. Changes are saved automatically, but nobody else sees them, and nobody is notified.
+1. **Draft:** admins plan the schedule together. Changes are saved automatically, but only admins see them, and nobody is notified.
+2. **Ask:** an admin asks the people if they accept their times.
+3. **Publish:** when all times are accepted, an admin publishes the schedule.
 
-An admin sends the draft with a button. First, a dialog asks for confirmation and shows:
+If something is changed after publishing, the schedule is a draft again. Visitors see the last published version until the next one is published. So the public schedule always changes as a whole, also while an event is running.
+
+Nothing of the schedule is public before `schedule_visible_from` of the event, even if it is already published.
+
+### Asking people
+
+An admin starts this with a button. First, a dialog asks for confirmation and shows:
 
 - how many talks have a new time, and which ones
 - how many people will be asked, who they are, and which of them have already accepted a different time
 - which people have no account and can't be asked
-- which public talks are on a spare timeline and therefore keep their old time
 
-The dialog lists the affected people with checkboxes. All are selected by default, so the whole draft is sent. Admins can also contact only some of them:
-
-- A talk is only sent if at least one of its people is selected.
-- If only some people of a talk are selected, the talk keeps waiting until the others are asked, too. They are shown as "not asked yet".
-- Extra videos and pause blocks have their own checkboxes, because nobody has to accept them.
-- Everything that is not selected stays in the draft and can be sent later.
+The affected people have checkboxes. All are selected by default, but admins can also ask only some of them. The others are shown as "not asked yet" and can be asked later.
 
 Only people who are affected are in the list:
 
@@ -154,25 +151,23 @@ Only people who are affected are in the list:
 - If a person was added to a talk, only this person is asked.
 - If nothing changed, nobody is asked.
 
+**Reminders:** an admin can send a reminder to everyone who has not answered. A dialog shows first who will be contacted.
+
 ### Answers
 
-By default, **all** people of a talk or panel discussion have to accept the time. Each person answers separately. A talk without people, such as a panel discussion that is still being planned, has to be accepted by an admin.
-
-Extra videos don't need to be accepted. Their time counts as accepted as soon as it is sent.
+**All** people of a talk or panel discussion have to accept the time. Each person answers separately. If a panel discussion has no people yet, an admin has to accept the time. Extra videos and pause blocks don't need to be accepted.
 
 The schedule clearly shows the state of each talk. The inspector shows it for each person.
 
 | State | Meaning |
 | --- | --- |
-| Not sent | Nobody was asked yet. |
-| Waiting | The talk was sent, but not everyone was asked or has answered. |
+| Not asked | Nobody was asked yet. |
+| Waiting | Not everyone was asked or has answered. |
 | Accepted | Everyone has accepted, or an admin has. |
 | Rejected | At least one person has rejected the time. |
-| Out of date | The talk was sent, but its start or length in the draft is different now. |
+| Out of date | The start or length in the draft is different from the time that people were asked about. |
 
-The state is not stored. It is calculated by comparing the draft with the time that was sent. So the editor shows immediately which talks are out of date after a change. If a talk gets back to the time that was sent, it has its earlier state again, and nobody has to be asked again.
-
-**Reminders:** an admin can send a reminder to everyone who has not answered. A dialog shows first who will be contacted.
+The state is not stored. It is calculated by comparing the draft with the time that people were asked about. So the editor shows immediately which talks are out of date after a change. If a talk gets back to that time, it has its earlier state again, and nobody has to be asked again.
 
 **If someone rejects**, this becomes a to-do. An admin can move the talk, remove the person or accept the time anyway. The other answers stay valid as long as the time stays the same.
 
@@ -180,26 +175,22 @@ The state is not stored. It is calculated by comparing the draft with the time t
 
 For each person, we store which time they were told and when. So admins can see who still has to be informed, or who only knows an old time.
 
-### When is a new time public?
+### Publishing
 
-Nothing of the schedule is public before `schedule_visible_from` of the event, not even accepted times, extra videos or pause blocks. The other rules for talks are in the plan for block 2.
+The schedule can only be published if all talks on the tracks are accepted. Approved talks without a time don't prevent this, but the dialog shows a warning with their titles.
 
-If a talk has a public time and is moved, the old time stays public until the new one is accepted. This allows changes while an event is running.
+The dialog also lists the people who can be notified, with checkboxes. All of them are selected by default. The list contains only people with news:
 
-The public schedule never contains overlaps. If two talks are swapped, both new times become public together, when both are accepted.
+- the first time: everyone in the schedule
+- later: people whose time has changed since the last published version
+
+Speakers of extra videos are in this list, too. This is how they learn the time of the premiere.
 
 ## Data model for the schedule
 
-`talk_schedule` and `schedule_pause` are part of the plan for block 2, because the front page needs them. `schedule_draft`, the answers and the notifications are only needed for the dashboards.
+The schedule is one versioned entity for each event, with the workflow `DRAFT_AND_PUBLISH`. It is part of the plan for block 2, because the front page needs the published version.
 
-| Entity | What it is | Content | Workflow |
-| --- | --- | --- | --- |
-| `schedule_draft` | The draft of one event, only visible to admins | timelines, and their talks and pause blocks with start, length and lock; for talks also live or extra video | auto publish |
-| `talk_schedule` | The time of a talk that was sent to its people | track, start, length, live or extra video | review |
-| `schedule_pause` | A public pause block | track, start, length, name | auto publish |
-
-- **Sending** adds a `Pending` revision of `talk_schedule` for each selected talk with a new time. It becomes `Approved` when all people have accepted, or when an admin accepts it, and when it does not overlap with another public time. Extra videos skip the first condition.
-- **Answers and notifications** are stored for each person and each revision of `talk_schedule`: the answer, the reason for a rejection, who entered it, and when the person was told.
-- **Conflicts:** the draft has one version for the whole event. Every change is saved at once, so a conflict affects only the last change.
-
-"Auto publish" only means that there is no approval. The API returns `schedule_draft` only to admins.
+- **Content:** the timelines, and their talks, extra videos and pause blocks with start, length and lock.
+- **Version:** each change adds a revision of the whole schedule. The default view contains the last published one.
+- **Answers and notifications** are stored separately for each person, talk and time: the answer, the reason for a rejection, who entered it, and when the person was told. They are only needed for the dashboards.
+- **Conflicts** are handled as described in `versioned-data-and-concurrency-design.md`. The version token belongs to the whole schedule. Every change is saved at once, so a conflict affects only the last change.
