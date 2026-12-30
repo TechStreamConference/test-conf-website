@@ -724,3 +724,86 @@ TALK = VersionedEntity(
         ),
     ],
 )
+
+
+# WARNING: Changing the `ScheduleEntryKind` enum requires also creating a database
+#          migration to update the check constraints in the database.
+@final
+class ScheduleEntryKind(StrEnum):
+    TALK = auto()  # A talk or a panel in the live stream.
+    EXTRA_VIDEO = auto()  # A talk that is not part of the live stream. It starts with its premiere.
+    PAUSE = auto()  # A longer break that visitors see. Short breaks are only gaps between two entries.
+
+
+@final
+class ScheduleFields(BaseModel):
+    """A schedule has no data besides its entries."""
+
+
+@final
+class ScheduleEntryFields(BaseModel):
+    kind: ScheduleEntryKind
+    talk_id: int | None  # `None` for a pause.
+    track: int  # Counts from 1.
+    starts_at: AwareDatetime
+    minutes: int
+
+
+@final
+class SchedulePauseTitleFields(BaseModel):
+    title: str
+
+
+# The whole program of one event. The identity is the event. Read and write it with the functions of
+# `backend.schedules`.
+SCHEDULE = VersionedEntity(
+    name="schedule",
+    workflow=Workflow.DRAFT_AND_PUBLISH,
+    identity=ExternalIdentity(_reference_column("event_id", "event_identities.id")),
+    fields=ScheduleFields,
+    children=[
+        ChildTable(
+            name="entry",
+            plural="entries",
+            fields=ScheduleEntryFields,
+            # Counts the entries of a revision from 1.
+            key=(sa.Column("entry_number", sa.Integer, nullable=False),),
+            constraints=(
+                # An entry refers to a talk, not to one of its revisions, so it always shows the approved content.
+                sa.ForeignKeyConstraint(["talk_id"], ["talk_identities.id"], ondelete="RESTRICT"),
+                sa.UniqueConstraint("event_id", "revision", "talk_id", name="uq_schedule_entry_revisions_talk"),
+                sa.CheckConstraint(
+                    "(kind = 'pause') = (talk_id IS NULL)",
+                    name="ck_schedule_entry_revisions_talk_fits_kind",
+                ),
+                sa.CheckConstraint("track >= 1", name="ck_schedule_entry_revisions_track"),
+                sa.CheckConstraint("minutes > 0", name="ck_schedule_entry_revisions_minutes"),
+            ),
+        ),
+        ChildTable(
+            name="pause_title",
+            fields=SchedulePauseTitleFields,
+            key=(
+                sa.Column("entry_number", sa.Integer, nullable=False),
+                sa.Column(
+                    "language_tag",
+                    sa.String,
+                    sa.ForeignKey("content_languages.tag", ondelete="RESTRICT"),
+                    nullable=False,
+                ),
+            ),
+            constraints=(
+                sa.ForeignKeyConstraint(
+                    ["event_id", "revision", "entry_number"],
+                    [
+                        "schedule_entry_revisions.event_id",
+                        "schedule_entry_revisions.revision",
+                        "schedule_entry_revisions.entry_number",
+                    ],
+                    name="fk_schedule_pause_title_revisions_entry",
+                    ondelete="RESTRICT",
+                ),
+            ),
+        ),
+    ],
+)
