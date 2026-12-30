@@ -228,6 +228,10 @@ WebUrl = Annotated[
 ]
 
 
+# A color such as `#1d4ed8`.
+HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
+
+
 def _translation_table(
     fields: type[BaseModel],
     *,
@@ -578,4 +582,47 @@ SOCIAL_LINK = VersionedEntity(
             ondelete="RESTRICT",
         ),
     ],
+)
+
+
+@final
+class TagFields(BaseModel):
+    light_color: HexColor  # For the light theme.
+    dark_color: HexColor  # For the dark theme.
+
+
+@final
+class TagTranslationFields(BaseModel):
+    text: str
+
+
+# The topic of a talk, such as "Rust". Tags are the same for all events.
+TAG = VersionedEntity(
+    name="tag",
+    workflow=Workflow.AUTO_PUBLISH,
+    fields=TagFields,
+    children=[_translation_table(TagTranslationFields, required_fields=frozenset({"text"}))],
+)
+
+
+@final
+class TalkDurationFields(BaseModel):
+    """A duration has no data besides its number of minutes, which never changes."""
+
+
+# A length that speakers can choose for their talks. Durations are the same for all events.
+TALK_DURATION = VersionedEntity(
+    name="talk_duration",
+    workflow=Workflow.AUTO_PUBLISH,
+    identity=GeneratedIdentity(
+        natural_key=(
+            sa.Column(
+                "minutes",
+                sa.Integer,
+                sa.CheckConstraint("minutes > 0", name="ck_talk_duration_identities_minutes"),
+                nullable=False,
+            ),
+        ),
+    ),
+    fields=TalkDurationFields,
 )

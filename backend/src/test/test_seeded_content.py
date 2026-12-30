@@ -24,6 +24,7 @@ from backend.models.tables import GLOBAL_VALUE
 from backend.models.tables import MEDIA_PARTNER
 from backend.models.tables import SPONSOR
 from backend.models.tables import STATIC_PAGE
+from backend.models.tables import TAG
 from backend.models.tables import GlobalKey
 from backend.models.tables import GlobalValueFields
 from backend.models.tables import GlobalValueTranslationFields
@@ -111,7 +112,9 @@ async def test_seeders_provide_every_static_page_and_global_value(seeder: _Seede
 async def test_dev_seeder_provides_events_and_the_people_and_companies_around_them() -> None:
     languages: Final = await _seeded_languages(_SEEDERS["dev"])
 
-    assert {EVENT.name, EVENT_CONTRIBUTOR.name, SPONSOR.name, MEDIA_PARTNER.name} <= {name for name, _ in languages}
+    assert {EVENT.name, EVENT_CONTRIBUTOR.name, SPONSOR.name, MEDIA_PARTNER.name, TAG.name} <= {
+        name for name, _ in languages
+    }
 
 
 @pytest.mark.asyncio
