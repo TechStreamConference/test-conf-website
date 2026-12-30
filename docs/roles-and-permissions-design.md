@@ -73,7 +73,7 @@ Owners are created by the seeders. There is no "first user becomes owner" rule.
 - Only the seeder that runs needs its list. The backend does not read the lists, so they are read by the seeder code and are not part of the application `Settings`. A seeder fails with a clear error if its list is missing or empty.
 - The seeder creates the `users` and `accounts` rows. `email` and `username` stay `NOT NULL`, so the seeder writes placeholders that are unique per account, derived from the ZITADEL user ID: `<id>@placeholder.invalid` (`.invalid` is a reserved top-level domain that never resolves) and `pending-<id>`. The first login overwrites them.
 - The first revision of each seeded administrator has `created_by` NULL, because nobody granted it.
-- Seeders only add rows. They never demote or remove an owner or admin. They can be run again safely. A seeder fails with a clear error if it would promote a blocked user.
+- Seeders only add rows. They never demote or remove an owner or admin. They can be run again safely. A listed person whose rights were removed or reduced gets them back when the seeder runs again. In production, it runs only once. A seeder fails with a clear error if it would promote a blocked user.
 
 ### Roles on every request
 
@@ -127,7 +127,7 @@ Three operations are kept apart:
 | Operation | Who | Effect |
 | --- | --- | --- |
 | Withdraw a pending change | The applicant | A new revision with the state `Draft` and the action `withdrawn`. A current entry stays as it is. |
-| Remove someone from an event | An admin | A new revision with the state `Removed`. The person loses that entry. They lose the role only if they have no other current entry of that kind. |
+| Remove someone from an event | An admin | A new revision with the state `Removed`. The person loses that entry. They lose the role only if they have no other current entry of that kind. For a speaker, the same transaction also removes the public date. If they are approved again later, an admin has to set a new one. |
 | Block someone from participating | An admin | A new participation block revision (see below). It applies to all events and both kinds. |
 
 The other changes:
