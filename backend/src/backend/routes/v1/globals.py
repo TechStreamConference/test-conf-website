@@ -15,6 +15,9 @@ from backend.content_language_selection import get_requested_language_ranges
 from backend.content_language_selection import language_details_v1_from_selection
 from backend.content_language_selection import select_content_language
 from backend.database import get_session
+from backend.events import PublicEvent
+from backend.events import fetch_public_events
+from backend.models.responses import EventSummaryV1
 from backend.models.responses import GlobalsNotFoundResponseV1
 from backend.models.responses import GlobalsResponseV1
 from backend.models.responses import UnsupportedLanguageTagResponseV1
@@ -28,11 +31,25 @@ ROUTER = APIRouter()
 _GLOBAL_VALUE_TRANSLATIONS = GLOBAL_VALUE.child_views["translation"]
 
 
+def _event_summary_v1(event: PublicEvent, language_ranges: list[str]) -> EventSummaryV1:
+    language_tag: Final = select_content_language(language_ranges, event.translations).language_tag
+    return EventSummaryV1(
+        id=event.event_id,
+        year=event.year,
+        sequence_number=event.sequence_number,
+        title=event.translations[language_tag].title,
+        language_tag=language_tag,
+        start_date=event.fields.start_date,
+        end_date=event.fields.end_date,
+    )
+
+
 @ROUTER.get(
     "/globals",
     summary="Get global configuration values",
     description=(
-        "Retrieve the global configuration values stored in the database in one language. "
+        "Retrieve the global configuration values stored in the database in one language, "
+        + "and the list of all public events. "
         + "The requested `language` is matched by its primary language subtag (`de-AT` delivers `de`). "
         + "If it is not available, English is returned instead, or, if that is not available either, "
         + "the lexicographically first available language."
@@ -82,8 +99,10 @@ async def get_globals(
     selection: Final = select_content_language(language_ranges, complete_values_by_language_tag)
     response.headers["Content-Language"] = selection.language_tag
     values: Final = complete_values_by_language_tag[selection.language_tag]
+    events: Final = await fetch_public_events(session)
 
     return GlobalsResponseV1(
         footer_text=values[GlobalKey.FOOTER_TEXT],
         language_details=language_details_v1_from_selection(selection, language_names),
+        events=[_event_summary_v1(event, language_ranges) for event in events],
     )

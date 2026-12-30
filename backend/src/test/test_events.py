@@ -2,6 +2,7 @@ from collections.abc import AsyncGenerator
 from datetime import UTC
 from datetime import date
 from datetime import datetime
+from datetime import timedelta
 from typing import Final
 from typing import Literal
 from unittest.mock import AsyncMock
@@ -42,7 +43,6 @@ def _event(
             call_for_papers_start=None,
             call_for_papers_end=None,
             frontpage_spotlight_date=frontpage_spotlight_date,
-            speakers_visible_from=None,
             sponsors_visible_from=None,
             media_partners_visible_from=None,
             team_members_visible_from=None,
@@ -112,6 +112,23 @@ async def test_current_event_returns_not_found_when_no_event_is_applicable() -> 
 
     assert exc_info.value.status_code == 404
     assert exc_info.value.detail == "Event not found in the database."
+
+
+@pytest.mark.asyncio
+async def test_current_event_ignores_spotlight_dates_that_are_not_reached() -> None:
+    now: Final = datetime.now(UTC)
+    events: Final = [
+        _event(1, date(2024, 5, 1), frontpage_spotlight_date=now - timedelta(days=2)),
+        _event(2, date(2025, 5, 1), frontpage_spotlight_date=now - timedelta(days=1)),
+        _event(3, date(2026, 5, 1), frontpage_spotlight_date=now + timedelta(days=1)),
+        _event(4, date(2027, 5, 1)),
+    ]
+    session: Final = _session_with_rows([_row(event, _translation(index, "de")) for index, event in enumerate(events)])
+
+    result: Final = await get_current_event(session, ["de"], Response())
+
+    assert result.id == 2
+    assert (result.year, result.sequence_number) == (2025, 1)
 
 
 @pytest.mark.asyncio

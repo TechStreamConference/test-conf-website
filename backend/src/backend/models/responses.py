@@ -79,9 +79,25 @@ class RequestValidationErrorResponseV1(ApiResponseModel):
 
 
 @final
+class EventSummaryV1(ApiResponseModel):
+    """The basic data of a public event, which is enough to link to it."""
+
+    id: int
+    year: int = Field(description="The year in which the event starts.")
+    sequence_number: int = Field(description="The number of the event among the public events of its year, from 1.")
+    title: str
+    language_tag: ContentLanguageTag = Field(
+        description="The language of the title. It can differ from the language of the other global values.",
+    )
+    start_date: date
+    end_date: date
+
+
+@final
 class GlobalsResponseV1(ApiResponseModel):
     footer_text: str
     language_details: LanguageDetailsV1
+    events: list[EventSummaryV1] = Field(description="All public events, sorted by their start date.")
 
 
 @final
@@ -142,6 +158,8 @@ class ImprintPageContentNotFoundResponseV1(ApiResponseModel):
 @final
 class EventResponseV1(ApiResponseModel):
     id: int
+    year: int = Field(description="The year in which the event starts.")
+    sequence_number: int = Field(description="The number of the event among the public events of its year, from 1.")
     language_details: LanguageDetailsV1
     title: str
     subtitle: str
@@ -158,7 +176,6 @@ class EventResponseV1(ApiResponseModel):
     youtube_channel_url: Optional[str]
     call_for_papers_start: Optional[datetime]
     call_for_papers_end: Optional[datetime]
-    speakers_visible_from: Optional[datetime]
     sponsors_visible_from: Optional[datetime]
     media_partners_visible_from: Optional[datetime]
     team_members_visible_from: Optional[datetime]

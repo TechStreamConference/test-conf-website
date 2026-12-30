@@ -44,21 +44,21 @@ export const getCurrentUserV1 = <ThrowOnError extends boolean = false>(options?:
 /**
  * Get the current event
  *
- * Retrieve the event that is currently featured on the front page.
+ * Retrieve the public event that is currently featured on the front page.
  */
 export const getCurrentEventV1 = <ThrowOnError extends boolean = false>(options?: Options<GetCurrentEventV1Data, ThrowOnError>): RequestResult<GetCurrentEventV1Responses, GetCurrentEventV1Errors, ThrowOnError> => (options?.client ?? client).get<GetCurrentEventV1Responses, GetCurrentEventV1Errors, ThrowOnError>({ url: '/v1/event', ...options });
 
 /**
  * Get event by year and sequence number
  *
- * Retrieve a specific event based on the provided year and sequence number.
+ * Retrieve a public event by its year and its number among the public events of that year. Events that are not published yet are not found.
  */
 export const getEventByYearAndSequenceNumberV1 = <ThrowOnError extends boolean = false>(options: Options<GetEventByYearAndSequenceNumberV1Data, ThrowOnError>): RequestResult<GetEventByYearAndSequenceNumberV1Responses, GetEventByYearAndSequenceNumberV1Errors, ThrowOnError> => (options.client ?? client).get<GetEventByYearAndSequenceNumberV1Responses, GetEventByYearAndSequenceNumberV1Errors, ThrowOnError>({ url: '/v1/event/{year}/{sequence_number}', ...options });
 
 /**
  * Get global configuration values
  *
- * Retrieve the global configuration values stored in the database in one language. The requested `language` is matched by its primary language subtag (`de-AT` delivers `de`). If it is not available, English is returned instead, or, if that is not available either, the lexicographically first available language.
+ * Retrieve the global configuration values stored in the database in one language, and the list of all public events. The requested `language` is matched by its primary language subtag (`de-AT` delivers `de`). If it is not available, English is returned instead, or, if that is not available either, the lexicographically first available language.
  */
 export const getGlobalsV1 = <ThrowOnError extends boolean = false>(options?: Options<GetGlobalsV1Data, ThrowOnError>): RequestResult<GetGlobalsV1Responses, GetGlobalsV1Errors, ThrowOnError> => (options?.client ?? client).get<GetGlobalsV1Responses, GetGlobalsV1Errors, ThrowOnError>({ url: '/v1/globals', ...options });
 

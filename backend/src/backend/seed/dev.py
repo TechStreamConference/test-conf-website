@@ -248,14 +248,6 @@ async def _seed_events_data(
             prefer_min_days=14,
             prefer_max_days=30,
         )
-        speakers_visible = _optional_datetime_before(
-            rng,
-            start_date,
-            window_start=prev_end_date,
-            condition=rng.random() > 0.3,
-            prefer_min_days=30,
-            prefer_max_days=60,
-        )
         sponsors_visible = _optional_datetime_before(
             rng,
             start_date,
@@ -299,7 +291,6 @@ async def _seed_events_data(
             call_for_papers_start=call_for_papers_start_datetime,
             call_for_papers_end=call_for_papers_end_datetime,
             frontpage_spotlight_date=spotlight,
-            speakers_visible_from=speakers_visible,
             sponsors_visible_from=sponsors_visible,
             media_partners_visible_from=media_partners_visible,
             team_members_visible_from=team_members_visible,

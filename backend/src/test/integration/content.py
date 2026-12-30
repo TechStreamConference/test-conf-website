@@ -1,7 +1,9 @@
 """Writes content that `add_revision` would reject."""
 
 from collections.abc import Mapping
+from datetime import UTC
 from datetime import date
+from datetime import datetime
 from typing import Final
 
 from pydantic import BaseModel
@@ -13,19 +15,21 @@ from backend.versioned_entities import VersionedEntity
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
 
+_PAST = datetime(2020, 1, 1, tzinfo=UTC)
 
-def event_fields(start_date: date) -> EventFields:
+
+def event_fields(start_date: date, *, publish_date: datetime | None = _PAST) -> EventFields:
+    """An event that is public, unless `publish_date` says otherwise."""
     return EventFields(
         start_date=start_date,
         end_date=start_date,
         discord_url=None,
         twitch_url=None,
         youtube_channel_url=None,
-        publish_date=None,
+        publish_date=publish_date,
         call_for_papers_start=None,
         call_for_papers_end=None,
         frontpage_spotlight_date=None,
-        speakers_visible_from=None,
         sponsors_visible_from=None,
         media_partners_visible_from=None,
         team_members_visible_from=None,

@@ -22,7 +22,11 @@ def _language(language_tag: str) -> ContentLanguageV1:
 
 def _session_with_translations(rows: list[tuple[GlobalKey, str, str, str]]) -> AsyncMock:
     session: Final = AsyncMock()
-    session.execute.return_value = Mock(all=Mock(return_value=rows))
+    # The global values, and then the public events.
+    session.execute.side_effect = [
+        Mock(all=Mock(return_value=rows)),
+        Mock(mappings=Mock(return_value=Mock(all=Mock(return_value=[])))),
+    ]
     return session
 
 
@@ -39,7 +43,7 @@ async def test_globals_returns_requested_language() -> None:
     assert result.language_details.language_tag == "de"
     assert result.language_details.is_language_fallback is False
     assert response.headers["Content-Language"] == "de"
-    session.execute.assert_awaited_once()
+    assert result.events == []
 
 
 @pytest.mark.asyncio
