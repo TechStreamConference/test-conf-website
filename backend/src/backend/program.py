@@ -31,6 +31,7 @@ from backend.talks import Panel
 from backend.talks import Talk
 from backend.talks import fetch_approved_talks
 from backend.translations import fetch_translated
+from backend.utils import alphabetical_key
 from backend.utils import is_reached
 
 
@@ -133,7 +134,7 @@ def _talk_v1(
     translation, language_details = talk.texts.translate(language_ranges)
     talk_tags: Final = sorted(
         (tags[tag_id] for tag_id in talk.content.tag_ids if tag_id in tags),
-        key=lambda tag: tag.text.casefold(),
+        key=lambda tag: alphabetical_key(tag.text),
     )
     match talk.content:
         case Talk() as content:

@@ -23,6 +23,7 @@ from backend.models.responses import TalkNotFoundResponseV1
 from backend.models.responses import UnsupportedLanguageTagResponseV1
 from backend.program import fetch_public_program
 from backend.program import fetch_public_talk
+from backend.utils import IdInPath
 from backend.utils import create_http_exception
 
 ROUTER = APIRouter()
@@ -82,7 +83,7 @@ async def get_schedule_of_event(
     responses={
         status.HTTP_200_OK: {"model": ScheduledTalkV1, "headers": CONTENT_LANGUAGE_RESPONSE_HEADERS},
         status.HTTP_404_NOT_FOUND: {"model": TalkNotFoundResponseV1},
-        # FastAPI rejects a `talk_id` that is not a number.
+        # FastAPI rejects a `talk_id` that is not a valid ID.
         status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "model": UnsupportedLanguageTagResponseV1 | RequestValidationErrorResponseV1,
         },
@@ -93,7 +94,7 @@ async def get_talk(
     session: Annotated[AsyncSession, Depends(get_session)],
     language_ranges: Annotated[list[str], Depends(get_requested_language_ranges)],
     response: Response,
-    talk_id: int,
+    talk_id: IdInPath,
 ) -> ScheduledTalkV1:
     talk: Final = await fetch_public_talk(session, talk_id, language_ranges)
     if talk is None:

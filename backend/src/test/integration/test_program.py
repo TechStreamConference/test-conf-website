@@ -438,8 +438,8 @@ async def test_the_schedule_contains_everything_that_visitors_need(db: AsyncSess
         update={
             "translations": _texts("Title", ("de", "en", "es")),
             "tag_ids": frozenset({
-                await add_tag(db, {"de": "Zebra", "en": "Zebra", "es": "Cebra"}),
                 await add_tag(db, {"de": "Affe", "en": "Monkey"}),
+                await add_tag(db, {"de": "Zebra", "en": "Zebra", "es": "Cebra"}),
             }),
         },
     )
@@ -529,3 +529,9 @@ async def test_adding_recordings_keeps_a_change_that_waits_for_approval(db: Asyn
     _ = await set_recordings(db, talk_id, ["https://example.com/"], action=RevisionAction.CREATED, created_by=None)
 
     assert await TALK.latest_revision(db, talk_id) == 1
+
+
+@pytest.mark.asyncio
+async def test_an_id_that_the_database_cannot_store_is_rejected(api: httpx.AsyncClient) -> None:
+    assert (await api.get(f"talks/{2**31 - 1}")).status_code == 404
+    assert (await api.get(f"talks/{2**31}")).status_code == 422
