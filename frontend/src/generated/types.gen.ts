@@ -503,6 +503,18 @@ export type MeResponseV1 = {
 };
 
 /**
+ * MediaPartnersResponseV1
+ */
+export type MediaPartnersResponseV1 = {
+    /**
+     * Media Partners
+     *
+     * Empty before the media partners of the event are public.
+     */
+    mediaPartners: Array<SupporterV1>;
+};
+
+/**
  * NotAuthenticatedResponseV1
  */
 export type NotAuthenticatedResponseV1 = {
@@ -676,6 +688,66 @@ export type RolesV1 = {
      * Whether the user is a team member of at least one event.
      */
     teamMember: boolean;
+};
+
+/**
+ * SponsorsResponseV1
+ */
+export type SponsorsResponseV1 = {
+    /**
+     * Sponsors
+     *
+     * Empty before the sponsors of the event are public.
+     */
+    sponsors: Array<SupporterV1>;
+};
+
+/**
+ * SupporterV1
+ *
+ * A company or group that supports an event: a sponsor or a media partner.
+ */
+export type SupporterV1 = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Language Details
+     *
+     * The language of the alternative text and the copyright notice.
+     */
+    languageDetails: LanguageDetailsV1;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Logo
+     */
+    logo: ImageV1;
+    /**
+     * Dark Logo
+     *
+     * The logo for the dark theme. Without it, `logo` fits both themes.
+     */
+    darkLogo: ImageV1 | null;
+    /**
+     * Alternative Text
+     *
+     * Describes the logo for screen readers.
+     */
+    alternativeText: string;
+    /**
+     * Copyright
+     *
+     * The copyright notice of the logo.
+     */
+    copyright: string | null;
 };
 
 /**
@@ -948,6 +1020,196 @@ export type GetEventByYearAndSequenceNumberV1Responses = {
 };
 
 export type GetEventByYearAndSequenceNumberV1Response = GetEventByYearAndSequenceNumberV1Responses[keyof GetEventByYearAndSequenceNumberV1Responses];
+
+export type GetSponsorsOfCurrentEventV1Data = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Language
+         *
+         * The preferred content language, e.g. `de` or `de-AT`. It is matched by its primary language subtag. Without it, the display language stored for the logged-in user is preferred, and otherwise the language is negotiated from the `Accept-Language` header.
+         */
+        language?: string | null;
+    };
+    url: '/v1/event/sponsors';
+};
+
+export type GetSponsorsOfCurrentEventV1Errors = {
+    /**
+     * Not Found
+     */
+    404: EventNotFoundResponseV1;
+    /**
+     * Unprocessable Content
+     */
+    422: UnsupportedLanguageTagResponseV1;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorResponseV1;
+};
+
+export type GetSponsorsOfCurrentEventV1Error = GetSponsorsOfCurrentEventV1Errors[keyof GetSponsorsOfCurrentEventV1Errors];
+
+export type GetSponsorsOfCurrentEventV1Responses = {
+    /**
+     * Successful Response
+     */
+    200: SponsorsResponseV1;
+};
+
+export type GetSponsorsOfCurrentEventV1Response = GetSponsorsOfCurrentEventV1Responses[keyof GetSponsorsOfCurrentEventV1Responses];
+
+export type GetSponsorsOfEventV1Data = {
+    body?: never;
+    path: {
+        /**
+         * Year
+         */
+        year: number;
+        /**
+         * Sequence Number
+         */
+        sequence_number: number | 'latest';
+    };
+    query?: {
+        /**
+         * Language
+         *
+         * The preferred content language, e.g. `de` or `de-AT`. It is matched by its primary language subtag. Without it, the display language stored for the logged-in user is preferred, and otherwise the language is negotiated from the `Accept-Language` header.
+         */
+        language?: string | null;
+    };
+    url: '/v1/event/{year}/{sequence_number}/sponsors';
+};
+
+export type GetSponsorsOfEventV1Errors = {
+    /**
+     * Bad Request
+     */
+    400: InvalidSequenceNumberResponseV1;
+    /**
+     * Not Found
+     */
+    404: EventNotFoundResponseV1;
+    /**
+     * Response 422 Get Sponsors Of Event V1
+     *
+     * Unprocessable Content
+     */
+    422: UnsupportedLanguageTagResponseV1 | RequestValidationErrorResponseV1;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorResponseV1;
+};
+
+export type GetSponsorsOfEventV1Error = GetSponsorsOfEventV1Errors[keyof GetSponsorsOfEventV1Errors];
+
+export type GetSponsorsOfEventV1Responses = {
+    /**
+     * Successful Response
+     */
+    200: SponsorsResponseV1;
+};
+
+export type GetSponsorsOfEventV1Response = GetSponsorsOfEventV1Responses[keyof GetSponsorsOfEventV1Responses];
+
+export type GetMediaPartnersOfCurrentEventV1Data = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Language
+         *
+         * The preferred content language, e.g. `de` or `de-AT`. It is matched by its primary language subtag. Without it, the display language stored for the logged-in user is preferred, and otherwise the language is negotiated from the `Accept-Language` header.
+         */
+        language?: string | null;
+    };
+    url: '/v1/event/media-partners';
+};
+
+export type GetMediaPartnersOfCurrentEventV1Errors = {
+    /**
+     * Not Found
+     */
+    404: EventNotFoundResponseV1;
+    /**
+     * Unprocessable Content
+     */
+    422: UnsupportedLanguageTagResponseV1;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorResponseV1;
+};
+
+export type GetMediaPartnersOfCurrentEventV1Error = GetMediaPartnersOfCurrentEventV1Errors[keyof GetMediaPartnersOfCurrentEventV1Errors];
+
+export type GetMediaPartnersOfCurrentEventV1Responses = {
+    /**
+     * Successful Response
+     */
+    200: MediaPartnersResponseV1;
+};
+
+export type GetMediaPartnersOfCurrentEventV1Response = GetMediaPartnersOfCurrentEventV1Responses[keyof GetMediaPartnersOfCurrentEventV1Responses];
+
+export type GetMediaPartnersOfEventV1Data = {
+    body?: never;
+    path: {
+        /**
+         * Year
+         */
+        year: number;
+        /**
+         * Sequence Number
+         */
+        sequence_number: number | 'latest';
+    };
+    query?: {
+        /**
+         * Language
+         *
+         * The preferred content language, e.g. `de` or `de-AT`. It is matched by its primary language subtag. Without it, the display language stored for the logged-in user is preferred, and otherwise the language is negotiated from the `Accept-Language` header.
+         */
+        language?: string | null;
+    };
+    url: '/v1/event/{year}/{sequence_number}/media-partners';
+};
+
+export type GetMediaPartnersOfEventV1Errors = {
+    /**
+     * Bad Request
+     */
+    400: InvalidSequenceNumberResponseV1;
+    /**
+     * Not Found
+     */
+    404: EventNotFoundResponseV1;
+    /**
+     * Response 422 Get Media Partners Of Event V1
+     *
+     * Unprocessable Content
+     */
+    422: UnsupportedLanguageTagResponseV1 | RequestValidationErrorResponseV1;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorResponseV1;
+};
+
+export type GetMediaPartnersOfEventV1Error = GetMediaPartnersOfEventV1Errors[keyof GetMediaPartnersOfEventV1Errors];
+
+export type GetMediaPartnersOfEventV1Responses = {
+    /**
+     * Successful Response
+     */
+    200: MediaPartnersResponseV1;
+};
+
+export type GetMediaPartnersOfEventV1Response = GetMediaPartnersOfEventV1Responses[keyof GetMediaPartnersOfEventV1Responses];
 
 export type GetFileV1Data = {
     body?: never;

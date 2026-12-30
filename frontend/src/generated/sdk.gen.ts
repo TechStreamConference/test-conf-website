@@ -4,7 +4,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { BackendDependencyHealthCheckData, BackendDependencyHealthCheckErrors, BackendDependencyHealthCheckResponses, BackendLivenessCheckData, BackendLivenessCheckResponses, ClearCurrentUserDisplayLanguageV1Data, ClearCurrentUserDisplayLanguageV1Errors, ClearCurrentUserDisplayLanguageV1Responses, DecideRegionalSettingsChangeV1Data, DecideRegionalSettingsChangeV1Errors, DecideRegionalSettingsChangeV1Responses, GetCurrentEventV1Data, GetCurrentEventV1Errors, GetCurrentEventV1Responses, GetCurrentUserV1Data, GetCurrentUserV1Errors, GetCurrentUserV1Responses, GetEventByYearAndSequenceNumberV1Data, GetEventByYearAndSequenceNumberV1Errors, GetEventByYearAndSequenceNumberV1Responses, GetFileV1Data, GetFileV1Errors, GetFileV1Responses, GetGlobalsV1Data, GetGlobalsV1Errors, GetGlobalsV1Responses, GetImprintV1Data, GetImprintV1Errors, GetImprintV1Responses, GetPrivacyPolicyV1Data, GetPrivacyPolicyV1Errors, GetPrivacyPolicyV1Responses, LoginCallbackV1Data, LoginCallbackV1Errors, LoginCallbackV1Responses, LoginV1Data, LoginV1Errors, ReportRegionalSettingsV1Data, ReportRegionalSettingsV1Errors, ReportRegionalSettingsV1Responses, SetCurrentUserDisplayLanguageV1Data, SetCurrentUserDisplayLanguageV1Errors, SetCurrentUserDisplayLanguageV1Responses, UpdateCurrentUserPreferencesV1Data, UpdateCurrentUserPreferencesV1Errors, UpdateCurrentUserPreferencesV1Responses } from './types.gen';
+import type { BackendDependencyHealthCheckData, BackendDependencyHealthCheckErrors, BackendDependencyHealthCheckResponses, BackendLivenessCheckData, BackendLivenessCheckResponses, ClearCurrentUserDisplayLanguageV1Data, ClearCurrentUserDisplayLanguageV1Errors, ClearCurrentUserDisplayLanguageV1Responses, DecideRegionalSettingsChangeV1Data, DecideRegionalSettingsChangeV1Errors, DecideRegionalSettingsChangeV1Responses, GetCurrentEventV1Data, GetCurrentEventV1Errors, GetCurrentEventV1Responses, GetCurrentUserV1Data, GetCurrentUserV1Errors, GetCurrentUserV1Responses, GetEventByYearAndSequenceNumberV1Data, GetEventByYearAndSequenceNumberV1Errors, GetEventByYearAndSequenceNumberV1Responses, GetFileV1Data, GetFileV1Errors, GetFileV1Responses, GetGlobalsV1Data, GetGlobalsV1Errors, GetGlobalsV1Responses, GetImprintV1Data, GetImprintV1Errors, GetImprintV1Responses, GetMediaPartnersOfCurrentEventV1Data, GetMediaPartnersOfCurrentEventV1Errors, GetMediaPartnersOfCurrentEventV1Responses, GetMediaPartnersOfEventV1Data, GetMediaPartnersOfEventV1Errors, GetMediaPartnersOfEventV1Responses, GetPrivacyPolicyV1Data, GetPrivacyPolicyV1Errors, GetPrivacyPolicyV1Responses, GetSponsorsOfCurrentEventV1Data, GetSponsorsOfCurrentEventV1Errors, GetSponsorsOfCurrentEventV1Responses, GetSponsorsOfEventV1Data, GetSponsorsOfEventV1Errors, GetSponsorsOfEventV1Responses, LoginCallbackV1Data, LoginCallbackV1Errors, LoginCallbackV1Responses, LoginV1Data, LoginV1Errors, ReportRegionalSettingsV1Data, ReportRegionalSettingsV1Errors, ReportRegionalSettingsV1Responses, SetCurrentUserDisplayLanguageV1Data, SetCurrentUserDisplayLanguageV1Errors, SetCurrentUserDisplayLanguageV1Responses, UpdateCurrentUserPreferencesV1Data, UpdateCurrentUserPreferencesV1Errors, UpdateCurrentUserPreferencesV1Responses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -54,6 +54,34 @@ export const getCurrentEventV1 = <ThrowOnError extends boolean = false>(options?
  * Retrieve a public event by its year and its number among the public events of that year. Events that are not published yet are not found.
  */
 export const getEventByYearAndSequenceNumberV1 = <ThrowOnError extends boolean = false>(options: Options<GetEventByYearAndSequenceNumberV1Data, ThrowOnError>): RequestResult<GetEventByYearAndSequenceNumberV1Responses, GetEventByYearAndSequenceNumberV1Errors, ThrowOnError> => (options.client ?? client).get<GetEventByYearAndSequenceNumberV1Responses, GetEventByYearAndSequenceNumberV1Errors, ThrowOnError>({ url: '/v1/event/{year}/{sequence_number}', ...options });
+
+/**
+ * Get the sponsors of the current event
+ *
+ * Retrieve the sponsors of the event that is currently featured on the front page.
+ */
+export const getSponsorsOfCurrentEventV1 = <ThrowOnError extends boolean = false>(options?: Options<GetSponsorsOfCurrentEventV1Data, ThrowOnError>): RequestResult<GetSponsorsOfCurrentEventV1Responses, GetSponsorsOfCurrentEventV1Errors, ThrowOnError> => (options?.client ?? client).get<GetSponsorsOfCurrentEventV1Responses, GetSponsorsOfCurrentEventV1Errors, ThrowOnError>({ url: '/v1/event/sponsors', ...options });
+
+/**
+ * Get the sponsors of an event
+ *
+ * Retrieve the sponsors of the public event with this year and number.
+ */
+export const getSponsorsOfEventV1 = <ThrowOnError extends boolean = false>(options: Options<GetSponsorsOfEventV1Data, ThrowOnError>): RequestResult<GetSponsorsOfEventV1Responses, GetSponsorsOfEventV1Errors, ThrowOnError> => (options.client ?? client).get<GetSponsorsOfEventV1Responses, GetSponsorsOfEventV1Errors, ThrowOnError>({ url: '/v1/event/{year}/{sequence_number}/sponsors', ...options });
+
+/**
+ * Get the media partners of the current event
+ *
+ * Retrieve the media partners of the event that is currently featured on the front page.
+ */
+export const getMediaPartnersOfCurrentEventV1 = <ThrowOnError extends boolean = false>(options?: Options<GetMediaPartnersOfCurrentEventV1Data, ThrowOnError>): RequestResult<GetMediaPartnersOfCurrentEventV1Responses, GetMediaPartnersOfCurrentEventV1Errors, ThrowOnError> => (options?.client ?? client).get<GetMediaPartnersOfCurrentEventV1Responses, GetMediaPartnersOfCurrentEventV1Errors, ThrowOnError>({ url: '/v1/event/media-partners', ...options });
+
+/**
+ * Get the media partners of an event
+ *
+ * Retrieve the media partners of the public event with this year and number.
+ */
+export const getMediaPartnersOfEventV1 = <ThrowOnError extends boolean = false>(options: Options<GetMediaPartnersOfEventV1Data, ThrowOnError>): RequestResult<GetMediaPartnersOfEventV1Responses, GetMediaPartnersOfEventV1Errors, ThrowOnError> => (options.client ?? client).get<GetMediaPartnersOfEventV1Responses, GetMediaPartnersOfEventV1Errors, ThrowOnError>({ url: '/v1/event/{year}/{sequence_number}/media-partners', ...options });
 
 /**
  * Get a file

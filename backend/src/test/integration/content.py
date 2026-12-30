@@ -1,16 +1,22 @@
-"""Writes content that `add_revision` would reject."""
+"""Writes content for tests, also content that `add_revision` would reject."""
 
+import io
 from collections.abc import Mapping
 from datetime import UTC
 from datetime import date
 from datetime import datetime
 from typing import Final
+from uuid import UUID
 
+from PIL import Image
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.files import store_image
+from backend.models.tables import EVENT
 from backend.models.tables import EventFields
 from backend.models.tables import EventTranslationFields
+from backend.revisions import add_identity
 from backend.versioned_entities import VersionedEntity
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
@@ -45,6 +51,20 @@ def event_translation(title: str) -> EventTranslationFields:
         description_headline="",
         description="",
     )
+
+
+async def add_event(session: AsyncSession, fields: EventFields) -> int:
+    """Adds an event in German and English and returns its ID."""
+    event_id: Final = await add_identity(session, EVENT)
+    await insert_revision(session, EVENT, event_id, fields, {tag: event_translation("Event") for tag in ("de", "en")})
+    return event_id
+
+
+async def add_image(session: AsyncSession, width: int = 160) -> UUID:
+    """Stores an image with the given width and returns its ID."""
+    output: Final = io.BytesIO()
+    Image.new("RGB", (width, 100)).save(output, "PNG")
+    return await store_image(session, output.getvalue(), name="image.png", uploaded_by=None)
 
 
 async def insert_revision(

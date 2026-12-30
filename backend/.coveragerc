@@ -1,5 +1,7 @@
 [run]
 branch = True
+# SQLAlchemy runs its asynchronous code in greenlets.
+concurrency = greenlet, thread
 relative_files = True
 omit =
     src/backend/seed/**

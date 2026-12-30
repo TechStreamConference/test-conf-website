@@ -2,6 +2,7 @@
 when the content is written.
 """
 
+import itertools
 from collections.abc import Awaitable
 from collections.abc import Callable
 from pathlib import Path
@@ -18,6 +19,8 @@ from backend.config import SETTINGS
 from backend.content_languages import SUPPORTED_DISPLAY_LANGUAGES
 from backend.models.tables import EVENT
 from backend.models.tables import GLOBAL_VALUE
+from backend.models.tables import MEDIA_PARTNER
+from backend.models.tables import SPONSOR
 from backend.models.tables import STATIC_PAGE
 from backend.models.tables import GlobalKey
 from backend.models.tables import GlobalValueFields
@@ -48,11 +51,11 @@ def files_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def _session(latest_revision: int | None = None) -> Mock:
     session: Final = Mock(spec=AsyncSession)
     session.execute = AsyncMock(return_value=Mock(mappings=Mock(return_value=Mock(first=Mock(return_value=None)))))
-    event_ids: Final = iter(range(1, 100))
+    identities: Final = itertools.count(1)
 
     async def scalar(statement: object) -> int | None:
-        # The only statement with a scalar result besides the insert of an event reads the latest revision.
-        return next(event_ids) if getattr(statement, "is_insert", False) else latest_revision
+        # The only statement with a scalar result besides the insert of an identity reads the latest revision.
+        return next(identities) if getattr(statement, "is_insert", False) else latest_revision
 
     session.scalar = AsyncMock(side_effect=scalar)
     added: Final[list[object]] = []
@@ -95,10 +98,10 @@ async def test_seeders_provide_every_static_page_and_global_value(seeder: _Seede
 
 
 @pytest.mark.asyncio
-async def test_dev_seeder_provides_events() -> None:
+async def test_dev_seeder_provides_events_and_supporters() -> None:
     languages: Final = await _seeded_languages(_SEEDERS["dev"])
 
-    assert any(name == EVENT.name for name, _ in languages)
+    assert {EVENT.name, SPONSOR.name, MEDIA_PARTNER.name} <= {name for name, _ in languages}
 
 
 @pytest.mark.asyncio

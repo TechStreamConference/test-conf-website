@@ -16,6 +16,11 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def is_reached(moment: datetime | None) -> bool:
+    """Whether the moment is now or in the past. `False` without a moment, since content without a date is hidden."""
+    return moment is not None and moment <= utc_now()
+
+
 def generate_browser_secret() -> str:
     """Secret handed to the browser in the login cookie and stored hashed in the transaction.
 
