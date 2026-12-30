@@ -163,7 +163,7 @@ def _require_values(child_name: str | None, required_fields: frozenset[str], val
         raise MissingValuesError(child_name, empty_names)
 
 
-def _require_complete(entity: VersionedEntity, snapshot: _Snapshot) -> None:
+def _require_complete(entity: VersionedEntity, snapshot: _Snapshot, *, allow_missing_rows: bool) -> None:
     """Checks that the content has everything that a public revision needs."""
     _require_values(None, entity.required_fields, snapshot.values)
     for name, child in entity.children.items():
@@ -172,7 +172,7 @@ def _require_complete(entity: VersionedEntity, snapshot: _Snapshot) -> None:
         if child.find_required_keys is not None:
             required_keys |= child.find_required_keys(snapshot.children)
         missing_keys = required_keys - rows.keys()
-        if missing_keys or (child.requires_rows and not rows):
+        if not allow_missing_rows and (missing_keys or (child.requires_rows and not rows)):
             raise MissingChildRowsError(name, missing_keys)
         for values in rows.values():
             _require_values(name, child.required_fields, values)
@@ -290,6 +290,7 @@ async def add_revision(
     action: RevisionAction,
     created_by: int | None,
     content: RevisionContent | None = None,
+    allow_missing_rows: bool = False,
 ) -> WrittenRevision:
     """Adds the next revision of an entity, unless it would change neither the content nor the state.
 
@@ -306,6 +307,8 @@ async def add_revision(
         is how a change of state keeps the content. Required for the first revision. If the new revision is public,
         this raises `MissingChildRowsError` or `MissingValuesError` if the content lacks rows or values that the entity
         requires. Other revisions, such as drafts, may be incomplete.
+    @param allow_missing_rows: Never raises `MissingChildRowsError`, so a public revision may lack required rows. Only
+        for data of the old website, which lacks English texts, for example.
     """
     latest: Final = await _latest_revision(session, entity, identity)
     snapshot: _Snapshot
@@ -324,7 +327,7 @@ async def add_revision(
     if not entity.workflow.allows(from_state, state):
         raise StateChangeNotAllowedError(from_state, state)
     if state in entity.workflow.public_states:
-        _require_complete(entity, snapshot)
+        _require_complete(entity, snapshot, allow_missing_rows=allow_missing_rows)
 
     revision: Final = latest.revision + 1 if latest is not None else 1
     await _insert(session, entity, identity, revision, snapshot, state, action, created_by)

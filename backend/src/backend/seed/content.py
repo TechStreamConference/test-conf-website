@@ -48,6 +48,7 @@ async def seed_translated_content(
     translations: Mapping[ContentLanguageTag, BaseModel],
     columns: Mapping[str, object] = MappingProxyType({}),
     state: RevisionState = RevisionState.PUBLISHED,
+    allow_missing_rows: bool = False,
 ) -> None:
     """Adds the first revision of an entity whose only child table is `translation`. Raises a `RuntimeError` if
     the entity already has a revision, so that existing content is never overwritten.
@@ -62,6 +63,7 @@ async def seed_translated_content(
         state=state,
         action=RevisionAction.CREATED,
         created_by=None,
+        allow_missing_rows=allow_missing_rows,
         content=RevisionContent(
             fields=fields,
             columns=columns,
