@@ -29,6 +29,7 @@ from backend.models.tables import TagFields
 from backend.models.tables import TagTranslationFields
 from backend.models.tables import TalkTranslationFields
 from backend.old_website.backup import Backup
+from backend.old_website.backup import InvalidBackupError
 from backend.old_website.data import OldContributor
 from backend.old_website.data import OldEvent
 from backend.old_website.data import OldPanel
@@ -145,13 +146,14 @@ class _SupporterRow(BaseModel):
 
 @final
 class _LinkRow(BaseModel):
-    """Each change of a link added a row."""
+    """A change of a link either changed the row or added a new one."""
 
     id: int
     user_id: int
     social_media_type_id: int
     url: _OldUrl
     approved: bool
+    updated_at: datetime
 
 
 @final
@@ -175,6 +177,7 @@ class _TalkRow(BaseModel):
     title: str
     description: str
     is_approved: bool
+    requested_changes: str | None
     time_slot_id: int | None
     time_slot_accepted: bool
     youtube_url: _OldUrl | None
@@ -262,9 +265,10 @@ class _Exporter:
         )
 
     def _rows[RowModel: BaseModel](self, table: str, model: type[RowModel]) -> list[RowModel]:
-        return [
-            model.model_validate(row) for row in self._backup.tables.get(table, []) if row.get("deleted_at") is None
-        ]
+        if table not in self._backup.tables:
+            message: Final = f"The database dump lacks the table {table}."
+            raise InvalidBackupError(message)
+        return [model.model_validate(row) for row in self._backup.tables[table] if row.get("deleted_at") is None]
 
     def _is_public(self, visible_from: datetime | None) -> bool:
         return visible_from is not None and visible_from <= self._backup.created_at
@@ -276,7 +280,7 @@ class _Exporter:
             for link_type in self._rows("SocialMediaType", _LinkTypeRow)
         }
         urls: Final[defaultdict[int, dict[SocialLinkType, str]]] = defaultdict(dict)
-        for link in sorted(self._rows("SocialMediaLink", _LinkRow), key=lambda link: link.id):
+        for link in sorted(self._rows("SocialMediaLink", _LinkRow), key=lambda link: (link.updated_at, link.id)):
             if link.approved:
                 urls[link.user_id][types[link.social_media_type_id]] = link.url
         return [
@@ -354,6 +358,7 @@ class _Exporter:
             for talk in self._rows("Talk", _TalkRow)
             if talk.event_id == event_id
             and talk.is_approved
+            and talk.requested_changes is None
             and talk.time_slot_accepted
             and talk.time_slot_id is not None
         ]

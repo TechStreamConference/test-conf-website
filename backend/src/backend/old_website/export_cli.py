@@ -1,3 +1,4 @@
+import secrets
 from pathlib import Path
 from typing import Annotated
 from typing import Final
@@ -5,11 +6,10 @@ from typing import Final
 import typer
 
 from backend.old_website.anonymizer import anonymize
+from backend.old_website.backup import InvalidBackupError
 from backend.old_website.backup import read_backup
 from backend.old_website.data import IMAGES_DIRECTORY_NAME
 from backend.old_website.exporter import export_public_data
-
-_DEFAULT_SEED = 12345
 
 
 def main(
@@ -17,7 +17,6 @@ def main(
     directory: Path,
     *,
     anonymized: Annotated[bool, typer.Option(help="Replace everything about people with made-up data.")] = False,
-    seed: Annotated[int, typer.Option(help="Seed for the made-up data.")] = _DEFAULT_SEED,
 ) -> None:
     """Exports the public data of BACKUP, a backup of the old website, into the new or empty DIRECTORY."""
     target: Final = directory.resolve()
@@ -30,10 +29,15 @@ def main(
     content: Final = read_backup(backup)
     data = export_public_data(content)
     if anonymized:
-        data = anonymize(data, seed=seed)
+        # Nobody knows this seed, so the made-up people can't be traced back to the old ones.
+        data = anonymize(data, seed=secrets.randbits(128))
+    image_names: Final = data.image_names
+    missing_images: Final = image_names - content.images.keys()
+    if missing_images:
+        message: Final = f"The backup lacks the images {sorted(missing_images)}."
+        raise InvalidBackupError(message)
     data.write(target)
     images_directory: Final = target / IMAGES_DIRECTORY_NAME
-    image_names: Final = data.image_names
     if image_names:
         images_directory.mkdir()
     for image_name in sorted(image_names):

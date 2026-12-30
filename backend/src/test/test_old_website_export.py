@@ -28,6 +28,7 @@ from backend.old_website.exporter import export_public_data
 from backend.schedules import PauseBlock
 from backend.schedules import TalkEntry
 
+from .old_website import COLUMNS
 from .old_website import Tables
 from .old_website import Value
 from .old_website import write_archive
@@ -103,8 +104,23 @@ def _time_slot(key: int, start_time: str, duration: int, *, is_special: int = 0)
     return {"id": key, "event_id": 1, "start_time": start_time, "duration": duration, "is_special": is_special}
 
 
-def _link(key: int, user_id: int, url: str, *, link_type: int = 1, approved: int = 1) -> _Row:
-    return {"id": key, "user_id": user_id, "social_media_type_id": link_type, "url": url, "approved": approved}
+def _link(
+    key: int,
+    user_id: int,
+    url: str,
+    *,
+    link_type: int = 1,
+    approved: int = 1,
+    updated_at: str = _PAST,
+) -> _Row:
+    return {
+        "id": key,
+        "user_id": user_id,
+        "social_media_type_id": link_type,
+        "url": url,
+        "approved": approved,
+        "updated_at": updated_at,
+    }
 
 
 def _tables() -> dict[str, list[_Row]]:
@@ -160,6 +176,7 @@ def test_backup_contains_rows_images_and_time(path: Path) -> None:
     assert backup.created_at == datetime(2030, 1, 1, 12, tzinfo=UTC)
     assert backup.images == _IMAGES
     assert backup.tables == {
+        **{table: [] for table in COLUMNS},
         "Tag": [
             {"id": "1", "text": text, "color_index": "3", "deleted_at": None},
             {"id": "2", "text": "", "color_index": None, "deleted_at": None},
@@ -176,6 +193,7 @@ _TABLE = "CREATE TABLE `Tag` (\n  `id` int,\n  `text` text\n) ENGINE=InnoDB;\n"
         ("INSERT INTO `Tag` VALUES (1);", "don't fit its columns"),
         ("INSERT INTO `Unknown` VALUES (1);", "don't fit its columns"),
         ("INSERT INTO `Tag` VALUES (1,'a'", "Expected one of"),
+        ("INSERT INTO `Tag` (`id`, `text`) VALUES (1,'a');", "statement at position .* is unknown"),
         ("INSERT INTO `Tag` VALUES (1,_binary 'a');", "Expected a value"),
     ],
 )
@@ -191,6 +209,28 @@ def test_unknown_dump_is_rejected(path: Path, statement: str, message: str) -> N
 
     with pytest.raises(InvalidBackupError, match=message):
         _ = read_backup(path)
+
+
+def test_large_tables_with_several_statements_are_read_completely(path: Path) -> None:
+    statements: Final = "INSERT INTO `Tag` VALUES (1,'a'),(2,'b');\nINSERT INTO `Tag` VALUES (3,'c');"
+    write_archive(
+        path,
+        {
+            "db_test_conf.sql": f"{_TABLE}{statements}".encode(),
+            "uploads.tar": bytes(10240),
+            "manifest.txt": b"timestamp_utc: 20300101T120000Z",
+        },
+    )
+
+    assert [row["id"] for row in read_backup(path).tables["Tag"]] == ["1", "2", "3"]
+
+
+def test_backup_without_a_needed_table_is_rejected(path: Path) -> None:
+    backup: Final = _read(path, _tables())
+    tables: Final = {table: rows for table, rows in backup.tables.items() if table != "Guest"}
+
+    with pytest.raises(InvalidBackupError, match="lacks the table Guest"):
+        _ = export_public_data(backup._replace(tables=tables))
 
 
 def test_incomplete_backup_is_rejected(path: Path) -> None:
@@ -293,7 +333,13 @@ def test_talks_are_only_exported_with_a_public_schedule(path: Path, schedule_vis
 
 @pytest.mark.parametrize(
     "values",
-    [{"is_approved": 0}, {"time_slot_accepted": 0}, {"time_slot_id": None}, {"deleted_at": _PAST}],
+    [
+        {"is_approved": 0},
+        {"requested_changes": "Change"},
+        {"time_slot_accepted": 0},
+        {"time_slot_id": None},
+        {"deleted_at": _PAST},
+    ],
 )
 def test_only_approved_talks_with_an_accepted_time_are_exported(path: Path, values: _Row) -> None:
     event: Final = _export_event(path, {**_tables(), "Talk": [_talk(1, 1), _talk(2, 1, **values)]})
@@ -358,6 +404,16 @@ def test_latest_approved_link_of_each_type_is_exported(path: Path) -> None:
     ]
 
 
+def test_the_link_that_was_changed_last_is_exported(path: Path) -> None:
+    links: Final = [
+        _link(1, 1, "https://example.com/new", updated_at="2029-02-01 12:00:00"),
+        _link(2, 1, "https://example.com/old", updated_at="2029-01-01 12:00:00"),
+    ]
+    data: Final = _export(path, {**_tables(), "SocialMediaLink": links})
+
+    assert [link.url for person in data.people for link in person.social_links] == ["https://example.com/new"]
+
+
 def test_private_data_is_not_exported(path: Path) -> None:
     exported: Final = _export(path, _tables()).model_dump_json()
 
@@ -392,6 +448,10 @@ def test_anonymized_data_keeps_the_structure(path: Path) -> None:
     assert {(talk.format, len(talk.people), len(talk.recording_urls)) for talk in anonymized_event.talks} == {
         (talk.format, len(talk.people), len(talk.recording_urls)) for talk in event.talks
     }
+    assert [bool(talk.possible_durations) for talk in sorted(anonymized_event.talks, key=lambda talk: talk.format)] == [
+        False,
+        True,
+    ]
     assert [(sponsor.name, sponsor.logo, sponsor.dark_logo) for sponsor in anonymized_event.sponsors] == [
         ("Supporter 1", DRAWN_IMAGE, DRAWN_IMAGE),
     ]
@@ -430,6 +490,24 @@ def test_command_writes_only_anonymized_data_into_a_repository(path: Path, tmp_p
     assert _run(str(path), str(target), "--anonymized") == 0
     assert "secret" not in (target / "data.json").read_text(encoding="utf-8").lower()
     assert not (target / IMAGES_DIRECTORY_NAME).exists()
+
+
+def test_command_creates_other_anonymized_data_each_time(path: Path, tmp_path: Path) -> None:
+    write_backup(path, _tables(), _IMAGES)
+    targets: Final = [tmp_path / "first", tmp_path / "second"]
+
+    assert [_run(str(path), str(target), "--anonymized") for target in targets] == [0, 0]
+
+    first, second = [OldWebsiteData.read(target) for target in targets]
+    assert first != second
+
+
+def test_command_writes_nothing_if_an_image_is_missing(path: Path, tmp_path: Path) -> None:
+    write_backup(path, _tables(), {name: image for name, image in _IMAGES.items() if name != "logo.png"})
+    target: Final = tmp_path / "export"
+
+    assert _run(str(path), str(target)) != 0
+    assert not target.exists()
 
 
 def test_command_never_overwrites_files(path: Path, tmp_path: Path) -> None:

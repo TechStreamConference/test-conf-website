@@ -23,13 +23,17 @@ from backend.old_website.data import OldWebsiteData
 from backend.schedules import TalkEntry
 
 _MAX_SOCIAL_LINKS = 4
+_MAX_POSSIBLE_DURATIONS = 3
 
 
 def anonymize(data: OldWebsiteData, *, seed: int) -> OldWebsiteData:
-    """Replaces the names, bios, photos, social links and release dates of people, the texts of talks, and the links to
-    recordings with made-up ones, and the logos with drawn ones. People and talks also get new keys.
+    """Replaces the names, bios, photos, social links and release dates of people, the texts and possible durations of
+    talks, and the links to recordings with made-up ones, and the logos with drawn ones. People and talks also get new
+    keys.
 
     Events, the names and links of sponsors and media partners, tags and the times of talks stay real.
+
+    @param seed: The same seed always creates the same data. Whoever knows it can find out the order of the old keys.
     """
     return _Anonymizer(data, seed).run()
 
@@ -130,13 +134,17 @@ class _Anonymizer:
         recording_urls: Final = [
             f"https://example.com/recordings/{key}/{number}" for number, _ in enumerate(talk.recording_urls, start=1)
         ]
+        durations: Final = self._data.talk_durations
+        # Some old talks have no possible durations, which the import has to support.
+        duration_count: Final = self._rng.randint(1, _MAX_POSSIBLE_DURATIONS) if talk.possible_durations else 0
+        possible_durations: Final = sorted(self._rng.sample(durations, min(duration_count, len(durations))))
         match talk:
             case OldTalk():
                 return OldTalk(
                     key=key,
                     translations=translations,
                     tags=talk.tags,
-                    possible_durations=talk.possible_durations,
+                    possible_durations=possible_durations,
                     recording_urls=recording_urls,
                     presenters=[self._people[person] for person in talk.presenters],
                 )
@@ -145,7 +153,7 @@ class _Anonymizer:
                     key=key,
                     translations=translations,
                     tags=talk.tags,
-                    possible_durations=talk.possible_durations,
+                    possible_durations=possible_durations,
                     recording_urls=recording_urls,
                     moderators=[self._people[person] for person in talk.moderators],
                     panelists=[self._people[person] for person in talk.panelists],

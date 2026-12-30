@@ -3,7 +3,6 @@
 import io
 import re
 import tarfile
-from collections.abc import Iterator
 from collections.abc import Mapping
 from datetime import UTC
 from datetime import datetime
@@ -19,10 +18,11 @@ _MANIFEST_NAME = "manifest.txt"
 _DATABASE_NAME = "db_test_conf.sql"
 _IMAGES_NAME = "uploads.tar"
 
-# The parts of a dump that `mariadb-dump` writes, with one `INSERT` statement for all rows of a table.
+# The parts of a dump that `mariadb-dump` writes. A large table has several `INSERT` statements.
 _CREATE_TABLE = re.compile(r"^CREATE TABLE `(?P<table>\w+)` \((?P<body>.*?)^\)", re.MULTILINE | re.DOTALL)
 _COLUMN = re.compile(r"^  `(\w+)`", re.MULTILINE)
-_INSERT = re.compile(r"^INSERT INTO `(?P<table>\w+)` VALUES\s*", re.MULTILINE)
+_ANY_INSERT = re.compile(r"^INSERT\b", re.MULTILINE)
+_INSERT = re.compile(r"INSERT INTO `(?P<table>\w+)` VALUES\s*")
 _VALUE = re.compile(r"'(?P<text>(?:[^'\\]|\\.|'')*)'|(?P<null>NULL)|(?P<number>-?[0-9.]+)", re.DOTALL)
 _ESCAPED_CHARACTER = re.compile(r"\\(?P<character>.)|''", re.DOTALL)
 _SPECIAL_CHARACTERS: Mapping[str, str] = {"0": "\0", "Z": "\x1a", "b": "\b", "n": "\n", "r": "\r", "t": "\t"}
@@ -38,7 +38,7 @@ class InvalidBackupError(Exception):
 @final
 class Backup(NamedTuple):
     created_at: datetime
-    # The rows of all tables. Tables without rows are missing.
+    # The rows of all tables, also of those that are empty.
     tables: Mapping[str, list[Row]]
     # The uploaded images by file name.
     images: Mapping[str, bytes]
@@ -59,7 +59,7 @@ def read_backup(path: Path) -> Backup:
     with tarfile.open(fileobj=io.BytesIO(files[_IMAGES_NAME])) as images:
         return Backup(
             created_at=_creation_time(files[_MANIFEST_NAME].decode()),
-            tables=dict(_parse_tables(files[_DATABASE_NAME].decode())),
+            tables=_parse_tables(files[_DATABASE_NAME].decode()),
             images=_read_files(images),
         )
 
@@ -81,18 +81,24 @@ def _creation_time(manifest: str) -> datetime:
     return datetime.strptime(match[1], "%Y%m%dT%H%M%S").replace(tzinfo=UTC)
 
 
-def _parse_tables(dump: str) -> Iterator[tuple[str, list[Row]]]:
+def _parse_tables(dump: str) -> dict[str, list[Row]]:
     columns: Final = {match["table"]: _COLUMN.findall(match["body"]) for match in _CREATE_TABLE.finditer(dump)}
+    tables: Final[dict[str, list[Row]]] = {table: [] for table in columns}
     # Text in the database could look like a statement, so the search continues only after the end of the last one.
     position = 0
-    while (match := _INSERT.search(dump, position)) is not None:
+    while (start := _ANY_INSERT.search(dump, position)) is not None:
+        match = _INSERT.match(dump, start.start())
+        if match is None:
+            message = f"The `INSERT` statement at position {start.start()} of the database dump is unknown."
+            raise InvalidBackupError(message)
         rows, position = _parse_rows(dump, match.end())
         table = match["table"]
         try:
-            yield table, [dict(zip(columns[table], row, strict=True)) for row in rows]
+            tables[table].extend(dict(zip(columns[table], row, strict=True)) for row in rows)
         except (KeyError, ValueError) as error:
             message = f"The rows of the table {table} don't fit its columns."
             raise InvalidBackupError(message) from error
+    return tables
 
 
 def _parse_rows(dump: str, position: int) -> tuple[list[list[str | None]], int]:
