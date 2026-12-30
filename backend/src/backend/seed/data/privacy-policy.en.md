@@ -1,0 +1,85 @@
+# Privacy Policy
+
+This page explains which personal data this website processes, why, and what rights you have. *Personal data* is all information that relates to you as a person, such as your name or your email address.
+
+## Who is responsible
+
+The person named in the [imprint](/imprint) is responsible for this website. For all questions about your data, use the contact details given there.
+
+## Visiting the website
+
+Every time your browser loads something from this website, our server stores a log entry with:
+
+- the date and time,
+- your IP address,
+- the address that was requested, and whether the request succeeded,
+- the page you came from, if your browser sends it,
+- the name and version of your browser and operating system, if your browser sends them.
+
+We need these logs to run the website, to find errors and to detect attacks. This is our legitimate interest (Art. 6(1)(f) GDPR). The logs are deleted automatically after 90 days.
+
+## Cookies and data in your browser
+
+We only use cookies that the website needs to work. We don't use cookies for advertising or for tracking.
+
+| Name | Purpose | Stored for |
+| --- | --- | --- |
+| `language` | Remembers the language that you chose. It is only set when you choose one. | 1 year |
+| `__Host-login` | Connects your browser with a login that has just started. | up to 10 minutes |
+| `__Host-session` | Keeps you logged in. | 30 days after your last visit, at most 90 days |
+
+Your browser also remembers if you prefer the light or the dark theme. This setting stays in your browser and is not sent to us.
+
+The legal basis for storing this data in your browser is § 25(2) no. 2 TDDDG, because you asked for these functions.
+
+## Your account
+
+You can use the public part of the website without an account. If you create one, we process:
+
+- your username, your first and last name, and your email address,
+- your password, if you use one. We only store a value from which the password can't be read.
+- the time when your account was created,
+- the times when you log in and when you last used the website,
+- your language, and your time zone and regional format.
+
+We need this data to provide your account (Art. 6(1)(b) GDPR). We keep it until your account is deleted.
+
+Registration and login run on our own login service at `id.test-conf.de`. It also sets cookies that are needed for the login.
+
+### Login with Google or Twitch
+
+You can also log in with an account from Google or Twitch. In this case, you are redirected to this provider, and the provider sends us your name, your username and your email address. The provider learns that you log in to our website. If you don't use this function, no data is sent to these providers. Their own privacy policies apply to the data that they process:
+
+- [Google](https://policies.google.com/privacy)
+- [Twitch](https://www.twitch.tv/p/legal/privacy-notice/)
+
+## Speakers and team members
+
+If you take part in an event as a speaker or team member, we also process:
+
+- your profile: name, photo, a short and a long text about you, and links to your other profiles,
+- your talks: title, description, tags, possible lengths and notes for the organizers,
+- the times of your talks, and links to their recordings.
+
+We need this data to plan the event and to announce it (Art. 6(1)(b) GDPR). Your profile and your talks are published on this website after we have approved them. Everyone can then read them, also outside of the EU, and search engines can find them. Your notes for the organizers are never published.
+
+We also store earlier versions of this data, who changed it and when, so that changes can be understood and mistakes can be undone. This is our legitimate interest (Art. 6(1)(f) GDPR).
+
+Programs of earlier events stay online as an archive.
+
+## Links to other websites
+
+This website contains links to other websites, such as YouTube, Twitch and Discord. No data is sent to them until you open such a link. After that, their own privacy policies apply.
+
+## Your rights
+
+You have the right:
+
+- to know which data we have about you (Art. 15 GDPR),
+- to have wrong data corrected (Art. 16 GDPR),
+- to have your data deleted (Art. 17 GDPR),
+- to have the use of your data restricted (Art. 18 GDPR),
+- to receive your data in a common, machine-readable format (Art. 20 GDPR),
+- to object to the use of your data if we base it on a legitimate interest (Art. 21 GDPR).
+
+To use these rights, contact us. The details are in the [imprint](/imprint). You can also complain to a data protection authority.

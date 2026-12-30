@@ -449,6 +449,34 @@ export type NotAuthenticatedResponseV1 = {
 };
 
 /**
+ * PrivacyPolicyNotFoundResponseV1
+ */
+export type PrivacyPolicyNotFoundResponseV1 = {
+    /**
+     * Detail
+     */
+    detail?: 'Privacy policy not found in the database.';
+};
+
+/**
+ * PrivacyPolicyResponseV1
+ *
+ * The privacy policy in one language.
+ */
+export type PrivacyPolicyResponseV1 = {
+    /**
+     * Content
+     *
+     * The text of the page as Markdown.
+     */
+    content: string;
+    /**
+     * Language Details
+     */
+    languageDetails: LanguageDetailsV1;
+};
+
+/**
  * RegionalSettingsChangeConflictResponseV1
  */
 export type RegionalSettingsChangeConflictResponseV1 = {
@@ -904,6 +932,46 @@ export type GetImprintV1Responses = {
 };
 
 export type GetImprintV1Response = GetImprintV1Responses[keyof GetImprintV1Responses];
+
+export type GetPrivacyPolicyV1Data = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Language
+         *
+         * The preferred content language, e.g. `de` or `de-AT`. It is matched by its primary language subtag. Without it, the display language stored for the logged-in user is preferred, and otherwise the language is negotiated from the `Accept-Language` header.
+         */
+        language?: string | null;
+    };
+    url: '/v1/privacy-policy';
+};
+
+export type GetPrivacyPolicyV1Errors = {
+    /**
+     * Not Found
+     */
+    404: PrivacyPolicyNotFoundResponseV1;
+    /**
+     * Unprocessable Content
+     */
+    422: UnsupportedLanguageTagResponseV1;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorResponseV1;
+};
+
+export type GetPrivacyPolicyV1Error = GetPrivacyPolicyV1Errors[keyof GetPrivacyPolicyV1Errors];
+
+export type GetPrivacyPolicyV1Responses = {
+    /**
+     * Successful Response
+     */
+    200: PrivacyPolicyResponseV1;
+};
+
+export type GetPrivacyPolicyV1Response = GetPrivacyPolicyV1Responses[keyof GetPrivacyPolicyV1Responses];
 
 export type UpdateCurrentUserPreferencesV1Data = {
     body: UserPreferencesInputV1;
