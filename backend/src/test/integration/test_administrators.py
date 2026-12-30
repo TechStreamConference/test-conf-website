@@ -117,6 +117,40 @@ async def test_first_login_replaces_the_placeholders(db: AsyncSession) -> None:
 
 
 @pytest.mark.asyncio
+async def test_seeding_uses_the_account_of_a_concurrent_first_login(db_engine: AsyncEngine) -> None:
+    async with AsyncSession(db_engine, expire_on_commit=False) as login, AsyncSession(db_engine) as seeder:
+        user: Final = User()
+        login.add(user)
+        await login.flush()
+        assert user.id is not None
+        account: Final = Account(user_id=user.id, zitadel_user_id="a", email="owner@example.com", username="owner")
+        login.add(account)
+        await login.flush()
+        users_before: Final = await seeder.scalar(sa.select(sa.func.count()).select_from(User))
+
+        # The seeder doesn't see the account yet, so it tries to create it and waits for the login.
+        administrators: Final = [SeededAdministrator("b", _ADMIN), SeededAdministrator("a", _OWNER)]
+        seeding: Final = asyncio.create_task(seed_administrators(seeder, administrators))
+        done, _ = await asyncio.wait({seeding}, timeout=0.5)
+        assert not done
+        await login.commit()
+        try:
+            await asyncio.wait_for(seeding, timeout=5)
+
+            assert await _user_id(seeder, "a") == user.id
+            assert await fetch_permission_level(seeder, user.id) == _OWNER
+            assert await fetch_permission_level(seeder, await _user_id(seeder, "b")) == _ADMIN
+            # Only the users of the login and of the other administrator were added.
+            assert await seeder.scalar(sa.select(sa.func.count()).select_from(User)) == (users_before or 0) + 2
+        finally:
+            await seeder.rollback()
+            await login.delete(account)
+            await login.flush()
+            await login.delete(user)
+            await login.commit()
+
+
+@pytest.mark.asyncio
 async def test_removed_administrators_have_no_level(db: AsyncSession) -> None:
     user_id: Final = await _seed(db, "a", _OWNER)
 

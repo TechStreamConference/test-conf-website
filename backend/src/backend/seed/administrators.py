@@ -9,6 +9,7 @@ from typing import final
 from pydantic import Field
 from pydantic_settings import BaseSettings
 from pydantic_settings import SettingsConfigDict
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -70,11 +71,8 @@ def parse_administrators(name: str, value: str | None) -> list[SeededAdministrat
     return administrators
 
 
-async def _find_or_create_account(session: AsyncSession, zitadel_user_id: str) -> int:
-    """The user ID of the account. A new account gets placeholders that the first login replaces."""
-    existing: Final = await session.scalar(select(Account).where(Account.zitadel_user_id == zitadel_user_id))
-    if existing is not None:
-        return existing.user_id
+async def _create_account(session: AsyncSession, zitadel_user_id: str) -> int:
+    """Creates an account with placeholders that the first login replaces, and returns its user ID."""
     user: Final = User()
     session.add(user)
     await session.flush()
@@ -91,6 +89,21 @@ async def _find_or_create_account(session: AsyncSession, zitadel_user_id: str) -
     )
     await session.flush()
     return user.id
+
+
+async def _find_or_create_account(session: AsyncSession, zitadel_user_id: str) -> int:
+    """The user ID of the account."""
+    find_user_id: Final = select(Account.user_id).where(Account.zitadel_user_id == zitadel_user_id)
+    existing_id: Final = await session.scalar(find_user_id)
+    if existing_id is not None:
+        return existing_id
+    try:
+        # The savepoint keeps the lock and the other administrators if the account can't be created.
+        async with session.begin_nested():
+            return await _create_account(session, zitadel_user_id)
+    except IntegrityError:
+        # The user logged in for the first time since the account was looked up.
+        return (await session.execute(find_user_id)).scalar_one()
 
 
 async def seed_administrators(session: AsyncSession, administrators: list[SeededAdministrator]) -> None:
