@@ -23,7 +23,10 @@ vi.mock('$gen/sdk.gen', () => ({
 }));
 
 function createRequestEvent(cookies: Record<string, string>): RequestEvent {
-    return { cookies: { get: (name: string) => cookies[name] } } as unknown as RequestEvent;
+    return {
+        cookies: { get: (name: string) => cookies[name] },
+        url: new URL('/imprint', 'https://example.com')
+    } as unknown as RequestEvent;
 }
 
 describe('loadGlobals', () => {

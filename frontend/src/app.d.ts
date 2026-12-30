@@ -1,3 +1,5 @@
+import type { MeResponseV1 } from '$gen/types.gen';
+
 import type { LanguageTag } from '$lib/helper/language';
 import type { Menu } from '$lib/helper/menus';
 
@@ -11,6 +13,10 @@ declare global {
         }
         interface PageData {
             languageTag?: LanguageTag;
+            // Whether `languageTag` is a fallback, because the requested language is not available.
+            isLanguageFallback?: boolean;
+            // `null` if nobody is logged in.
+            user?: MeResponseV1 | null;
             headerMenu?: Menu;
             footerMenu?: Menu;
         }

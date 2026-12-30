@@ -2,10 +2,13 @@ import type { RequestEvent } from '@sveltejs/kit';
 
 import { decideRegionalSettingsChangeV1 } from '$gen/sdk.gen';
 import { reportRegionalSettingsV1 } from '$gen/sdk.gen';
+import { setCurrentUserDisplayLanguageV1 } from '$gen/sdk.gen';
 import type { DecideRegionalSettingsChangeV1Error } from '$gen/types.gen';
+import type { DisplayLanguageInputV1 } from '$gen/types.gen';
 import type { RegionalSettingsDecisionInputV1 } from '$gen/types.gen';
 import type { ReportRegionalSettingsV1Error } from '$gen/types.gen';
 import type { ReportedRegionalSettingsInputV1 } from '$gen/types.gen';
+import type { SetCurrentUserDisplayLanguageV1Error } from '$gen/types.gen';
 
 import { backendFetch } from '$bff/client';
 import { logger } from '$logging';
@@ -54,6 +57,29 @@ export async function decideRegionalSettingsChange(
     logger.info(
         backendCallCompleted({
             operation_id: 'decideRegionalSettingsChangeV1',
+            status_code: response?.status ?? 0,
+            duration_ms: Math.round((performance.now() - start) * 100) / 100
+        })
+    );
+
+    if (error) {
+        return { ok: false, status: response?.status ?? 500, error };
+    }
+    return { ok: true };
+}
+
+export async function setDisplayLanguage(
+    event: RequestEvent,
+    body: DisplayLanguageInputV1
+): Promise<BackendCallResult<SetCurrentUserDisplayLanguageV1Error>> {
+    const start = performance.now();
+    const { error, response } = await setCurrentUserDisplayLanguageV1({
+        fetch: backendFetch(event),
+        body
+    });
+    logger.info(
+        backendCallCompleted({
+            operation_id: 'setCurrentUserDisplayLanguageV1',
             status_code: response?.status ?? 0,
             duration_ms: Math.round((performance.now() - start) * 100) / 100
         })

@@ -2,8 +2,11 @@
     import type { HTMLAnchorAttributes } from 'svelte/elements';
     import type { Snippet } from 'svelte';
 
+    import { page } from '$app/state';
+
     import { DEFAULT_LINK_TARGET } from '$lib/helper/link-options';
     import { getRel } from '$lib/helper/link-options';
+    import { localizeHref } from '$lib/helper/language-url';
     import { LinkTarget } from '$lib/helper/link-options';
 
     interface Props extends Omit<HTMLAnchorAttributes, 'href' | 'aria-label' | 'target'> {
@@ -20,10 +23,12 @@
         rel: relName,
         ...rest
     }: Props = $props();
+
+    const localizedHref: string = $derived(localizeHref(href, page.url.pathname));
 </script>
 
 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-<a {...rest} {href} {target} aria-label={ariaLabel} rel={getRel(target, relName)}>
+<a {...rest} href={localizedHref} {target} aria-label={ariaLabel} rel={getRel(target, relName)}>
     {@render children()}
 </a>
 

@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from backend.config import SETTINGS
+from backend.csrf import get_csrf_token
 from backend.database import get_session
 from backend.models.responses import EmailNotVerifiedResponseV1
 from backend.models.responses import IdentityProviderErrorResponseV1
@@ -221,6 +222,7 @@ async def callback(
 async def me(
     authenticated: Annotated[AuthenticatedSession, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    csrf_token: Annotated[str, Depends(get_csrf_token)],
 ) -> MeResponseV1:
     current_account: Final = authenticated.account
 
@@ -262,4 +264,5 @@ async def me(
         preferred_display_language=(
             None if display_language_preference is None else display_language_preference.language_tag
         ),
+        csrf_token=csrf_token,
     )
