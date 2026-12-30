@@ -76,6 +76,8 @@ class GeneratedIdentity(NamedTuple):
     """
 
     natural_key: tuple[_AnyColumn, ...] = ()
+    # Further columns that never change for an entity, but don't identify it, such as the event of a talk.
+    columns: tuple[_AnyColumn, ...] = ()
 
 
 @final
@@ -362,7 +364,7 @@ class VersionedEntity:
                     sa.Column(_require_snake_case(column_name), _enum_type(enum), nullable=False),
                     [_in_check(_identifier(f"{self.name}_revisions"), column_name, _enum_values(enum))],
                 )
-            case GeneratedIdentity(natural_key=natural_key):
+            case GeneratedIdentity(natural_key=natural_key, columns=columns):
                 name: Final = _identifier(f"{self.name}_identities")
                 unique: Final = (
                     [
@@ -379,6 +381,7 @@ class VersionedEntity:
                     metadata,
                     sa.Column("id", sa.Integer, primary_key=True),
                     *natural_key,
+                    *columns,
                     *unique,
                 )
                 return (

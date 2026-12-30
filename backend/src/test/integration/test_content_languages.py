@@ -22,7 +22,7 @@ from backend.models.tables import GlobalValueTranslationFields
 from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
 from backend.models.tables import StaticPageTranslationFields
-from backend.seed.content import add_event_identity
+from backend.revisions import add_identity
 from backend.versioned_entities import VersionedEntity
 
 from .content import event_fields
@@ -49,7 +49,7 @@ async def _insert(session: AsyncSession, entity: VersionedEntity, language_tag: 
         await insert_revision(
             session,
             entity,
-            await add_event_identity(session),
+            await add_identity(session, EVENT),
             event_fields(date(2030, 5, 1)),
             {language_tag: event_translation("Title")},
         )

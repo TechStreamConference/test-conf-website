@@ -248,6 +248,19 @@ def test_generated_identity_has_a_unique_natural_key() -> None:
     assert [[column.name for column in constraint.columns] for constraint in unique] == [["user_id", "kind"]]
 
 
+def test_generated_identity_can_have_columns_that_are_not_unique() -> None:
+    entity: Final = _simple_entity(
+        _metadata_with_users(),
+        identity=GeneratedIdentity(
+            columns=(sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id"), nullable=False),),
+        ),
+    )
+
+    assert entity.identity_table is not None
+    assert [column.name for column in entity.identity_table.columns] == ["id", "user_id"]
+    assert not any(isinstance(constraint, sa.UniqueConstraint) for constraint in entity.identity_table.constraints)
+
+
 def test_external_identity_creates_no_identity_table() -> None:
     entity: Final = VersionedEntity(
         name="administrator",

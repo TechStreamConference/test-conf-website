@@ -28,8 +28,11 @@ from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
 from backend.revisions import StateChangeNotAllowedError
 from backend.revisions import WrittenRevision
+from backend.revisions import add_identity
 from backend.revisions import add_revision
 from backend.versioned_entities import ChildTable
+from backend.versioned_entities import EnumIdentity
+from backend.versioned_entities import GeneratedIdentity
 from backend.versioned_entities import VersionedEntity
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
@@ -76,6 +79,7 @@ _USERS: Final = sa.Table("users", _METADATA, sa.Column("id", sa.Integer, primary
 _TALK: Final = VersionedEntity(
     name="talk",
     workflow=Workflow.REVIEW_AND_APPROVE,
+    identity=GeneratedIdentity(columns=(sa.Column("room", sa.Text, nullable=False),)),
     fields=_TalkFields,
     columns=[sa.Column("track", sa.Text, nullable=False)],
     children=[
@@ -136,9 +140,8 @@ async def engine(database_url: str) -> AsyncGenerator[AsyncEngine]:
 
 
 async def _new_talk(engine: AsyncEngine) -> int:
-    assert _TALK.identity_table is not None
     async with AsyncSession(engine) as session, session.begin():
-        return (await session.execute(_TALK.identity_table.insert().returning(_TALK.identity_table.c.id))).scalar_one()
+        return await add_identity(session, _TALK, room="Room 1")
 
 
 async def _add(
@@ -186,6 +189,34 @@ async def _translations(engine: AsyncEngine, talk_id: int, revision: int) -> dic
             ),
         )
         return {language_tag: (summary, reviewed) for language_tag, summary, reviewed in rows}
+
+
+@pytest.mark.asyncio
+async def test_new_identities_store_their_columns(engine: AsyncEngine) -> None:
+    identities: Final = _TALK.identity_table
+    assert identities is not None
+
+    talk_ids: Final = [await _new_talk(engine) for _ in range(2)]
+
+    async with AsyncSession(engine) as session:
+        rows: Final = await session.execute(sa.select(identities.c.id).where(identities.c.room == "Room 1"))
+        assert set(talk_ids) <= set(rows.scalars())
+    assert talk_ids[0] != talk_ids[1]
+
+
+@pytest.mark.asyncio
+async def test_entity_without_an_identity_table_has_no_new_identities(engine: AsyncEngine) -> None:
+    entity: Final = VersionedEntity(
+        name="page",
+        workflow=Workflow.AUTO_PUBLISH,
+        fields=_OtherFields,
+        identity=EnumIdentity("format", _Format),
+        metadata=sa.MetaData(),
+    )
+
+    async with AsyncSession(engine) as session:
+        with pytest.raises(ValueError, match="no identity table"):
+            _ = await add_identity(session, entity)
 
 
 @pytest.mark.asyncio

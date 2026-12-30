@@ -230,6 +230,22 @@ async def _insert(
             )
 
 
+async def add_identity(session: AsyncSession, entity: VersionedEntity, **columns: object) -> int:
+    """Adds an entity without any revision to its generated identity table and returns its ID.
+
+    @param columns: The values of the columns of the identity table, except the ID.
+    """
+    identities: Final = entity.identity_table
+    if identities is None:
+        message: Final = f"The entity `{entity.name}` has no identity table."
+        raise ValueError(message)
+    identity: Final[object] = await session.scalar(identities.insert().values(columns).returning(identities.c.id))
+    if not isinstance(identity, int):
+        type_message: Final = f"Expected the ID of the new {entity.name} to be an integer, but got `{identity!r}`."
+        raise TypeError(type_message)
+    return identity
+
+
 async def add_revision(
     session: AsyncSession,
     entity: VersionedEntity,

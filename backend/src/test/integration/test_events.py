@@ -24,8 +24,8 @@ from backend.models.tables import EventFields
 from backend.models.tables import EventTranslationFields
 from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
+from backend.revisions import add_identity
 from backend.revisions import add_revision
-from backend.seed.content import add_event_identity
 from backend.versioned_entities import ALLOW_REVISION_CHANGES_SETTING
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
@@ -207,7 +207,7 @@ async def test_event_route_negotiates_the_language_from_accept_language() -> Non
 
 @pytest.mark.asyncio
 async def test_event_route_keeps_events_starting_on_the_same_day_apart(session: AsyncSession) -> None:
-    event_ids: Final = [await add_event_identity(session) for _ in range(2)]
+    event_ids: Final = [await add_identity(session, EVENT) for _ in range(2)]
     for event_id in event_ids:
         await insert_revision(
             session,
