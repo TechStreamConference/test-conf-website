@@ -33,7 +33,7 @@ There are three workflows:
 | `speaker_release` | Says when a speaker becomes public at one event | public date | auto publish |
 | `social_link` | A link to a profile of a person, such as GitHub or YouTube | type, URL | review |
 | `sponsor`, `media_partner` | A company or group that supports one event | name, URL, logos, alternative text for screen readers, copyright | auto publish |
-| `tag` | A topic of a talk, such as "Rust" | text, color | auto publish |
+| `tag` | A topic of a talk, such as "Rust" | text, one color for the light theme and one for the dark theme | auto publish |
 | `talk_duration` | A length that speakers can choose for their talks | minutes | auto publish |
 | `talk` | A talk or a panel discussion at one event | format (talk or panel), title, description, notes for the organizers, people, tags, possible durations | review |
 | `schedule` | The whole program of one event, see "Schedule" | entries with track, start and length. An entry is a pause block with a title, or refers to a talk (live or extra video) | draft and publish |
@@ -68,6 +68,10 @@ Example: a speaker changes their profile, and the change waits for approval. The
 
 - Translated: short bio, bio, talk texts, tags, titles of pause blocks, and the alternative text and copyright of sponsors and media partners. Names are not translated.
 - Everything new needs German and English. Imported data may have only German.
+
+### Tags and durations of talks
+
+Every talk and panel needs at least one tag and one possible duration before it can be approved. Imported talks are an exception, because some old talks have no possible durations.
 
 ### Social links
 
