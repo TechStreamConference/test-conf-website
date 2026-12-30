@@ -10,6 +10,7 @@ from typing import final
 import typer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.config import SETTINGS
 from backend.database import ASYNC_SESSION_FACTORY
 from backend.seed.administrators import AdministratorLists
 from backend.seed.administrators import SeededAdministrator
@@ -34,6 +35,8 @@ def run(
     num_users: int = 10,
     seed: int = 12345,
 ) -> None:
+    if environment is Environment.DEV and SETTINGS.environment == "prod":
+        raise typer.BadParameter("The development data can't be added to the production database.")
     lists: Final = AdministratorLists()
     match environment:
         case Environment.DEV:

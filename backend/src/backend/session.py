@@ -84,9 +84,14 @@ async def find_or_create_user(db: AsyncSession, claims: UserClaims) -> int:
             await db.flush()
     except IntegrityError:
         async with db.begin():
-            return (
-                await db.execute(select(Account.user_id).where(Account.zitadel_user_id == claims.subject))
+            existing_account: Final = (
+                await db.execute(select(Account).where(Account.zitadel_user_id == claims.subject))
             ).scalar_one()
+            # The seeder may have created the account with placeholders.
+            existing_account.email = claims.email
+            existing_account.username = claims.preferred_username
+            db.add(existing_account)
+            return existing_account.user_id
 
     return user.id
 

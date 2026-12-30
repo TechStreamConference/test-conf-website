@@ -26,7 +26,7 @@ from backend.revisions import add_revision
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
 
-_ENTRY_PATTERN = re.compile(rf"(?P<id>[^\s:,]+):(?P<level>{'|'.join(PermissionLevel)})")
+_ENTRY_PATTERN = re.compile(rf"(?P<id>[0-9]+):(?P<level>{'|'.join(PermissionLevel)})")
 
 
 @final
@@ -51,7 +51,7 @@ def parse_administrators(name: str, value: str | None) -> list[SeededAdministrat
     """Parses a list such as `123:owner,456:admin`.
 
     @param name: The name of the setting, which the error messages contain.
-    @raises ValueError: If the list is missing, empty or malformed, or contains a user twice.
+    @raises ValueError: If the list is missing, empty or malformed, contains a user twice, or contains no owner.
     """
     if value is None or not value.strip():
         missing_message: Final = (
@@ -62,12 +62,19 @@ def parse_administrators(name: str, value: str | None) -> list[SeededAdministrat
     for entry in value.split(","):
         match = _ENTRY_PATTERN.fullmatch(entry.strip())
         if match is None:
-            message = f"`{name}` contains `{entry.strip()}`, which is not `<ZITADEL user ID>:owner` or `...:admin`."
+            message = (
+                f"`{name}` contains `{entry.strip()}`, which is not `<ZITADEL user ID>:owner` or `...:admin`. "
+                + "The ID is a number."
+            )
             raise ValueError(message)
         administrators.append(SeededAdministrator(match["id"], PermissionLevel(match["level"])))
     if len({administrator.zitadel_user_id for administrator in administrators}) != len(administrators):
         duplicate_message: Final = f"`{name}` contains a user more than once."
         raise ValueError(duplicate_message)
+    if not any(administrator.permission_level == PermissionLevel.OWNER for administrator in administrators):
+        # Only owners can add administrators.
+        no_owner_message: Final = f"`{name}` contains no owner."
+        raise ValueError(no_owner_message)
     return administrators
 
 
@@ -108,7 +115,8 @@ async def _find_or_create_account(session: AsyncSession, zitadel_user_id: str) -
 
 async def seed_administrators(session: AsyncSession, administrators: list[SeededAdministrator]) -> None:
     """Makes every listed user an admin or owner. Never takes rights away: users who already have the same or a higher
-    level, and users who are not listed, stay as they are. A listed user whose rights were removed gets them back.
+    level, and users who are not listed, stay as they are. A listed user whose rights were removed or reduced
+    gets them back.
     """
     await lock_administrators(session, shared=False)
     for administrator in administrators:
