@@ -1,6 +1,8 @@
 from functools import cached_property
 from pathlib import Path
+from typing import Final
 from typing import final
+from urllib.parse import urlsplit
 
 from pydantic import Field
 from pydantic import SecretStr
@@ -12,6 +14,8 @@ from backend.timezones import IanaTimezone
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 _ROOT_ENV_FILE = _REPO_ROOT / ".env"
+
+_DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
 @final
@@ -47,6 +51,14 @@ class Settings(BaseSettings):
     # Validated like the preferences of users, since they are returned in their place.
     default_timezone: IanaTimezone = "Europe/Berlin"
     default_locale: Bcp47Locale = "en"
+
+    @cached_property
+    def frontend_origin(self) -> str:
+        """The origin of the website, written the way browsers send it in the `Origin` header."""
+        # Browsers write the host in lowercase and omit the default port of the scheme.
+        parsed: Final = urlsplit(self.frontend_root_uri)
+        host: Final = parsed.netloc.lower().removesuffix(f":{_DEFAULT_PORTS.get(parsed.scheme)}")
+        return f"{parsed.scheme}://{host}"
 
     @cached_property
     def zitadel_redirect_uri(self) -> str:

@@ -18,7 +18,11 @@
             return;
         }
 
-        await decide_regional_settings_change(pending.change.id, { [field]: value });
+        await decide_regional_settings_change(
+            pending.change.id,
+            { [field]: value },
+            pending.csrfToken
+        );
 
         const remaining = { ...pending.change, [field]: null };
         pending =

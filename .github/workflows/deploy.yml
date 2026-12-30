@@ -2,7 +2,7 @@ name: Build and Deploy to Staging
 
 on:
   push:
-    branches: [main]
+    branches: [main, "integration/**"]
   workflow_dispatch:
 
 concurrency:
@@ -11,7 +11,41 @@ concurrency:
   queue: max
 
 jobs:
+  decide:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    outputs:
+      should-deploy: ${{ steps.decide.outputs.should-deploy }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A manual run always deploys the selected branch.
+      - name: Decide whether to deploy this branch
+        id: decide
+        shell: bash # Enables `pipefail`, so that a failing `git ls-remote` fails the step.
+        env:
+          BRANCH: ${{ github.ref_name }}
+          IS_MANUAL_RUN: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          if [[ "$IS_MANUAL_RUN" == "true" ]]; then
+            should_deploy=true
+          else
+            integration_branches="$(git ls-remote --heads origin 'refs/heads/integration/*' | sed 's|^.*refs/heads/||')"
+            should_deploy="$(.github/scripts/should-deploy-to-staging.sh "$BRANCH" <<< "$integration_branches")"
+          fi
+          echo "Deploy $BRANCH: $should_deploy"
+          echo "should-deploy=$should_deploy" >> "$GITHUB_OUTPUT"
+
   build-backend:
+    needs: decide
+    if: needs.decide.outputs.should-deploy == 'true'
     runs-on: ubuntu-latest
 
     permissions:
@@ -41,6 +75,8 @@ jobs:
             ghcr.io/techstreamconference/test-conf-website/backend:${{ github.sha }}
 
   build-frontend:
+    needs: decide
+    if: needs.decide.outputs.should-deploy == 'true'
     runs-on: ubuntu-latest
 
     permissions:

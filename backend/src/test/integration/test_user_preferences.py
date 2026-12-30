@@ -363,7 +363,7 @@ async def test_preferred_display_language_flow_against_postgres(migrate_and_seed
 
         async def preferred_display_language() -> Optional[str]:
             async with session_factory() as session:
-                return (await me(authenticated, session)).preferred_display_language
+                return (await me(authenticated, session, "csrf-token")).preferred_display_language
 
         # Unset until the user chooses one, even without regional settings.
         assert await preferred_display_language() is None
