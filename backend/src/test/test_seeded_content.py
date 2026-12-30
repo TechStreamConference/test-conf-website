@@ -18,6 +18,7 @@ from backend import events
 from backend.config import SETTINGS
 from backend.content_languages import SUPPORTED_DISPLAY_LANGUAGES
 from backend.models.tables import EVENT
+from backend.models.tables import EVENT_CONTRIBUTOR
 from backend.models.tables import GLOBAL_VALUE
 from backend.models.tables import MEDIA_PARTNER
 from backend.models.tables import SPONSOR
@@ -27,6 +28,7 @@ from backend.models.tables import GlobalValueFields
 from backend.models.tables import GlobalValueTranslationFields
 from backend.models.tables import StaticPageKind
 from backend.models.tables import StoredImage
+from backend.models.tables import User
 from backend.revisions import ChildRow
 from backend.revisions import MissingChildRowsError
 from backend.seed import content
@@ -59,7 +61,13 @@ def _session(latest_revision: int | None = None) -> Mock:
 
     session.scalar = AsyncMock(side_effect=scalar)
     added: Final[list[object]] = []
-    session.add = Mock(side_effect=added.append)
+
+    def add(row: object) -> None:
+        added.append(row)
+        if isinstance(row, User):
+            row.id = next(identities)
+
+    session.add.side_effect = add
 
     async def get(model: type, identity: object) -> object | None:
         key: Final = "file_id" if model is StoredImage else "id"
@@ -98,10 +106,10 @@ async def test_seeders_provide_every_static_page_and_global_value(seeder: _Seede
 
 
 @pytest.mark.asyncio
-async def test_dev_seeder_provides_events_and_supporters() -> None:
+async def test_dev_seeder_provides_events_and_the_people_and_companies_around_them() -> None:
     languages: Final = await _seeded_languages(_SEEDERS["dev"])
 
-    assert {EVENT.name, SPONSOR.name, MEDIA_PARTNER.name} <= {name for name, _ in languages}
+    assert {EVENT.name, EVENT_CONTRIBUTOR.name, SPONSOR.name, MEDIA_PARTNER.name} <= {name for name, _ in languages}
 
 
 @pytest.mark.asyncio

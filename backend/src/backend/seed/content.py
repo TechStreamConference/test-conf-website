@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import Final
 
 from pydantic import BaseModel
@@ -45,8 +46,10 @@ async def seed_translated_content(
     *,
     fields: BaseModel,
     translations: Mapping[ContentLanguageTag, BaseModel],
+    columns: Mapping[str, object] = MappingProxyType({}),
+    state: RevisionState = RevisionState.PUBLISHED,
 ) -> None:
-    """Publishes the first revision of an entity whose only child table is `translation`. Raises a `RuntimeError` if
+    """Adds the first revision of an entity whose only child table is `translation`. Raises a `RuntimeError` if
     the entity already has a revision, so that existing content is never overwritten.
     """
     if await entity.latest_revision(session, identity) is not None:
@@ -56,11 +59,12 @@ async def seed_translated_content(
         session,
         entity,
         identity,
-        state=RevisionState.PUBLISHED,
+        state=state,
         action=RevisionAction.CREATED,
         created_by=None,
         content=RevisionContent(
             fields=fields,
+            columns=columns,
             children={
                 "translation": [
                     ChildRow(key={"language_tag": language_tag}, fields=translation)

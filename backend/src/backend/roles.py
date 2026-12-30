@@ -16,8 +16,10 @@ from fastapi import status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.administrators import fetch_permission_level
+from backend.contributors import fetch_contributor_kinds
 from backend.database import get_session
 from backend.models.responses import MissingRoleResponseV1
+from backend.models.tables import ContributorKind
 from backend.models.tables import PermissionLevel
 from backend.participation_bans import is_banned_from_participation
 from backend.session import AuthenticatedSession
@@ -33,6 +35,12 @@ class Role(StrEnum):
     TEAM_MEMBER = auto()
 
 
+_CONTRIBUTOR_ROLES = {
+    ContributorKind.SPEAKER: Role.SPEAKER,
+    ContributorKind.TEAM_MEMBER: Role.TEAM_MEMBER,
+}
+
+
 @final
 class UserPermissions(NamedTuple):
     # Contains `ADMIN` for every owner.
@@ -42,6 +50,7 @@ class UserPermissions(NamedTuple):
 
 
 async def fetch_permissions(session: AsyncSession, user_id: int) -> UserPermissions:
+    """The roles of a user. A speaker or team member of any event has the role, unless they are banned."""
     roles: Final[set[Role]] = set()
     match await fetch_permission_level(session, user_id):
         case PermissionLevel.OWNER:
@@ -50,10 +59,10 @@ async def fetch_permissions(session: AsyncSession, user_id: int) -> UserPermissi
             roles.add(Role.ADMIN)
         case None:
             pass
-    return UserPermissions(
-        roles=frozenset(roles),
-        participation_banned=await is_banned_from_participation(session, user_id),
-    )
+    participation_banned: Final = await is_banned_from_participation(session, user_id)
+    if not participation_banned:
+        roles.update(_CONTRIBUTOR_ROLES[kind] for kind in await fetch_contributor_kinds(session, user_id))
+    return UserPermissions(roles=frozenset(roles), participation_banned=participation_banned)
 
 
 @final

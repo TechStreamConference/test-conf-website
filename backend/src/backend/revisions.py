@@ -84,6 +84,19 @@ class MissingChildRowsError(Exception):
 
 
 @final
+class MissingValuesError(Exception):
+    """The content lacks values that a public revision requires. `child_name` is the child table that lacks them, or
+    `None` if they belong to the entity itself. `field_names` are the names of the empty fields.
+    """
+
+    def __init__(self, child_name: str | None, field_names: frozenset[str]) -> None:
+        place: Final = "The entity" if child_name is None else f"A row of the child table `{child_name}`"
+        super().__init__(f"{place} lacks values for the fields {sorted(field_names)}.")
+        self.child_name: Final = child_name
+        self.field_names: Final = field_names
+
+
+@final
 class _Snapshot(NamedTuple):
     # The values of the fields and the extra columns of the revision.
     values: _Values
@@ -134,10 +147,29 @@ def _child_values(child: ChildTable, rows: Sequence[ChildRow]) -> dict[_Key, _Va
             message = f"The child table `{child.name}` has more than one row with the key {key}."
             raise ValueError(message)
         values[key] = {**row.key, **row.fields.model_dump(), **row.columns}
-    missing_keys: Final = child.required_keys - values.keys()
-    if missing_keys:
-        raise MissingChildRowsError(child.name, missing_keys)
     return values
+
+
+def _require_values(child_name: str | None, required_fields: frozenset[str], values: _Values) -> None:
+    empty_names: Final = frozenset(
+        name
+        for name in required_fields
+        if (value := values[name]) is None or (isinstance(value, str) and not value.strip())
+    )
+    if empty_names:
+        raise MissingValuesError(child_name, empty_names)
+
+
+def _require_complete(entity: VersionedEntity, snapshot: _Snapshot) -> None:
+    """Checks that the content has everything that a public revision needs."""
+    _require_values(None, entity.required_fields, snapshot.values)
+    for name, child in entity.children.items():
+        rows = snapshot.children[name]
+        missing_keys = child.required_keys - rows.keys()
+        if missing_keys:
+            raise MissingChildRowsError(name, missing_keys)
+        for values in rows.values():
+            _require_values(name, child.required_fields, values)
 
 
 def _snapshot(entity: VersionedEntity, content: RevisionContent) -> _Snapshot:
@@ -235,14 +267,11 @@ async def add_identity(session: AsyncSession, entity: VersionedEntity, **columns
 
     @param columns: The values of the columns of the identity table, except the ID.
     """
-    identities: Final = entity.identity_table
-    if identities is None:
-        message: Final = f"The entity `{entity.name}` has no identity table."
-        raise ValueError(message)
+    identities: Final = entity.identities
     identity: Final[object] = await session.scalar(identities.insert().values(columns).returning(identities.c.id))
     if not isinstance(identity, int):
-        type_message: Final = f"Expected the ID of the new {entity.name} to be an integer, but got `{identity!r}`."
-        raise TypeError(type_message)
+        message: Final = f"Expected the ID of the new {entity.name} to be an integer, but got `{identity!r}`."
+        raise TypeError(message)
     return identity
 
 
@@ -268,9 +297,9 @@ async def add_revision(
     @param action: What the new revision does, such as `RevisionAction.SUBMITTED`.
     @param created_by: The user who makes the change, or `None` for a seeder or another automatic process.
     @param content: The complete content of the new revision. `None` copies the content of the latest revision, which
-        is how a change of state keeps the content. Required for the first revision. Raises `MissingChildRowsError` if
-        it lacks a row that a child table requires. Copied content isn't checked, so an entity can still be removed
-        after a child table started to require more rows.
+        is how a change of state keeps the content. Required for the first revision. If the new revision is public,
+        this raises `MissingChildRowsError` or `MissingValuesError` if the content lacks rows or values that the entity
+        requires. Other revisions, such as drafts, may be incomplete.
     """
     latest: Final = await _latest_revision(session, entity, identity)
     snapshot: _Snapshot
@@ -288,6 +317,8 @@ async def add_revision(
     from_state: Final = latest.state if latest is not None else None
     if not entity.workflow.allows(from_state, state):
         raise StateChangeNotAllowedError(from_state, state)
+    if state in entity.workflow.public_states:
+        _require_complete(entity, snapshot)
 
     revision: Final = latest.revision + 1 if latest is not None else 1
     await _insert(session, entity, identity, revision, snapshot, state, action, created_by)
