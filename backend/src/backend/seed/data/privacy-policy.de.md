@@ -26,7 +26,7 @@ Wir verwenden nur Cookies, die für die Funktion der Website nötig sind. Cookie
 | --- | --- | --- |
 | `language` | Merkt sich die Sprache, die du gewählt hast. Wird erst gesetzt, wenn du eine Sprache wählst. | 1 Jahr |
 | `__Host-login` | Verbindet deinen Browser mit einer gerade gestarteten Anmeldung. | bis zu 10 Minuten |
-| `__Host-session` | Hält dich angemeldet. | 30 Tage nach deinem letzten Besuch, höchstens 90 Tage |
+| `__Host-session` | Hält dich angemeldet. | 30 Tage nach deinem letzten Besuch. Nach höchstens 90 Tagen musst du dich neu anmelden. |
 
 Dein Browser merkt sich außerdem, ob du das helle oder das dunkle Design bevorzugst. Diese Einstellung bleibt in deinem Browser und wird nicht an uns gesendet.
 

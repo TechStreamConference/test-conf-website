@@ -26,7 +26,7 @@ We only use cookies that the website needs to work. We don't use cookies for adv
 | --- | --- | --- |
 | `language` | Remembers the language that you chose. It is only set when you choose one. | 1 year |
 | `__Host-login` | Connects your browser with a login that has just started. | up to 10 minutes |
-| `__Host-session` | Keeps you logged in. | 30 days after your last visit, at most 90 days |
+| `__Host-session` | Keeps you logged in. | 30 days after your last visit. After 90 days at most, you have to log in again. |
 
 Your browser also remembers if you prefer the light or the dark theme. This setting stays in your browser and is not sent to us.
 
