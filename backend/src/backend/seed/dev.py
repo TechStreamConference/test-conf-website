@@ -22,6 +22,7 @@ from backend.models.tables import EVENT
 from backend.models.tables import EVENT_CONTRIBUTOR
 from backend.models.tables import GLOBAL_VALUE
 from backend.models.tables import MEDIA_PARTNER
+from backend.models.tables import SOCIAL_LINK
 from backend.models.tables import SPONSOR
 from backend.models.tables import STATIC_PAGE
 from backend.models.tables import ContributorKind
@@ -33,6 +34,8 @@ from backend.models.tables import EventTranslationFields
 from backend.models.tables import GlobalKey
 from backend.models.tables import GlobalValueFields
 from backend.models.tables import GlobalValueTranslationFields
+from backend.models.tables import SocialLinkFields
+from backend.models.tables import SocialLinkType
 from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
 from backend.models.tables import SupporterFields
@@ -136,7 +139,25 @@ async def _seed_people(session: AsyncSession, num_users: int, *, rng: random.Ran
         photo = draw_photo(name, rng.choice(_PHOTO_COLORS))
         photo_id = await store_image(session, photo, name="photo.png", uploaded_by=user.id)
         people.append(_Person(user.id, name, photo_id))
+        await _seed_social_links(session, user.id, rng=rng)
     return people
+
+
+async def _seed_social_links(session: AsyncSession, user_id: int, *, rng: random.Random) -> None:
+    """Adds up to four links to a user. The last one waits for approval."""
+    link_types: Final = rng.sample(list(SocialLinkType), rng.randint(0, 4))
+    for index, link_type in enumerate(link_types, start=1):
+        _ = await add_revision(
+            session,
+            SOCIAL_LINK,
+            await add_identity(session, SOCIAL_LINK, user_id=user_id),
+            state=RevisionState.APPROVED if index < len(link_types) else RevisionState.PENDING,
+            action=RevisionAction.CREATED,
+            created_by=user_id,
+            content=RevisionContent(
+                fields=SocialLinkFields(type=link_type, url=f"https://example.com/{link_type}/{user_id}"),
+            ),
+        )
 
 
 async def _seed_contributors(

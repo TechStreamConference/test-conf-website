@@ -58,6 +58,12 @@ export type ContributorV1 = {
      * Bio
      */
     bio: string;
+    /**
+     * Social Links
+     *
+     * Sorted by type. They are the same at all events. There can be several links of the same type.
+     */
+    socialLinks: Array<SocialLinkV1>;
 };
 
 /**
@@ -724,6 +730,29 @@ export type RolesV1 = {
      * Whether the user is a team member of at least one event.
      */
     teamMember: boolean;
+};
+
+/**
+ * SocialLinkType
+ *
+ * The website or service that a link leads to.
+ */
+export type SocialLinkType = 'discord' | 'facebook' | 'git' | 'github' | 'gitlab' | 'instagram' | 'linkedin' | 'twitch' | 'web' | 'x' | 'youtube';
+
+/**
+ * SocialLinkV1
+ */
+export type SocialLinkV1 = {
+    /**
+     * Type
+     *
+     * The website or service that the link leads to.
+     */
+    type: SocialLinkType;
+    /**
+     * Url
+     */
+    url: string;
 };
 
 /**

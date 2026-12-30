@@ -1,5 +1,6 @@
 """The speakers and team members of events."""
 
+from collections import defaultdict
 from collections.abc import Sequence
 from typing import Final
 from typing import NamedTuple
@@ -15,9 +16,11 @@ from backend.events import fetch_public_events
 from backend.events import public_event_ids
 from backend.files import fetch_images
 from backend.models.responses import ContributorV1
+from backend.models.responses import SocialLinkV1
 from backend.models.tables import CONTRIBUTOR_RELEASE
 from backend.models.tables import EVENT_CONTRIBUTOR
 from backend.models.tables import PARTICIPATION_BAN
+from backend.models.tables import SOCIAL_LINK
 from backend.models.tables import ContributorKind
 from backend.models.tables import EventContributorTranslationFields
 from backend.translations import fetch_translated
@@ -28,6 +31,7 @@ from backend.workflows import RevisionState
 _IDENTITIES = EVENT_CONTRIBUTOR.identities
 _CURRENT_ENTRIES = EVENT_CONTRIBUTOR.default_view
 _HISTORY = EVENT_CONTRIBUTOR.history_view
+_SOCIAL_LINKS = SOCIAL_LINK.default_view
 _RELEASES = CONTRIBUTOR_RELEASE.default_view
 
 
@@ -82,7 +86,7 @@ async def fetch_pending_changes(session: AsyncSession, event_id: int) -> list[Pe
         .where(_IDENTITIES.c.event_id == event_id, _HISTORY.c.state == RevisionState.PENDING)
         .order_by(_HISTORY.c.event_contributor_id),
     )
-    return [PendingChange(contributor_id, revision) for contributor_id, revision in rows.tuples()]
+    return [PendingChange(contributor_id, revision) for contributor_id, revision in rows]
 
 
 def _released_contributor_ids() -> sa.Select[tuple[int]]:
@@ -137,6 +141,7 @@ async def fetch_public_contributors(
         EVENT_CONTRIBUTOR.child_views["translation"].c.event_contributor_id.in_(contributor_ids),
     )
     photos: Final = await fetch_images(session, {contributor.fields.photo_id for contributor in contributors})
+    social_links: Final = await _fetch_social_links(session, contributor_ids)
     responses: Final[list[ContributorV1]] = []
     for contributor in sorted(contributors, key=lambda contributor: alphabetical_key(contributor.fields.name)):
         translation, language_details = contributor.translate(language_ranges)
@@ -148,9 +153,29 @@ async def fetch_public_contributors(
                 photo=photos[contributor.fields.photo_id],
                 short_bio=translation.short_bio,
                 bio=translation.bio,
+                social_links=social_links[contributor.identity],
             ),
         )
     return responses
+
+
+async def _fetch_social_links(
+    session: AsyncSession,
+    contributor_ids: sa.Select[int],
+) -> defaultdict[int, list[SocialLinkV1]]:
+    """The approved links of the people behind the contributors, by the ID of the contributor."""
+    rows: Final = await session.execute(
+        sa
+        .select(_IDENTITIES.c.id, _SOCIAL_LINKS.c.type, _SOCIAL_LINKS.c.url)
+        .join(SOCIAL_LINK.identities, SOCIAL_LINK.identities.c.user_id == _IDENTITIES.c.user_id)
+        .join(_SOCIAL_LINKS, _SOCIAL_LINKS.c.social_link_id == SOCIAL_LINK.identities.c.id)
+        .where(_IDENTITIES.c.id.in_(contributor_ids))
+        .order_by(_SOCIAL_LINKS.c.type, _SOCIAL_LINKS.c.social_link_id),
+    )
+    links: Final[defaultdict[int, list[SocialLinkV1]]] = defaultdict(list)
+    for contributor_id, link_type, url in rows:
+        links[contributor_id].append(SocialLinkV1(type=link_type, url=url))
+    return links
 
 
 async def fetch_public_contributor(

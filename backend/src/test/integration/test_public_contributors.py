@@ -12,6 +12,7 @@ from typing import final
 
 import httpx
 import pytest
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.contributors import PendingChange
@@ -21,6 +22,8 @@ from backend.models.responses import SpeakersResponseV1
 from backend.models.responses import TeamMembersResponseV1
 from backend.models.tables import CONTRIBUTOR_RELEASE
 from backend.models.tables import ContributorKind
+from backend.models.tables import SocialLinkFields
+from backend.models.tables import SocialLinkType
 from backend.revisions import add_revision
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
@@ -28,10 +31,12 @@ from backend.workflows import RevisionState
 from .content import add_event
 from .content import event_fields
 from .people import add_contributor
+from .people import add_social_link
 from .people import add_user
 from .people import ban_from_participation
 from .people import change_contributor_state
 from .people import change_profile
+from .people import change_social_link
 from .people import end_participation_ban
 from .people import release_contributor
 
@@ -359,3 +364,65 @@ async def test_ids_that_the_database_cannot_store_are_rejected(
     status_code: int,
 ) -> None:
     assert (await api.get(f"{path}/{contributor_id}")).status_code == status_code
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ContributorKind)
+async def test_a_profile_contains_the_links_of_the_person(
+    db: AsyncSession,
+    api: httpx.AsyncClient,
+    kind: ContributorKind,
+) -> None:
+    event_id: Final = await _add_event(db, team_members_visible_from=_PAST)
+    person: Final = await _add_public(db, kind, event_id, "A")
+    other: Final = await _add_public(db, kind, event_id, "B")
+    for link_type, url in [
+        (SocialLinkType.WEB, "https://example.com/2"),
+        (SocialLinkType.GITHUB, "https://example.com/1"),
+        (SocialLinkType.WEB, "https://example.com/3"),
+    ]:
+        _ = await add_social_link(db, person.user_id, link_type, url)
+    _ = await add_social_link(db, other.user_id, SocialLinkType.X, "https://example.com/other")
+
+    people: Final = await _fetch(api, kind)
+
+    assert [[(link.type, link.url) for link in person.social_links] for person in people] == [
+        [
+            (SocialLinkType.GITHUB, "https://example.com/1"),
+            (SocialLinkType.WEB, "https://example.com/2"),
+            (SocialLinkType.WEB, "https://example.com/3"),
+        ],
+        [(SocialLinkType.X, "https://example.com/other")],
+    ]
+
+
+@pytest.mark.asyncio
+async def test_only_approved_links_are_public(db: AsyncSession, api: httpx.AsyncClient) -> None:
+    speaker: Final = await _add_public(db, _SPEAKER, await _add_event(db))
+    web: Final = SocialLinkType.WEB
+    pending: Final = await add_social_link(
+        db,
+        speaker.user_id,
+        web,
+        "https://example.com/pending",
+        state=RevisionState.PENDING,
+    )
+    changed: Final = await add_social_link(db, speaker.user_id, web, "https://example.com/old")
+    await change_social_link(db, changed, web, "https://example.com/new", state=RevisionState.PENDING)
+    removed: Final = await add_social_link(db, speaker.user_id, web, "https://example.com/removed")
+    await change_social_link(db, removed, web, "https://example.com/removed", state=RevisionState.REMOVED)
+
+    assert [link.url for link in (await _fetch(api, _SPEAKER))[0].social_links] == ["https://example.com/old"]
+
+    for link_id, url in [(pending, "https://example.com/pending"), (changed, "https://example.com/new")]:
+        await change_social_link(db, link_id, web, url, state=RevisionState.APPROVED)
+    assert [link.url for link in (await _fetch(api, _SPEAKER))[0].social_links] == [
+        "https://example.com/pending",
+        "https://example.com/new",
+    ]
+
+
+@pytest.mark.parametrize("url", ["javascript:alert(1)", "example.com", "https://", "https://example.com/a b", ""])
+def test_links_have_to_be_web_addresses(url: str) -> None:
+    with pytest.raises(ValidationError):
+        _ = SocialLinkFields(type=SocialLinkType.WEB, url=url)

@@ -14,6 +14,7 @@ from pydantic.alias_generators import to_camel
 from backend.locales import Bcp47Locale
 from backend.models.content_language_types import ContentLanguageTag
 from backend.models.dependency_status import DependencyStatus
+from backend.models.tables import SocialLinkType
 from backend.timezones import IanaTimezone
 
 # class name should include the api version since the typescript generator uses the same name.
@@ -218,6 +219,12 @@ class MediaPartnersResponseV1(ApiResponseModel):
 
 
 @final
+class SocialLinkV1(ApiResponseModel):
+    type: SocialLinkType = Field(description="The website or service that the link leads to.")
+    url: str
+
+
+@final
 class ContributorV1(ApiResponseModel):
     """The profile of a speaker or team member for one event."""
 
@@ -227,6 +234,9 @@ class ContributorV1(ApiResponseModel):
     photo: ImageV1
     short_bio: str
     bio: str
+    social_links: list[SocialLinkV1] = Field(
+        description="Sorted by type. They are the same at all events. There can be several links of the same type.",
+    )
 
 
 @final

@@ -11,6 +11,7 @@ from backend.models.tables import ADMINISTRATOR
 from backend.models.tables import CONTRIBUTOR_RELEASE
 from backend.models.tables import EVENT_CONTRIBUTOR
 from backend.models.tables import PARTICIPATION_BAN
+from backend.models.tables import SOCIAL_LINK
 from backend.models.tables import Account
 from backend.models.tables import AdministratorFields
 from backend.models.tables import ContributorKind
@@ -19,6 +20,8 @@ from backend.models.tables import EventContributorFields
 from backend.models.tables import EventContributorTranslationFields
 from backend.models.tables import ParticipationBanFields
 from backend.models.tables import PermissionLevel
+from backend.models.tables import SocialLinkFields
+from backend.models.tables import SocialLinkType
 from backend.models.tables import User
 from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
@@ -166,4 +169,37 @@ async def release_contributor(session: AsyncSession, contributor_id: int, visibl
         action=RevisionAction.EDITED,
         created_by=None,
         content=RevisionContent(fields=ContributorReleaseFields(visible_from=visible_from)),
+    )
+
+
+async def add_social_link(
+    session: AsyncSession,
+    user_id: int,
+    link_type: SocialLinkType,
+    url: str,
+    *,
+    state: RevisionState = RevisionState.APPROVED,
+) -> int:
+    """Adds a link of a user and returns its ID."""
+    link_id: Final = await add_identity(session, SOCIAL_LINK, user_id=user_id)
+    await change_social_link(session, link_id, link_type, url, state=state)
+    return link_id
+
+
+async def change_social_link(
+    session: AsyncSession,
+    link_id: int,
+    link_type: SocialLinkType,
+    url: str,
+    *,
+    state: RevisionState,
+) -> None:
+    _ = await add_revision(
+        session,
+        SOCIAL_LINK,
+        link_id,
+        state=state,
+        action=RevisionAction.EDITED,
+        created_by=None,
+        content=RevisionContent(fields=SocialLinkFields(type=link_type, url=url)),
     )

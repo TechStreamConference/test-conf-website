@@ -2,6 +2,7 @@ from datetime import date
 from datetime import datetime
 from enum import StrEnum
 from enum import auto
+from typing import Annotated
 from typing import Optional
 from typing import final
 from uuid import UUID
@@ -10,6 +11,7 @@ from uuid import uuid4
 import sqlalchemy as sa
 from pydantic import AwareDatetime
 from pydantic import BaseModel
+from pydantic import StringConstraints
 from sqlmodel import Field
 from sqlmodel import SQLModel
 
@@ -215,6 +217,11 @@ for _table_name in ("files", "images", "image_variants"):
     make_append_only(SQLModel.metadata.tables[_table_name])
 
 
+# The address of a website. Other schemes are not permitted, because an address such as `javascript:...` could run code
+# in the browser of a visitor.
+WebUrl = Annotated[str, StringConstraints(pattern=r"^https?://[^\s]+$")]
+
+
 def _translation_table(
     fields: type[BaseModel],
     *,
@@ -355,7 +362,7 @@ class SupporterFields(BaseModel):
     """A company or group that supports an event: a sponsor or a media partner."""
 
     name: str
-    url: str
+    url: WebUrl
     logo_id: UUID
     dark_logo_id: UUID | None  # For the dark theme. Without it, `logo_id` is used for both themes.
     visible_from: AwareDatetime | None  # No date means hidden.
@@ -502,4 +509,48 @@ CONTRIBUTOR_RELEASE = VersionedEntity(
         ),
     ),
     fields=ContributorReleaseFields,
+)
+
+
+# WARNING: Changing the `SocialLinkType` enum requires also creating a database
+#          migration to update the check constraint in the database.
+@final
+class SocialLinkType(StrEnum):
+    """The website or service that a link leads to."""
+
+    DISCORD = auto()
+    FACEBOOK = auto()
+    GIT = auto()
+    GITHUB = auto()
+    GITLAB = auto()
+    INSTAGRAM = auto()
+    LINKEDIN = auto()
+    TWITCH = auto()
+    WEB = auto()
+    X = auto()
+    YOUTUBE = auto()
+
+
+@final
+class SocialLinkFields(BaseModel):
+    type: SocialLinkType
+    url: WebUrl
+
+
+# A link belongs to a person and is the same for all events. A person can have several links of the same type.
+SOCIAL_LINK = VersionedEntity(
+    name="social_link",
+    workflow=Workflow.REVIEW_AND_APPROVE,
+    identity=GeneratedIdentity(
+        columns=(
+            sa.Column(
+                "user_id",
+                sa.Integer,
+                sa.ForeignKey("users.id", ondelete="RESTRICT"),
+                nullable=False,
+                index=True,
+            ),
+        ),
+    ),
+    fields=SocialLinkFields,
 )
