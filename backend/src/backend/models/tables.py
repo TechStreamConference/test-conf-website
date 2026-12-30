@@ -18,6 +18,7 @@ from backend.models.content_language_types import CONTENT_LANGUAGE_TAG_PATTERN
 from backend.utils import utc_now
 from backend.versioned_entities import ChildTable
 from backend.versioned_entities import EnumIdentity
+from backend.versioned_entities import ExternalIdentity
 from backend.versioned_entities import VersionedEntity
 from backend.workflows import Workflow
 
@@ -271,4 +272,32 @@ EVENT = VersionedEntity(
     workflow=Workflow.AUTO_PUBLISH,
     fields=EventFields,
     children=[_translation_table(EventTranslationFields)],
+)
+
+
+# WARNING: Changing the `PermissionLevel` enum requires also creating a database
+#          migration to update the check constraint in the database.
+@final
+class PermissionLevel(StrEnum):
+    """The rights of an administrator. An owner has all rights of an admin and can also manage administrators."""
+
+    ADMIN = auto()
+    OWNER = auto()
+
+
+@final
+class AdministratorFields(BaseModel):
+    permission_level: PermissionLevel
+
+
+# The identity is the account, so only users who can log in can be administrators. The highest `change_id` is the
+# version of the whole list of administrators.
+ADMINISTRATOR = VersionedEntity(
+    name="administrator",
+    workflow=Workflow.AUTO_PUBLISH,
+    identity=ExternalIdentity(
+        sa.Column("user_id", sa.Integer, sa.ForeignKey("accounts.user_id", ondelete="RESTRICT"), nullable=False),
+    ),
+    fields=AdministratorFields,
+    change_id=True,
 )
