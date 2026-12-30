@@ -5,6 +5,7 @@ from datetime import date
 from datetime import datetime
 from datetime import timedelta
 from typing import Final
+from zoneinfo import ZoneInfo
 
 import pytest
 import sqlalchemy as sa
@@ -19,6 +20,7 @@ from backend.revisions import add_identity
 from backend.schedules import InvalidTalksError
 from backend.schedules import OverlappingEntriesError
 from backend.schedules import PauseBlock
+from backend.schedules import RepeatedTalksError
 from backend.schedules import ScheduleEntry
 from backend.schedules import TalkEntry
 from backend.schedules import add_schedule_revision
@@ -173,6 +175,47 @@ async def test_a_long_entry_overlaps_with_all_later_ones_on_its_track(db: AsyncS
 
 
 @pytest.mark.asyncio
+async def test_each_entry_is_compared_with_the_one_before_it(db: AsyncSession) -> None:
+    event_id: Final = await _add_event(db)
+
+    with pytest.raises(OverlappingEntriesError) as exc_info:
+        _ = await _save(db, event_id, [_pause(0), _pause(30, 60), _pause(60)])
+
+    assert (exc_info.value.first, exc_info.value.second) == (_pause(30, 60), _pause(60))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("first", "second", "fold", "overlaps"),
+    [
+        # At 2:00, the clocks go forward to 3:00.
+        pytest.param(datetime(2026, 3, 29, 1, 30), datetime(2026, 3, 29, 3, 0), 0, True, id="spring"),
+        # At 3:00, the clocks go back to 2:00, so 2:15 happens twice.
+        pytest.param(datetime(2026, 10, 25, 2, 15), datetime(2026, 10, 25, 2, 15), 1, False, id="autumn"),
+    ],
+)
+async def test_overlaps_are_found_when_the_clocks_change(
+    db: AsyncSession,
+    first: datetime,
+    second: datetime,
+    fold: int,
+    overlaps: bool,
+) -> None:
+    berlin: Final = ZoneInfo("Europe/Berlin")
+    entries: Final[list[ScheduleEntry]] = [
+        PauseBlock(track=1, starts_at=start, minutes=60, titles={"de": "Pause", "en": "Break"})
+        for start in (first.replace(tzinfo=berlin), second.replace(tzinfo=berlin, fold=fold))
+    ]
+    event_id: Final = await _add_event(db)
+
+    if overlaps:
+        with pytest.raises(OverlappingEntriesError):
+            _ = await _save(db, event_id, entries)
+    else:
+        assert await _save(db, event_id, entries)
+
+
+@pytest.mark.asyncio
 async def test_a_schedule_only_contains_talks_of_its_event(db: AsyncSession) -> None:
     event_id: Final = await _add_event(db)
     talk_id: Final = await add_identity(db, TALK, event_id=event_id)
@@ -189,8 +232,10 @@ async def test_a_talk_is_in_the_schedule_only_once(db: AsyncSession) -> None:
     event_id: Final = await _add_event(db)
     talk_id: Final = await add_identity(db, TALK, event_id=event_id)
 
-    with pytest.raises(IntegrityError, match="uq_schedule_entry_revisions_talk"):
+    with pytest.raises(RepeatedTalksError) as exc_info:
         _ = await _save(db, event_id, [_talk(talk_id, 0), _talk(talk_id, 60, is_extra_video=True)])
+
+    assert exc_info.value.talk_ids == {talk_id}
 
 
 @pytest.mark.parametrize(

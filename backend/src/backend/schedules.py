@@ -1,8 +1,10 @@
 """Reading and writing the schedules of events."""
 
+from collections import Counter
 from collections import defaultdict
 from collections.abc import Mapping
 from collections.abc import Sequence
+from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from typing import Annotated
@@ -37,6 +39,12 @@ class _EntryBase(BaseModel):
     track: int = Field(ge=1)
     starts_at: AwareDatetime
     minutes: int = Field(gt=0)
+
+    @field_validator("starts_at")
+    @classmethod
+    def _convert_to_utc(cls, starts_at: datetime) -> datetime:
+        # Python calculates with the local time of time zones, which is wrong when the clocks change.
+        return starts_at.astimezone(UTC)
 
     @property
     def ends_at(self) -> datetime:
@@ -93,6 +101,15 @@ class InvalidTalksError(Exception):
         self.talk_ids: Final = talk_ids
 
 
+@final
+class RepeatedTalksError(Exception):
+    """A schedule contains talks more than once."""
+
+    def __init__(self, talk_ids: frozenset[int]) -> None:
+        super().__init__(f"The talks {sorted(talk_ids)} are in the schedule more than once.")
+        self.talk_ids: Final = talk_ids
+
+
 async def add_schedule_revision(
     session: AsyncSession,
     event_id: int,
@@ -105,16 +122,17 @@ async def add_schedule_revision(
     """Replaces all entries of the schedule of an event, as a draft or as the published version.
 
     Raises `OverlappingEntriesError` if entries on the same track overlap, `InvalidTalksError` if a talk doesn't belong
-    to the event, and otherwise the same errors as `add_revision`.
+    to the event, `RepeatedTalksError` if a talk is in the schedule more than once, and otherwise the same errors as
+    `add_revision`.
     """
     # The order of the entries has no meaning, so the same entries always get the same numbers.
     sorted_entries: Final = sorted(entries, key=lambda entry: (entry.starts_at, entry.track))
     _require_no_overlaps(sorted_entries)
-    await _require_talks_of_event(
-        session,
-        event_id,
-        frozenset(entry.talk_id for entry in entries if isinstance(entry, TalkEntry)),
-    )
+    talk_counts: Final = Counter(entry.talk_id for entry in entries if isinstance(entry, TalkEntry))
+    repeated_ids: Final = frozenset(talk_id for talk_id, count in talk_counts.items() if count > 1)
+    if repeated_ids:
+        raise RepeatedTalksError(repeated_ids)
+    await _require_talks_of_event(session, event_id, frozenset(talk_counts))
     return await add_revision(
         session,
         SCHEDULE,
