@@ -49,13 +49,14 @@ An admin can ban a user from taking part in all current and future events. (This
 
 - can still log in,
 - can't apply, edit or copy a profile, or submit talks,
-- loses the roles speaker and team member.
+- loses the roles speaker and team member,
+- is hidden on the public website at all events, also at old ones. Their talks stay, but without their name.
 
-Profiles and talks that are already public stay public. An admin can end the ban at any time.
+An admin can end the ban at any time. Then the person is visible again.
 
 Admins and owners can't be banned. Otherwise, they could end their own ban. An owner has to remove their admin rights first. A banned user can't become an admin.
 
-Removing a person is different: it affects only one event, and the person can apply again.
+Removing a person is different: it affects only one event, and the person can apply again. The person is hidden only at this event. Their talks stay there, too, but without their name.
 
 ### Admin data is stored separately
 
@@ -83,21 +84,21 @@ The old website has none, so we need a new text. AI writes it in German and Engl
 | What | Public when |
 | --- | --- |
 | Event | its `publish_date` is reached |
-| Speaker | the profile is approved and the **own date of the speaker** is reached. No date means hidden. |
-| Team members | the profile is approved and `team_members_visible_from` of the event is reached |
+| Speaker | the profile is approved, the **own date of the speaker** is reached, and the person is not removed or banned. No date means hidden. |
+| Team members | the profile is approved, `team_members_visible_from` of the event is reached, and the person is not removed or banned |
 | Sponsors | `sponsors_visible_from` of the event is reached |
 | Media partners | `media_partners_visible_from` of the event is reached |
-| Talk | all of this is true: it is approved, it is in the published schedule, `schedule_visible_from` of the event is reached, and all presenters are public |
+| Talk | all of this is true: it is approved, it is in the published schedule, `schedule_visible_from` of the event is reached, and all presenters are public. Removed and banned presenters don't count. |
 | Panel | like a talk, but it does not wait for its people. People who are not public yet are left out. |
 | Pause block | it is in the published schedule, and `schedule_visible_from` of the event is reached |
 
 - The own date of each speaker replaces `speakers_visible_from` of the event. This lets us announce speakers in groups, as we did in 2025 and 2026.
 - The backend checks these rules. The API never returns hidden data, so the frontend can't show it by mistake.
-- If a person is removed from an event or banned, their published talks stay public.
+- If a person is removed from an event or banned, their talks stay in the schedule without their name. An admin can cancel a talk if it should disappear.
 
 ### Schedule
 
-- The schedule of an event is always published as a whole. Changes are a draft that only admins see. Visitors see the last published version until the next one is published.
+- The schedule of an event is always published as a whole. Changes are a draft that only admins see. Visitors see the last published version until the next one is published. A draft is only work in progress: no other admin has to approve it.
 - A *pause block* is a longer break that visitors see, such as the lunch break. Short breaks between talks are not stored. They are the time between two talks.
 - The schedule does not contain the talks. It only refers to them with a foreign key to the identity of the talk, not to one of its revisions. So a change of a talk does not change the schedule, and the published schedule shows the latest approved version of each talk.
 - Items on the same track never overlap. The backend checks this.
@@ -128,7 +129,9 @@ For the current event, and for an event by year and number:
 - talks, with time, tags, speakers and recordings
 - pause blocks
 
-Also: a list of all public events, the privacy policy, and files.
+The existing route `/globals` also returns the list of all public events, because the footer needs it on every page.
+
+Also: the privacy policy, and files.
 
 Internal data is never returned, such as notes for the organizers or email addresses.
 
@@ -171,5 +174,6 @@ The old website does not store real passwords, only bcrypt hashes (values from w
 - For each public date: data is hidden before it and visible after it.
 - Items on the same track can't overlap.
 - A draft of the schedule is never public, and it doesn't change the published version.
+- Removed and banned people are never public, but their talks are.
 - Changes that are waiting, rejected or removed are never public.
 - CI runs the import with small, made-up data.

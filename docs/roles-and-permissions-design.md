@@ -158,7 +158,7 @@ participation_block_revisions
   state, action, created_at, created_by
 ```
 
-Blocking adds a `Published` revision, unblocking a `Removed` one. A user is blocked if they are in the default view `participation_blocks`. A blocked user can't apply, edit, copy an entry or submit talks, and the speaker and team member flags are false. `GET /v1/auth/me` returns the block state as `participationBlocked` (section 3). Entries and talks that were published stay published. Admins can unblock a user at any time.
+Blocking adds a `Published` revision, unblocking a `Removed` one. A user is blocked if they are in the default view `participation_blocks`. A blocked user can't apply, edit, copy an entry or submit talks, and the speaker and team member flags are false. `GET /v1/auth/me` returns the block state as `participationBlocked` (section 3). The public site hides a blocked user at all events, also at old ones. Their talks stay public, but without their name. The entries themselves don't change, so the user is visible again after unblocking. Admins can unblock a user at any time.
 
 Admins and owners can't be blocked. Otherwise, a blocked admin could simply unblock themselves. To block an admin, an owner has to demote them first. Together with the rule that a blocked user can't be promoted, nobody is ever blocked and an admin at the same time. Both checks happen under the `administrators` lock (section 7): blocking takes it shared, promoting takes it exclusively.
 
@@ -168,7 +168,7 @@ Talks are the versioned entity `talk` with the workflow `REVIEW_AND_APPROVE`. A 
 
 - Only speakers can submit talks. A talk needs a current speaker entry for its event, and the submitter must not be blocked.
 - Speakers can only submit talks of the format `talk`. Panels are created and edited only by admins, who may add them directly as `Approved`.
-- The visibility of a talk does not depend on the state of the entry of its speaker. Removing or blocking someone does not hide talks that were published. An admin unpublishes a talk explicitly with a `Removed` revision.
+- The visibility of a talk does not depend on the state of the entry of its speaker. Removing or blocking someone does not hide their talks. The talks are shown without the name of this person. An admin unpublishes a talk explicitly with a `Removed` revision.
 
 ### Formats and speaker roles
 
@@ -221,7 +221,7 @@ The talks module has one function that turns a revision and its speaker rows int
 
 ### Public visibility
 
-A current entry is not automatically public. Visibility per event is controlled by the dates of the event.
+A current entry is not automatically public. Visibility per event is controlled by the dates of the event. Entries of blocked users are never public (section 4).
 
 ## 5. Permissions
 
