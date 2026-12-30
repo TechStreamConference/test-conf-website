@@ -1,5 +1,6 @@
 from datetime import date
 from datetime import datetime
+from typing import Annotated
 from typing import Literal
 from typing import Optional
 from typing import final
@@ -14,6 +15,8 @@ from pydantic.alias_generators import to_camel
 from backend.locales import Bcp47Locale
 from backend.models.content_language_types import ContentLanguageTag
 from backend.models.dependency_status import DependencyStatus
+from backend.models.tables import ScheduleEntryKind
+from backend.models.tables import TalkFormat
 from backend.timezones import IanaTimezone
 
 # class name should include the api version since the typescript generator uses the same name.
@@ -271,6 +274,89 @@ class SpeakerNotFoundResponseV1(ApiResponseModel):
 @final
 class TeamMemberNotFoundResponseV1(ApiResponseModel):
     detail: Literal["Team member not found."] = "Team member not found."
+
+
+@final
+class SpeakerSummaryV1(ApiResponseModel):
+    """The data of a speaker that belongs next to a talk."""
+
+    id: int = Field(description="The ID of the speaker, as in the list of the speakers of the event.")
+    name: str
+    photo: ImageV1
+
+
+@final
+class TagV1(ApiResponseModel):
+    id: int
+    text: str
+    language_tag: ContentLanguageTag = Field(
+        description="The language of the text. It can differ from the language of the talk.",
+    )
+    light_color: str = Field(description="The color for the light theme, such as `#1d4ed8`.")
+    dark_color: str = Field(description="The color for the dark theme.")
+
+
+class _TalkBaseV1(ApiResponseModel):
+    id: int
+    language_details: LanguageDetailsV1 = Field(description="The language of the title and the description.")
+    title: str
+    description: str
+    tags: list[TagV1]
+    recording_urls: list[str] = Field(description="The videos of the talk. Empty if there are none yet.")
+
+
+@final
+class TalkV1(_TalkBaseV1):
+    format: Literal[TalkFormat.TALK]
+    presenters: list[SpeakerSummaryV1] = Field(
+        description="Presenters who were removed from the event or banned are left out, so the list can be empty.",
+    )
+
+
+@final
+class PanelV1(_TalkBaseV1):
+    """A panel discussion."""
+
+    format: Literal[TalkFormat.PANEL]
+    moderators: list[SpeakerSummaryV1] = Field(description="Only those who are public already.")
+    panelists: list[SpeakerSummaryV1] = Field(description="Only those who are public already.")
+
+
+class _ScheduleEntryBaseV1(ApiResponseModel):
+    track: int = Field(description="Counts from 1. Entries on the same track never overlap.")
+    starts_at: datetime
+    minutes: int = Field(description="The length of the entry.")
+
+
+@final
+class ScheduledTalkV1(_ScheduleEntryBaseV1):
+    """A talk or a panel with its time."""
+
+    kind: Literal[ScheduleEntryKind.TALK, ScheduleEntryKind.EXTRA_VIDEO] = Field(
+        description="An extra video is not part of the live stream. It starts with its premiere.",
+    )
+    talk: Annotated[TalkV1 | PanelV1, Field(discriminator="format")]
+
+
+@final
+class PauseBlockV1(_ScheduleEntryBaseV1):
+    """A longer break. Short breaks between two entries are only gaps."""
+
+    kind: Literal[ScheduleEntryKind.PAUSE]
+    title: str
+    language_tag: ContentLanguageTag = Field(description="The language of the title.")
+
+
+@final
+class ScheduleResponseV1(ApiResponseModel):
+    entries: list[Annotated[ScheduledTalkV1 | PauseBlockV1, Field(discriminator="kind")]] = Field(
+        description="Sorted by their start and their track. Empty before the schedule of the event is public.",
+    )
+
+
+@final
+class TalkNotFoundResponseV1(ApiResponseModel):
+    detail: Literal["Talk not found."] = "Talk not found."
 
 
 @final
