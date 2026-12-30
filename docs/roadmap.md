@@ -65,7 +65,7 @@ The targets are calculated from the deadline. They are not estimates.
 
 - We import accounts into ZITADEL.
 - We import only the current public data, not the history.
-- AI translates the old event texts, and we check them. Old profiles and talks stay in German.
+- AI translates the old event texts, and we check them. Old profiles and talks go live in German only. After that, admins translate them with the help of AI.
 - Old URLs do not have to work.
 - Staging only gets anonymized data.
 
@@ -168,6 +168,7 @@ Normal pull request to `main`. Can start at any time, must be approved before bl
 - [ ] 7.7 Invite people without an account to register (M)
 - [ ] 7.8 Remove or block users, manage admins (M)
 - [ ] 7.9 Edit global values, such as the footer text (S)
+- [ ] 7.10 Translate old profiles and talks into English, with the help of AI (M)
 
 Everything else, such as sponsors and tags, stays in the low-level administration for now.
 
