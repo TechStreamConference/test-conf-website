@@ -136,6 +136,61 @@ async def test_transparency_and_animations_are_kept(db: AsyncSession) -> None:
 
 
 @pytest.mark.asyncio
+async def test_only_the_first_picture_of_a_photo_is_used(db: AsyncSession) -> None:
+    photo: Final = io.BytesIO()
+    pictures: Final = [Image.new("RGB", (20, 20), color) for color in ["red", "blue"]]
+    pictures[0].save(photo, "MPO", save_all=True, append_images=pictures[1:])
+
+    file_id: Final = await store_image(db, photo.getvalue(), name="photo.jpg", uploaded_by=None)
+
+    assert (await db.get_one(StoredFile, file_id)).media_type == "image/jpeg"
+    (variant,) = (await fetch_images(db, [file_id]))[file_id].variants
+    with Image.open(io.BytesIO(_get(variant.url).content)) as image:
+        assert getattr(image, "n_frames", 1) == 1
+        assert image.convert("RGB").getpixel((10, 10)) == pytest.approx((255, 0, 0), abs=10)
+
+
+@pytest.mark.asyncio
+async def test_grayscale_images_with_16_bits_keep_their_brightness(db: AsyncSession) -> None:
+    output: Final = io.BytesIO()
+    Image.new("I;16", (20, 20), 128 * 256).save(output, "PNG")
+
+    file_id: Final = await store_image(db, output.getvalue(), name="logo.png", uploaded_by=None)
+
+    (variant,) = (await fetch_images(db, [file_id]))[file_id].variants
+    with Image.open(io.BytesIO(_get(variant.url).content)) as image:
+        assert image.convert("L").getpixel((10, 10)) == pytest.approx(128, abs=3)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("mode", "color_space", "is_kept"),
+    [
+        pytest.param("RGB", b"RGB ", True, id="RGB"),
+        pytest.param("CMYK", b"CMYK", False, id="CMYK"),
+    ],
+)
+async def test_only_color_profiles_for_rgb_are_kept(
+    db: AsyncSession,
+    mode: str,
+    color_space: bytes,
+    is_kept: bool,
+) -> None:
+    profile: Final = bytes(16) + color_space + bytes(108)
+
+    file_id: Final = await store_image(
+        db,
+        _image((20, 20), "JPEG", mode, icc_profile=profile),
+        name="photo.jpg",
+        uploaded_by=None,
+    )
+
+    (variant,) = (await fetch_images(db, [file_id]))[file_id].variants
+    with Image.open(io.BytesIO(_get(variant.url).content)) as image:
+        assert image.info.get("icc_profile") == (profile if is_kept else None)
+
+
+@pytest.mark.asyncio
 async def test_original_images_are_kept_but_never_served(db: AsyncSession, files_directory: Path) -> None:
     data: Final = _image((10, 10))
 
@@ -155,6 +210,8 @@ async def test_original_images_are_kept_but_never_served(db: AsyncSession, files
         pytest.param(_image((50, 50))[:60], id="incomplete"),
         pytest.param(_image((50, 50), "BMP"), id="unsupported format"),
         pytest.param(_image((10_000, 6_000), "PNG", "1"), id="too many pixels"),
+        pytest.param(_image((10_000, 10_000), "PNG", "1"), id="so many pixels that Pillow warns"),
+        pytest.param(_image((100, 17_000), "PNG", "1"), id="too tall for WebP"),
     ],
 )
 async def test_unsupported_images_are_rejected(db: AsyncSession, files_directory: Path, data: bytes) -> None:

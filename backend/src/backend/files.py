@@ -6,10 +6,10 @@ are random, so nobody can guess the address of a file that is not public yet.
 
 import asyncio
 import io
+import itertools
 import os
 import re
 import shutil
-import warnings
 from collections.abc import Collection
 from pathlib import Path
 from typing import BinaryIO
@@ -34,10 +34,14 @@ from backend.models.tables import ImageVariant
 from backend.models.tables import StoredFile
 from backend.models.tables import StoredImage
 
-# The media types of the formats that images can be uploaded in, by the name that Pillow gives the format.
+# The formats that images can be uploaded in, by the name of their decoder in Pillow.
+_IMAGE_FORMATS = ("GIF", "JPEG", "PNG", "WEBP")
+
+# The media types of these formats, by the name that Pillow gives the format.
 _IMAGE_MEDIA_TYPES = {
     "GIF": "image/gif",
     "JPEG": "image/jpeg",
+    "MPO": "image/jpeg",  # A JPEG with further pictures, such as a depth map. Only the first one is used.
     "PNG": "image/png",
     "WEBP": "image/webp",
 }
@@ -58,6 +62,9 @@ _IMAGE_WIDTHS = (160, 320, 640, 1280, 1920)
 _MAX_IMAGE_PIXELS = 50_000_000
 
 _WEBP_QUALITY = 82
+
+# A limit of the WebP format, in pixels.
+_MAX_WEBP_HEIGHT = 16383
 
 _PUBLIC_NAME_PATTERN = re.compile(
     r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:-[1-9][0-9]*\.webp|\.(?:mp4|vtt|zip))",
@@ -121,7 +128,21 @@ def _target_widths(original_width: int) -> list[int]:
     return smaller if len(smaller) == len(_IMAGE_WIDTHS) else [*smaller, original_width]
 
 
+def _icc_profile(image: Image.Image) -> bytes | None:
+    """The color profile, or `None` if it doesn't describe RGB colors, which the converted image has."""
+    profile: Final[bytes | None] = image.info.get("icc_profile")
+    # The header of a profile names its color space at this position.
+    return profile if profile is not None and profile[16:20] == b"RGB " else None
+
+
+def _frame_count(image: Image.Image) -> int:
+    return 1 if image.format == "MPO" else getattr(image, "n_frames", 1)
+
+
 def _resized_frame(frame: Image.Image, size: tuple[int, int]) -> Image.Image:
+    if frame.mode.startswith("I"):
+        # Pillow cuts off values with 16 bits instead of scaling them to 8 bits.
+        frame = frame.convert("I").point(lambda value: value * (1 / 256)).convert("L")  # type: ignore[reportUnknownMemberType]
     # Pictures without transparency get no alpha channel, which would make them larger.
     mode: Final = "RGBA" if frame.has_transparency_data else "RGB"
     converted: Final = ImageOps.exif_transpose(frame).convert(mode)
@@ -132,11 +153,11 @@ def _variant(image: Image.Image, original_size: tuple[int, int], width: int) -> 
     height: Final = max(1, round(original_size[1] * width / original_size[0]))
     frames: Final[list[Image.Image]] = []
     durations: Final[list[int]] = []
-    for frame in ImageSequence.Iterator(image):
+    for frame in itertools.islice(ImageSequence.Iterator(image), _frame_count(image)):
         frames.append(_resized_frame(frame, (width, height)))
         durations.append(int(frame.info.get("duration", 0)))
     # The metadata of the original, such as EXIF, is not copied. Only the color profile is, to keep the colors right.
-    options: Final[dict[str, object]] = {"quality": _WEBP_QUALITY, "icc_profile": image.info.get("icc_profile")}
+    options: Final[dict[str, object]] = {"quality": _WEBP_QUALITY, "icc_profile": _icc_profile(image)}
     if len(frames) > 1:
         options.update(
             save_all=True,
@@ -151,20 +172,22 @@ def _variant(image: Image.Image, original_size: tuple[int, int], width: int) -> 
 
 def _convert_image(data: bytes) -> _ConvertedImage:
     try:
-        with warnings.catch_warnings(), Image.open(io.BytesIO(data), formats=list(_IMAGE_MEDIA_TYPES)) as image:
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            if image.width * image.height * getattr(image, "n_frames", 1) > _MAX_IMAGE_PIXELS:
+        with Image.open(io.BytesIO(data), formats=_IMAGE_FORMATS) as image:
+            if image.width * image.height * _frame_count(image) > _MAX_IMAGE_PIXELS:
                 raise UnsupportedFileError("The image has too many pixels.")
             if image.format is None:
                 raise UnsupportedFileError("The format of the image is unknown.")
             media_type: Final = _IMAGE_MEDIA_TYPES[image.format]
             # Cameras store how the photo has to be rotated, so width and height may be swapped.
             original_size: Final = ImageOps.exif_transpose(image).size
+            widths: Final = _target_widths(original_size[0])
+            if original_size[1] * widths[-1] / original_size[0] > _MAX_WEBP_HEIGHT:
+                raise UnsupportedFileError("The image is too tall for its width.")
             return _ConvertedImage(
                 media_type=media_type,
                 width=original_size[0],
                 height=original_size[1],
-                variants=[_variant(image, original_size, width) for width in _target_widths(original_size[0])],
+                variants=[_variant(image, original_size, width) for width in widths],
             )
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError) as error:
         raise UnsupportedFileError("The file is not a readable JPEG, PNG, GIF or WebP image.") from error
