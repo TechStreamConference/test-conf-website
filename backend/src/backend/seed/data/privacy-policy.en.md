@@ -16,7 +16,7 @@ Every time your browser loads something from this website, our server stores a l
 - the page you came from, if your browser sends it,
 - the name and version of your browser and operating system, if your browser sends them.
 
-We need these logs to run the website, to find errors and to detect attacks. This is our legitimate interest (Art. 6(1)(f) GDPR). The logs are deleted automatically after 90 days.
+We need these logs to run the website, to find errors and to detect attacks. This is our legitimate interest (Art. 6(1)(f) GDPR). In our central log storage, they are deleted automatically after 90 days. The web server and our login service also write log files of their own. These are not deleted after a fixed time yet.
 
 ## Cookies and data in your browser
 
@@ -40,15 +40,22 @@ You can use the public part of the website without an account. If you create one
 - your password, if you use one. We only store a value from which the password can't be read.
 - the time when your account was created,
 - the times when you log in and when you last used the website,
+- for each login, your IP address, the name and version of your browser and operating system, the type of your device, and a random ID of your browser,
 - your language, and your time zone and regional format.
 
 We need this data to provide your account (Art. 6(1)(b) GDPR). We keep it until your account is deleted.
 
-Registration and login run on our own login service at `id.test-conf.de`. It also sets cookies that are needed for the login.
+Registration and login run on our own login service at `id.test-conf.de`. It also sets these cookies:
+
+| Name | Purpose | Stored for |
+| --- | --- | --- |
+| `sessions` | Remembers the accounts that you have logged in with. | until you close your browser |
+| `NEXT_LOCALE` | Remembers the language of the login pages. | until you close your browser |
+| `fingerprintId` | Contains a random ID, so that the login service recognizes your browser. | 1 year |
 
 ### Login with Google or Twitch
 
-You can also log in with an account from Google or Twitch. In this case, you are redirected to this provider, and the provider sends us your name, your username and your email address. The provider learns that you log in to our website. If you don't use this function, no data is sent to these providers. Their own privacy policies apply to the data that they process:
+You can also log in with an account from Google or Twitch. In this case, you are redirected to this provider, and the provider sends us your user ID there, your name, your username and your email address. Google also sends us the address of your profile picture. The provider learns that you log in to our website. If you don't use this function, no data is sent to these providers. Their own privacy policies apply to the data that they process:
 
 - [Google](https://policies.google.com/privacy)
 - [Twitch](https://www.twitch.tv/p/legal/privacy-notice/)
@@ -59,11 +66,14 @@ If you take part in an event as a speaker or team member, we also process:
 
 - your profile: name, photo, a short and a long text about you, and links to your other profiles,
 - your talks: title, description, tags, possible lengths and notes for the organizers,
-- the times of your talks, and links to their recordings.
+- the times of your talks, and links to their recordings,
+- the names of the files that you upload, and when you uploaded them.
 
 We need this data to plan the event and to announce it (Art. 6(1)(b) GDPR). Your profile and your talks are published on this website after we have approved them. Everyone can then read them, also outside of the EU, and search engines can find them. Your notes for the organizers are never published.
 
 We also store earlier versions of this data, who changed it and when, so that changes can be understood and mistakes can be undone. This is our legitimate interest (Art. 6(1)(f) GDPR).
+
+If we exclude someone from taking part in our events, we store this together with an internal note, such as the reason. We also store who may administer this website. Both are never published. This is our legitimate interest in running the events and the website safely (Art. 6(1)(f) GDPR).
 
 Programs of earlier events stay online as an archive.
 
