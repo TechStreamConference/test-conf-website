@@ -67,7 +67,7 @@ Example: a speaker changes their profile, and the change waits for approval. The
 ### Languages
 
 - Translated: short bio, bio, talk texts, tags, titles of pause blocks, and the alternative text and copyright of sponsors and media partners. Names are not translated.
-- Everything new needs German and English. Imported data may have only German.
+- Everything new needs German and English. Imported data may have only German. Admins add the missing English texts of old profiles and talks after go-live, in the administrator dashboard (block 7).
 
 ### Tags and durations of talks
 
@@ -152,7 +152,7 @@ Internal data is never returned, such as notes for the organizers or email addre
 - Old talks with guests become panels, with the owner as the moderator. One of them is a talk with two presenters.
 - Gaps of at least 45 minutes between live talks become pause blocks.
 - Press kits and the trailer are not part of the backup. They are added separately.
-- English texts and correct subtitles follow in block 8.
+- Profiles and talks are imported in German only. The English texts of old events and correct subtitles follow in block 8.
 
 What the backup from December 28 contains:
 
