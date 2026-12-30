@@ -163,9 +163,9 @@ Blocking adds a `Published` revision, unblocking a `Removed` one. A user is bloc
 
 Talks are the versioned entity `talk` with the workflow `REVIEW_AND_APPROVE`. A talk can have several speakers, so the speakers are stored in a child table of the talk revision.
 
+- Admins can edit every talk, also after it was approved. This works like "Admin edit" in the table above.
 - Only speakers can submit talks. A talk needs a current speaker entry for its event, and the submitter must not be blocked.
 - Speakers can only submit talks of the format `talk`. Panels are created and edited only by admins, who may add them directly as `Approved`.
-- Admins can edit every talk, also after it was approved. This works like "Admin edit" in the table above.
 - The visibility of a talk does not depend on the state of the entry of its speaker. Removing or blocking someone does not hide talks that were published. An admin unpublishes a talk explicitly with a `Removed` revision.
 
 ### Formats and speaker roles
