@@ -1,15 +1,36 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.models.tables import GLOBAL_VALUE
+from backend.models.tables import STATIC_PAGE
 from backend.models.tables import GlobalKey
-from backend.models.tables import GlobalTranslation
-from backend.models.tables import StaticPage
+from backend.models.tables import GlobalValueFields
+from backend.models.tables import GlobalValueTranslationFields
+from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
+from backend.models.tables import StaticPageTranslationFields
+from backend.seed.content import seed_translated_content
 
 
 async def seed_prod(session: AsyncSession) -> None:
-    session.add(GlobalTranslation(key=GlobalKey.FOOTER_TEXT, language_tag="de", value="Fußzeile"))
-    session.add(GlobalTranslation(key=GlobalKey.FOOTER_TEXT, language_tag="en", value="Footer"))
-    session.add(StaticPage(kind=StaticPageKind.IMPRINT, language_tag="de", content="Impressum"))
-    session.add(StaticPage(kind=StaticPageKind.IMPRINT, language_tag="en", content="Imprint"))
+    await seed_translated_content(
+        session,
+        GLOBAL_VALUE,
+        GlobalKey.FOOTER_TEXT,
+        fields=GlobalValueFields(),
+        translations={
+            "de": GlobalValueTranslationFields(value="Fußzeile"),
+            "en": GlobalValueTranslationFields(value="Footer"),
+        },
+    )
+    await seed_translated_content(
+        session,
+        STATIC_PAGE,
+        StaticPageKind.IMPRINT,
+        fields=StaticPageFields(),
+        translations={
+            "de": StaticPageTranslationFields(content="Impressum"),
+            "en": StaticPageTranslationFields(content="Imprint"),
+        },
+    )
 
     await session.commit()

@@ -9,25 +9,19 @@ from fastapi import Response
 from backend.models.responses import ContentLanguageV1
 from backend.models.responses import GlobalsResponseV1
 from backend.models.tables import GlobalKey
-from backend.models.tables import GlobalTranslation
 from backend.routes.v1.globals import get_globals
 
 
-def _footer_text(language_tag: str) -> GlobalTranslation:
-    return GlobalTranslation(
-        key=GlobalKey.FOOTER_TEXT,
-        language_tag=language_tag,
-        value=f"Footer ({language_tag})",
-    )
+def _footer_text(language_tag: str) -> tuple[GlobalKey, str, str, str]:
+    return (GlobalKey.FOOTER_TEXT, language_tag, f"Footer ({language_tag})", f"Language ({language_tag})")
 
 
 def _language(language_tag: str) -> ContentLanguageV1:
     return ContentLanguageV1(language_tag=language_tag, name=f"Language ({language_tag})")
 
 
-def _session_with_translations(translations: list[GlobalTranslation]) -> AsyncMock:
+def _session_with_translations(rows: list[tuple[GlobalKey, str, str, str]]) -> AsyncMock:
     session: Final = AsyncMock()
-    rows: Final = [(translation, f"Language ({translation.language_tag})") for translation in translations]
     session.execute.return_value = Mock(all=Mock(return_value=rows))
     return session
 

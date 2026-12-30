@@ -8,24 +8,18 @@ from uuid import UUID
 from uuid import uuid4
 
 import sqlalchemy as sa
+from pydantic import AwareDatetime
+from pydantic import BaseModel
 from sqlmodel import Field
 from sqlmodel import SQLModel
 
+from backend.content_languages import SUPPORTED_DISPLAY_LANGUAGES
 from backend.models.content_language_types import CONTENT_LANGUAGE_TAG_PATTERN
 from backend.utils import utc_now
-
-
-class _AuditMixin(SQLModel):
-    created_at: datetime = Field(
-        default_factory=utc_now,
-        nullable=False,
-    )
-
-    updated_at: datetime = Field(
-        default_factory=utc_now,
-        nullable=False,
-        sa_column_kwargs={"onupdate": utc_now},
-    )
+from backend.versioned_entities import ChildTable
+from backend.versioned_entities import EnumIdentity
+from backend.versioned_entities import VersionedEntity
+from backend.workflows import Workflow
 
 
 @final
@@ -150,29 +144,6 @@ class OidcLoginTransaction(SQLModel, table=True):
     expires_at: datetime
 
 
-# WARNING: Changing the `GlobalKey` enum requires also creating a database
-#          migration to update the SQLAlchemy Enum type in the database.
-@final
-class GlobalKey(StrEnum):
-    FOOTER_TEXT = auto()
-
-
-@final
-class GlobalTranslation(SQLModel, table=True):
-    __tablename__ = "global_translations"  # type: ignore[reportAssignmentType]
-
-    key: GlobalKey = Field(primary_key=True)
-    language_tag: str = Field(foreign_key="content_languages.tag", primary_key=True, ondelete="RESTRICT")
-    value: str
-
-
-# WARNING: Changing the `StaticPageKind` enum requires also creating a database
-#          migration to update the SQLAlchemy Enum type in the database.
-@final
-class StaticPageKind(StrEnum):
-    IMPRINT = auto()
-
-
 @final
 class ContentLanguage(SQLModel, table=True):
     """A language that translated content may be stored in. Content is stored
@@ -197,47 +168,110 @@ class ContentLanguage(SQLModel, table=True):
     name: str  # Name of the language in the language itself, as spelled by CLDR.
 
 
-@final
-class StaticPage(SQLModel, table=True):
-    __tablename__ = "static_pages"  # type: ignore[reportAssignmentType]
+def _translation_table(fields: type[BaseModel]) -> ChildTable:
+    """The definition of a child table with one translation per language. Every new content needs one for each
+    supported display language.
+    """
+    return ChildTable(
+        name="translation",
+        fields=fields,
+        key=(
+            sa.Column(
+                "language_tag",
+                sa.String,
+                sa.ForeignKey("content_languages.tag", ondelete="RESTRICT"),
+                nullable=False,
+            ),
+        ),
+        required_keys=frozenset((language_tag,) for language_tag in SUPPORTED_DISPLAY_LANGUAGES),
+    )
 
-    kind: StaticPageKind = Field(primary_key=True)
-    language_tag: str = Field(foreign_key="content_languages.tag", primary_key=True, ondelete="RESTRICT")
+
+# WARNING: Changing the `GlobalKey` enum requires also creating a database
+#          migration to update the check constraint in the database.
+@final
+class GlobalKey(StrEnum):
+    FOOTER_TEXT = auto()
+
+
+@final
+class GlobalValueFields(BaseModel):
+    """A global value has no data besides its translations."""
+
+
+@final
+class GlobalValueTranslationFields(BaseModel):
+    value: str
+
+
+GLOBAL_VALUE = VersionedEntity(
+    name="global_value",
+    workflow=Workflow.AUTO_PUBLISH,
+    identity=EnumIdentity("key", GlobalKey),
+    fields=GlobalValueFields,
+    children=[_translation_table(GlobalValueTranslationFields)],
+)
+
+
+# WARNING: Changing the `StaticPageKind` enum requires also creating a database
+#          migration to update the check constraint in the database.
+@final
+class StaticPageKind(StrEnum):
+    IMPRINT = auto()
+
+
+@final
+class StaticPageFields(BaseModel):
+    """A static page has no data besides its translations."""
+
+
+@final
+class StaticPageTranslationFields(BaseModel):
     content: str
 
 
-@final
-class Event(_AuditMixin, table=True):
-    __tablename__ = "events"  # type: ignore[reportAssignmentType]
+STATIC_PAGE = VersionedEntity(
+    name="static_page",
+    workflow=Workflow.AUTO_PUBLISH,
+    identity=EnumIdentity("kind", StaticPageKind),
+    fields=StaticPageFields,
+    children=[_translation_table(StaticPageTranslationFields)],
+)
 
-    id: Optional[int] = Field(default=None, primary_key=True)
+
+@final
+class EventFields(BaseModel):
     start_date: date
     end_date: date
-    discord_url: Optional[str]
-    twitch_url: Optional[str]
-    youtube_channel_url: Optional[str]
-    publish_date: Optional[datetime]
-    call_for_papers_start: Optional[datetime]
-    call_for_papers_end: Optional[datetime]
-    frontpage_spotlight_date: Optional[datetime]
-    speakers_visible_from: Optional[datetime]
-    sponsors_visible_from: Optional[datetime]
-    media_partners_visible_from: Optional[datetime]
-    team_members_visible_from: Optional[datetime]
-    schedule_visible_from: Optional[datetime]
+    discord_url: str | None
+    twitch_url: str | None
+    youtube_channel_url: str | None
+    publish_date: AwareDatetime | None
+    call_for_papers_start: AwareDatetime | None
+    call_for_papers_end: AwareDatetime | None
+    frontpage_spotlight_date: AwareDatetime | None
+    speakers_visible_from: AwareDatetime | None
+    sponsors_visible_from: AwareDatetime | None
+    media_partners_visible_from: AwareDatetime | None
+    team_members_visible_from: AwareDatetime | None
+    schedule_visible_from: AwareDatetime | None
 
 
 @final
-class EventTranslation(_AuditMixin, table=True):
-    __tablename__ = "event_translations"  # type: ignore[reportAssignmentType]
-
-    event_id: int = Field(foreign_key="events.id", primary_key=True)
-    language_tag: str = Field(foreign_key="content_languages.tag", primary_key=True, ondelete="RESTRICT")
+class EventTranslationFields(BaseModel):
     title: str
     subtitle: str
-    presskit_url: Optional[str]
-    trailer_url: Optional[str]
-    trailer_poster_url: Optional[str]
-    trailer_subtitles_url: Optional[str]
+    presskit_url: str | None
+    trailer_url: str | None
+    trailer_poster_url: str | None
+    trailer_subtitles_url: str | None
     description_headline: str
     description: str
+
+
+EVENT = VersionedEntity(
+    name="event",
+    workflow=Workflow.AUTO_PUBLISH,
+    fields=EventFields,
+    children=[_translation_table(EventTranslationFields)],
+)

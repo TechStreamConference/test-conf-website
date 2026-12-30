@@ -1,4 +1,5 @@
 from collections.abc import AsyncGenerator
+from collections.abc import Callable
 from datetime import UTC
 from datetime import date
 from datetime import datetime
@@ -8,20 +9,30 @@ from typing import Final
 import httpx
 import pytest
 import pytest_asyncio
+import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.ext.asyncio import create_async_engine
-from sqlmodel import col
-from sqlmodel import delete
-from sqlmodel import select
 
 from backend.config import SETTINGS
 from backend.models.responses import ContentLanguageV1
 from backend.models.responses import EventNotFoundResponseV1
 from backend.models.responses import EventResponseV1
 from backend.models.responses import InvalidSequenceNumberResponseV1
-from backend.models.tables import Event
-from backend.models.tables import EventTranslation
+from backend.models.tables import EVENT
+from backend.models.tables import EventFields
+from backend.models.tables import EventTranslationFields
+from backend.revisions import ChildRow
+from backend.revisions import RevisionContent
+from backend.revisions import add_revision
+from backend.seed.content import add_event_identity
+from backend.versioned_entities import ALLOW_REVISION_CHANGES_SETTING
+from backend.workflows import RevisionAction
+from backend.workflows import RevisionState
+
+from .content import event_fields
+from .content import event_translation
+from .content import insert_revision
 
 pytestmark: Final = [
     pytest.mark.integration,
@@ -34,7 +45,8 @@ _SPANISH = ContentLanguageV1(language_tag="es", name="español")
 
 
 @pytest_asyncio.fixture
-async def events_for_current_event_test() -> AsyncGenerator[tuple[AsyncSession, list[Event]]]:
+async def session() -> AsyncGenerator[AsyncSession]:
+    """A session for the database of the running backend. Revisions and events that a test adds are deleted again."""
     engine: Final = create_async_engine(
         SETTINGS.database_url,
         pool_pre_ping=True,
@@ -44,105 +56,82 @@ async def events_for_current_event_test() -> AsyncGenerator[tuple[AsyncSession, 
         class_=AsyncSession,
         expire_on_commit=False,
     )
+    revisions: Final = EVENT.revision_table
+    translations: Final = EVENT.child_tables["translation"]
+    identities: Final = EVENT.identity_table
+    assert identities is not None
     try:
         async with session_factory() as session:
-            events: Final = list(
-                (await session.execute(select(Event).order_by(col(Event.start_date), col(Event.id)))).scalars(),
+            latest_revision_rows: Final = await session.execute(
+                sa.select(revisions.c.event_id, sa.func.max(revisions.c.revision)).group_by(revisions.c.event_id),
             )
-            assert len(events) >= 3
-            original_spotlight_dates: Final = [event.frontpage_spotlight_date for event in events]
-
+            latest_revisions: Final[dict[int, int]] = dict(latest_revision_rows.tuples().all())
             try:
-                yield session, events
+                yield session
             finally:
-                for event, original_spotlight_date in zip(events, original_spotlight_dates, strict=True):
-                    event.frontpage_spotlight_date = original_spotlight_date
+                await session.rollback()
+                _ = await session.execute(sa.select(sa.func.set_config(ALLOW_REVISION_CHANGES_SETTING, "on", True)))
+                for table in [translations, revisions]:
+                    for event_id, revision in latest_revisions.items():
+                        _ = await session.execute(
+                            table.delete().where(table.c.event_id == event_id, table.c.revision > revision),
+                        )
+                    _ = await session.execute(table.delete().where(table.c.event_id.not_in(latest_revisions)))
+                _ = await session.execute(identities.delete().where(identities.c.id.not_in(latest_revisions)))
                 await session.commit()
     finally:
         await engine.dispose()
+
+
+async def _spotlight(session: AsyncSession, spotlight_dates: Callable[[int], datetime | None]) -> list[int]:
+    """Gives every event the spotlight date that `spotlight_dates` returns for its position. Returns the event IDs."""
+    events: Final = EVENT.default_view
+    event_rows: Final = (
+        (await session.execute(sa.select(events).order_by(events.c.start_date, events.c.event_id))).mappings().all()
+    )
+    translations: Final = EVENT.child_views["translation"]
+    for index, event in enumerate(event_rows):
+        translation_rows = await session.execute(
+            sa.select(translations).where(translations.c.event_id == event["event_id"]),
+        )
+        fields = EventFields.model_validate(dict(event))
+        _ = await add_revision(
+            session,
+            EVENT,
+            event["event_id"],
+            state=RevisionState.PUBLISHED,
+            action=RevisionAction.EDITED,
+            created_by=None,
+            content=RevisionContent(
+                fields=fields.model_copy(update={"frontpage_spotlight_date": spotlight_dates(index)}),
+                children={
+                    "translation": [
+                        ChildRow(
+                            key={"language_tag": row["language_tag"]},
+                            fields=EventTranslationFields.model_validate(dict(row)),
+                        )
+                        for row in translation_rows.mappings()
+                    ],
+                },
+            ),
+        )
+    await session.commit()
+    return [event["event_id"] for event in event_rows]
 
 
 _SAME_DAY_EVENTS_YEAR = 2099
 
 
-@pytest_asyncio.fixture
-async def events_starting_on_the_same_day() -> AsyncGenerator[list[Event]]:
-    engine: Final = create_async_engine(
-        SETTINGS.database_url,
-        pool_pre_ping=True,
-    )
-    session_factory: Final = async_sessionmaker(
-        bind=engine,
-        class_=AsyncSession,
-        expire_on_commit=False,
-    )
-    try:
-        async with session_factory() as session:
-            start_date: Final = date(_SAME_DAY_EVENTS_YEAR, 5, 1)
-            events: Final = [
-                Event(
-                    start_date=start_date,
-                    end_date=start_date,
-                    discord_url=None,
-                    twitch_url=None,
-                    youtube_channel_url=None,
-                    publish_date=None,
-                    call_for_papers_start=None,
-                    call_for_papers_end=None,
-                    frontpage_spotlight_date=None,
-                    speakers_visible_from=None,
-                    sponsors_visible_from=None,
-                    media_partners_visible_from=None,
-                    team_members_visible_from=None,
-                    schedule_visible_from=None,
-                )
-                for _ in range(2)
-            ]
-            session.add_all(events)
-            await session.flush()
-            translations: Final = [
-                EventTranslation(
-                    event_id=event.id,
-                    language_tag=tag,
-                    title=f"Event {event.id}",
-                    subtitle="",
-                    presskit_url=None,
-                    trailer_url=None,
-                    trailer_poster_url=None,
-                    trailer_subtitles_url=None,
-                    description_headline="",
-                    description="",
-                )
-                for event in events
-                if event.id is not None
-                for tag in ["de", "en"]
-            ]
-            session.add_all(translations)
-            await session.commit()
-
-            try:
-                yield events
-            finally:
-                event_ids: Final = [event.id for event in events]
-                _ = await session.execute(delete(EventTranslation).where(col(EventTranslation.event_id).in_(event_ids)))
-                _ = await session.execute(delete(Event).where(col(Event.id).in_(event_ids)))
-                await session.commit()
-    finally:
-        await engine.dispose()
-
-
 @pytest.mark.asyncio
-async def test_current_event_route_returns_most_recently_spotlighted_event(
-    events_for_current_event_test: tuple[AsyncSession, list[Event]],
-) -> None:
-    session, events = events_for_current_event_test
+async def test_current_event_route_returns_most_recently_spotlighted_event(session: AsyncSession) -> None:
     now: Final = datetime.now(UTC)
-    for event in events:
-        event.frontpage_spotlight_date = None
-    events[0].frontpage_spotlight_date = now - timedelta(days=2)
-    events[1].frontpage_spotlight_date = now - timedelta(days=1)
-    events[2].frontpage_spotlight_date = now + timedelta(days=1)
-    await session.commit()
+    spotlight_dates: Final = {
+        0: now - timedelta(days=2),
+        1: now - timedelta(days=1),
+        2: now + timedelta(days=1),
+    }
+    event_ids: Final = await _spotlight(session, spotlight_dates.get)
+    assert len(event_ids) >= 3
 
     response: Final = httpx.get(
         f"{SETTINGS.backend_root_uri}/v1/event",
@@ -150,20 +139,15 @@ async def test_current_event_route_returns_most_recently_spotlighted_event(
     ).raise_for_status()
     current_event: Final = EventResponseV1.model_validate(response.json())
 
-    assert current_event.id == events[1].id
+    assert current_event.id == event_ids[1]
     assert current_event.language_details.language_tag == "en"
     assert current_event.language_details.is_language_fallback is False
 
 
 @pytest.mark.asyncio
-async def test_current_event_route_returns_not_found_when_no_event_is_applicable(
-    events_for_current_event_test: tuple[AsyncSession, list[Event]],
-) -> None:
-    session, events = events_for_current_event_test
+async def test_current_event_route_returns_not_found_when_no_event_is_applicable(session: AsyncSession) -> None:
     future: Final = datetime.now(UTC) + timedelta(days=1)
-    for index, event in enumerate(events):
-        event.frontpage_spotlight_date = None if index % 2 == 0 else future
-    await session.commit()
+    _ = await _spotlight(session, lambda index: None if index % 2 == 0 else future)
 
     response: Final = httpx.get(
         f"{SETTINGS.backend_root_uri}/v1/event",
@@ -222,9 +206,18 @@ async def test_event_route_negotiates_the_language_from_accept_language() -> Non
 
 
 @pytest.mark.asyncio
-async def test_event_route_keeps_events_starting_on_the_same_day_apart(
-    events_starting_on_the_same_day: list[Event],
-) -> None:
+async def test_event_route_keeps_events_starting_on_the_same_day_apart(session: AsyncSession) -> None:
+    event_ids: Final = [await add_event_identity(session) for _ in range(2)]
+    for event_id in event_ids:
+        await insert_revision(
+            session,
+            EVENT,
+            event_id,
+            event_fields(date(_SAME_DAY_EVENTS_YEAR, 5, 1)),
+            {tag: event_translation(f"Event {event_id}") for tag in ["de", "en"]},
+        )
+    await session.commit()
+
     responses: Final = [
         httpx.get(
             f"{SETTINGS.backend_root_uri}/v1/event/{_SAME_DAY_EVENTS_YEAR}/{sequence_number}",
@@ -236,7 +229,7 @@ async def test_event_route_keeps_events_starting_on_the_same_day_apart(
     numbered_events: Final = [
         EventResponseV1.model_validate(response.raise_for_status().json()) for response in responses[:2]
     ]
-    assert [event.id for event in numbered_events] == [event.id for event in events_starting_on_the_same_day]
+    assert [event.id for event in numbered_events] == event_ids
     for event in numbered_events:
         assert event.language_details.available_languages == [_GERMAN, _ENGLISH]
     assert responses[2].status_code == 404

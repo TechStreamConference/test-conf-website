@@ -49,7 +49,7 @@ Rules:
 - Database triggers reject `UPDATE`, `DELETE` and `TRUNCATE` on revision tables and their child tables. The anonymization after an erasure request bypasses it on purpose (section 8).
 - Revision numbers count up per entity and start at 1. We never reuse them.
 - The identity table does not point to the current revision. Queries find the current state (section 4).
-- Sometimes the identity is already a row in another table, such as a user or an account. In that case, we don't create an identity table. The revisions point to that row directly.
+- Sometimes the identity is already a row in another table, such as a user or an account. In that case, we don't create an identity table. The revisions point to that row directly. The identity can also be a member of an enum, such as the kind of a static page. Then there is no identity table either.
 - Some tables only get new rows but are not versioned entities, such as the table that marks registration tokens as used. They also get the triggers that reject `UPDATE`, `DELETE` and `TRUNCATE`.
 
 ### Translations and other child tables
@@ -60,9 +60,9 @@ Child tables are named like revision tables, because their rows belong to revisi
 
 - Every new revision contains all child rows. We copy the rows that didn't change. So a revision is always a complete snapshot of the content in all languages, and one request writes one revision for all languages.
 - The token of such content (section 7) is the latest revision number. If two people change different languages at the same time, the changes conflict, and the second person has to reload.
-- We check rules about the whole set on the complete set of the new revision. An example is "every supported display language is present".
+- We check rules about the whole set on the complete set of the new revision. For example, all translated content needs a translation for every supported display language. The definition of the child table lists these required rows, and `add_revision` rejects content without them. It doesn't check content that it copies on a change of state. So after we add a display language, content that lacks it can still be removed.
 
-Here is an example for events. The existing `events` table becomes `event_identities`, and everything that can change moves to the revisions:
+Here is an example for events. `event_identities` only has the ID, and everything that can change is in the revisions:
 
 ```text
 event_identities      id PK
@@ -74,7 +74,7 @@ event_translation_revisions
                       FK language_tag -> content_languages.tag
 ```
 
-Events keep their current behavior and use the workflow `AUTO_PUBLISH`. Other tables point to `event_identities.id`, which never changes. Global values and static pages will work the same way. Their identity is the `GlobalKey` or the page kind. They are still changed in place (section 8). We choose their workflow when we turn them into versioned entities.
+Events use the workflow `AUTO_PUBLISH`. Other tables point to `event_identities.id`, which never changes. Global values and static pages work the same way and use the same workflow. Their identity is the `GlobalKey` or the page kind, so they have no identity table.
 
 ## 3. Workflows
 
@@ -198,8 +198,8 @@ Shared code (`backend.revisions.add_revision`) writes the revisions of every ent
 
 Besides the fields and the workflow, a definition can:
 
-- use an existing table as the identity (section 2), or set the natural key of the generated identity table,
-- define child tables, such as translations,
+- use an existing table or an enum as the identity (section 2), or set the natural key of the generated identity table,
+- define child tables, such as translations, and the rows that they must have,
 - add constraints and columns that only this entity needs, such as `change_id` (section 7).
 
 From the definition, the code creates:
@@ -267,7 +267,7 @@ PostgreSQL uses MVCC (multi-version concurrency control: reading and writing hap
 
 The revision history is the audit trail. Every revision stores the action, the user and the time. Changes of content and changes of state are stored the same way. We don't need separate audit tables or approval tables.
 
-- Some data is still changed in place. Our goal is to move it to versioned entities, so that we can always see the full changes and who made them. Until then, these places still change data in place: `users.label`, sessions, user preferences, events, translations, global values and static pages.
+- Some data is still changed in place. Our goal is to move it to versioned entities, so that we can always see the full changes and who made them. Until then, these places still change data in place: `users.label`, sessions and user preferences.
 - After an erasure request, we anonymize personal data enough that nobody can identify the person by combining other data. This is the only case where we change revisions.
 
 ### Bypassing the trigger

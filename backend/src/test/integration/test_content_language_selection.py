@@ -9,19 +9,29 @@ from fastapi import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.ext.asyncio import create_async_engine
-from sqlmodel import col
-from sqlmodel import delete
 
 from backend.models.responses import ContentLanguageV1
-from backend.models.tables import Event
-from backend.models.tables import EventTranslation
+from backend.models.tables import EVENT
+from backend.models.tables import GLOBAL_VALUE
+from backend.models.tables import STATIC_PAGE
 from backend.models.tables import GlobalKey
-from backend.models.tables import GlobalTranslation
-from backend.models.tables import StaticPage
+from backend.models.tables import GlobalValueFields
+from backend.models.tables import GlobalValueTranslationFields
+from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
+from backend.models.tables import StaticPageTranslationFields
+from backend.revisions import add_revision
 from backend.routes.v1.events import get_event_by_year_and_sequence_number
 from backend.routes.v1.globals import get_globals
 from backend.routes.v1.imprint import get_imprint
+from backend.seed.content import add_event_identity
+from backend.versioned_entities import VersionedEntity
+from backend.workflows import RevisionAction
+from backend.workflows import RevisionState
+
+from .content import event_fields
+from .content import event_translation
+from .content import insert_revision
 
 pytestmark: Final = pytest.mark.integration
 
@@ -48,58 +58,52 @@ async def session(migrate_and_seed_database: str) -> AsyncGenerator[AsyncSession
         await engine.dispose()
 
 
-async def _delete_imprint_pages(session: AsyncSession, language_tags: list[str]) -> None:
-    _ = await session.execute(
-        delete(StaticPage).where(
-            col(StaticPage.kind) == StaticPageKind.IMPRINT,
-            col(StaticPage.language_tag).in_(language_tags),
-        ),
+async def _replace_imprint(session: AsyncSession, language_tags: list[str]) -> None:
+    await insert_revision(
+        session,
+        STATIC_PAGE,
+        StaticPageKind.IMPRINT,
+        StaticPageFields(),
+        {tag: StaticPageTranslationFields(content=f"Imprint ({tag})") for tag in language_tags},
+    )
+
+
+async def _replace_footer_text(session: AsyncSession, language_tags: list[str]) -> None:
+    await insert_revision(
+        session,
+        GLOBAL_VALUE,
+        GlobalKey.FOOTER_TEXT,
+        GlobalValueFields(),
+        {tag: GlobalValueTranslationFields(value=f"Footer ({tag})") for tag in language_tags},
     )
 
 
 async def _add_event(session: AsyncSession, language_tags: list[str]) -> None:
-    start_date: Final = date(_EVENT_YEAR, 5, 1)
-    event: Final = Event(
-        start_date=start_date,
-        end_date=start_date,
-        discord_url=None,
-        twitch_url=None,
-        youtube_channel_url=None,
-        publish_date=None,
-        call_for_papers_start=None,
-        call_for_papers_end=None,
-        frontpage_spotlight_date=None,
-        speakers_visible_from=None,
-        sponsors_visible_from=None,
-        media_partners_visible_from=None,
-        team_members_visible_from=None,
-        schedule_visible_from=None,
+    await insert_revision(
+        session,
+        EVENT,
+        await add_event_identity(session),
+        event_fields(date(_EVENT_YEAR, 5, 1)),
+        {tag: event_translation(f"Title ({tag})") for tag in language_tags},
     )
-    session.add(event)
-    await session.flush()
-    assert event.id is not None
-    for language_tag in language_tags:
-        session.add(
-            EventTranslation(
-                event_id=event.id,
-                language_tag=language_tag,
-                title=f"Title ({language_tag})",
-                subtitle="",
-                presskit_url=None,
-                trailer_url=None,
-                trailer_poster_url=None,
-                trailer_subtitles_url=None,
-                description_headline="",
-                description="",
-            ),
-        )
-        # Flush one by one, so that the rows are inserted in the given order.
-        await session.flush()
+
+
+async def _remove(session: AsyncSession, entity: VersionedEntity, identity: object) -> None:
+    _ = await add_revision(
+        session,
+        entity,
+        identity,
+        state=RevisionState.REMOVED,
+        action=RevisionAction.REMOVED,
+        created_by=None,
+    )
 
 
 @pytest.mark.asyncio
-async def test_imprint_without_pages_is_not_found(session: AsyncSession) -> None:
-    await _delete_imprint_pages(session, ["de", "en"])
+async def test_removed_imprint_is_not_found(session: AsyncSession) -> None:
+    # Content that lacks a supported display language can still be removed.
+    await _replace_imprint(session, ["de"])
+    await _remove(session, STATIC_PAGE, StaticPageKind.IMPRINT)
 
     with pytest.raises(HTTPException) as exc_info:
         _ = await get_imprint(["de"], Response(), session)
@@ -109,7 +113,7 @@ async def test_imprint_without_pages_is_not_found(session: AsyncSession) -> None
 
 @pytest.mark.asyncio
 async def test_imprint_with_one_page_delivers_it(session: AsyncSession) -> None:
-    await _delete_imprint_pages(session, ["en"])
+    await _replace_imprint(session, ["de"])
 
     imprint: Final = await get_imprint(["en-GB"], Response(), session)
 
@@ -134,8 +138,7 @@ async def test_imprint_with_several_pages_selects_by_lookup(
     expected_language: str,
     expected_fallback: bool,
 ) -> None:
-    session.add(StaticPage(kind=StaticPageKind.IMPRINT, language_tag="ja", content="Imprint (ja)"))
-    await session.flush()
+    await _replace_imprint(session, ["ja", "en", "de"])
 
     response: Final = Response()
     imprint: Final = await get_imprint(language_ranges, response, session)
@@ -214,8 +217,8 @@ async def test_event_with_several_translations_selects_by_lookup(
 
 
 @pytest.mark.asyncio
-async def test_globals_without_translations_are_not_found(session: AsyncSession) -> None:
-    _ = await session.execute(delete(GlobalTranslation))
+async def test_removed_globals_are_not_found(session: AsyncSession) -> None:
+    await _remove(session, GLOBAL_VALUE, GlobalKey.FOOTER_TEXT)
 
     with pytest.raises(HTTPException) as exc_info:
         _ = await get_globals(["de"], Response(), session)
@@ -239,8 +242,7 @@ async def test_globals_with_several_translations_select_by_lookup(
     expected_language: str,
     expected_fallback: bool,
 ) -> None:
-    session.add(GlobalTranslation(key=GlobalKey.FOOTER_TEXT, language_tag="ja", value="Footer (ja)"))
-    await session.flush()
+    await _replace_footer_text(session, ["ja", "en", "de"])
 
     response: Final = Response()
     globals_: Final = await get_globals(language_ranges, response, session)

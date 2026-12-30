@@ -22,6 +22,7 @@ from sqlalchemy_declarative_extensions import Views
 from backend.versioned_entities import REVISION_TABLE_INFO_KEY
 from backend.versioned_entities import VIEW_SOURCES_INFO_KEY
 from backend.versioned_entities import ChildTable
+from backend.versioned_entities import EnumIdentity
 from backend.versioned_entities import ExternalIdentity
 from backend.versioned_entities import GeneratedIdentity
 from backend.versioned_entities import VersionedEntity
@@ -34,6 +35,12 @@ from backend.workflows import Workflow
 class _Format(StrEnum):
     TALK = auto()
     PANEL = auto()
+
+
+@final
+class _PageKind(StrEnum):
+    IMPRINT = auto()
+    PRIVACY = auto()
 
 
 @final
@@ -253,6 +260,27 @@ def test_external_identity_creates_no_identity_table() -> None:
     assert entity.identity_table is None
     assert entity.identity_column.name == "user_id"
     assert [column.name for column in entity.revision_table.primary_key.columns] == ["user_id", "revision"]
+
+
+def test_enum_identity_accepts_only_the_members_of_the_enum() -> None:
+    entity: Final = VersionedEntity(
+        name="page",
+        workflow=Workflow.AUTO_PUBLISH,
+        fields=_SimpleFields,
+        identity=EnumIdentity("kind", _PageKind),
+        metadata=_metadata_with_users(),
+    )
+
+    assert entity.identity_table is None
+    assert entity.identity_column.name == "kind"
+    assert not entity.identity_column.nullable
+    assert [column.name for column in entity.revision_table.primary_key.columns] == ["kind", "revision"]
+    checks: Final = {
+        constraint.name: str(constraint.sqltext.compile(compile_kwargs={"literal_binds": True}))
+        for constraint in entity.revision_table.constraints
+        if isinstance(constraint, sa.CheckConstraint)
+    }
+    assert checks["ck_page_revisions_kind"] == "kind IN ('imprint', 'privacy')"
 
 
 def test_child_table_belongs_to_one_revision() -> None:

@@ -5,9 +5,9 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import Response
 from fastapi import status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
-from sqlmodel import select
 
 from backend.content_language_selection import CONTENT_LANGUAGE_RESPONSE_HEADERS
 from backend.content_language_selection import get_requested_language_ranges
@@ -17,12 +17,14 @@ from backend.database import get_session
 from backend.models.responses import ImprintPageContentNotFoundResponseV1
 from backend.models.responses import ImprintResponseV1
 from backend.models.responses import UnsupportedLanguageTagResponseV1
+from backend.models.tables import STATIC_PAGE
 from backend.models.tables import ContentLanguage
-from backend.models.tables import StaticPage
 from backend.models.tables import StaticPageKind
 from backend.utils import create_http_exception
 
 ROUTER = APIRouter()
+
+_STATIC_PAGE_TRANSLATIONS = STATIC_PAGE.child_views["translation"]
 
 
 @ROUTER.get(
@@ -48,27 +50,31 @@ async def get_imprint(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> ImprintResponseV1:
     statement: Final = (
-        select(StaticPage, col(ContentLanguage.name))
+        select(
+            _STATIC_PAGE_TRANSLATIONS.c.language_tag,
+            _STATIC_PAGE_TRANSLATIONS.c.content,
+            col(ContentLanguage.name),
+        )
         .join(
             ContentLanguage,
-            col(ContentLanguage.tag) == col(StaticPage.language_tag),
+            col(ContentLanguage.tag) == _STATIC_PAGE_TRANSLATIONS.c.language_tag,
         )
-        .where(col(StaticPage.kind) == StaticPageKind.IMPRINT)
-        .order_by(col(StaticPage.language_tag))
+        .where(_STATIC_PAGE_TRANSLATIONS.c.kind == StaticPageKind.IMPRINT)
+        .order_by(_STATIC_PAGE_TRANSLATIONS.c.language_tag)
     )
     rows: Final = (await session.execute(statement)).all()
-    pages_by_language_tag: Final = {page.language_tag: page for page, _ in rows}
-    language_names: Final = {page.language_tag: language_name for page, language_name in rows}
-    if not pages_by_language_tag:
+    contents_by_language_tag: Final[dict[str, str]] = {language_tag: content for language_tag, content, _ in rows}
+    language_names: Final[dict[str, str]] = {language_tag: language_name for language_tag, _, language_name in rows}
+    if not contents_by_language_tag:
         raise create_http_exception(
             status.HTTP_404_NOT_FOUND,
             ImprintPageContentNotFoundResponseV1(),
         )
 
-    selection: Final = select_content_language(language_ranges, pages_by_language_tag)
+    selection: Final = select_content_language(language_ranges, contents_by_language_tag)
     response.headers["Content-Language"] = selection.language_tag
 
     return ImprintResponseV1(
-        content=pages_by_language_tag[selection.language_tag].content,
+        content=contents_by_language_tag[selection.language_tag],
         language_details=language_details_v1_from_selection(selection, language_names),
     )
