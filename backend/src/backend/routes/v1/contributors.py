@@ -26,6 +26,7 @@ from backend.models.responses import TeamMemberNotFoundResponseV1
 from backend.models.responses import TeamMembersResponseV1
 from backend.models.responses import UnsupportedLanguageTagResponseV1
 from backend.models.tables import ContributorKind
+from backend.utils import IdInPath
 from backend.utils import create_http_exception
 
 ROUTER = APIRouter()
@@ -83,7 +84,7 @@ async def get_speakers_of_event(
     responses={
         status.HTTP_200_OK: {"model": ContributorV1, "headers": CONTENT_LANGUAGE_RESPONSE_HEADERS},
         status.HTTP_404_NOT_FOUND: {"model": SpeakerNotFoundResponseV1},
-        # FastAPI rejects a `contributor_id` that is not a number.
+        # FastAPI rejects a `contributor_id` that is not a valid ID.
         status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "model": UnsupportedLanguageTagResponseV1 | RequestValidationErrorResponseV1,
         },
@@ -94,7 +95,7 @@ async def get_speaker(
     session: Annotated[AsyncSession, Depends(get_session)],
     language_ranges: Annotated[list[str], Depends(get_requested_language_ranges)],
     response: Response,
-    contributor_id: int,
+    contributor_id: IdInPath,
 ) -> ContributorV1:
     speaker: Final = await fetch_public_contributor(
         session,
@@ -160,7 +161,7 @@ async def get_team_members_of_event(
     responses={
         status.HTTP_200_OK: {"model": ContributorV1, "headers": CONTENT_LANGUAGE_RESPONSE_HEADERS},
         status.HTTP_404_NOT_FOUND: {"model": TeamMemberNotFoundResponseV1},
-        # FastAPI rejects a `contributor_id` that is not a number.
+        # FastAPI rejects a `contributor_id` that is not a valid ID.
         status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "model": UnsupportedLanguageTagResponseV1 | RequestValidationErrorResponseV1,
         },
@@ -171,7 +172,7 @@ async def get_team_member(
     session: Annotated[AsyncSession, Depends(get_session)],
     language_ranges: Annotated[list[str], Depends(get_requested_language_ranges)],
     response: Response,
-    contributor_id: int,
+    contributor_id: IdInPath,
 ) -> ContributorV1:
     team_member: Final = await fetch_public_contributor(
         session,

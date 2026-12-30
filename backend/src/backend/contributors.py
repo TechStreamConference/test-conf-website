@@ -20,6 +20,7 @@ from backend.models.tables import SPEAKER_RELEASE
 from backend.models.tables import ContributorKind
 from backend.models.tables import EventContributorTranslationFields
 from backend.translations import fetch_translated
+from backend.utils import alphabetical_key
 from backend.utils import is_reached
 from backend.utils import utc_now
 from backend.workflows import RevisionState
@@ -116,7 +117,7 @@ async def fetch_public_contributors(
     )
     photos: Final = await fetch_images(session, {contributor.fields.photo_id for contributor in contributors})
     responses: Final[list[ContributorV1]] = []
-    for contributor in sorted(contributors, key=lambda contributor: contributor.fields.name.casefold()):
+    for contributor in sorted(contributors, key=lambda contributor: alphabetical_key(contributor.fields.name)):
         translation, language_details = contributor.translate(language_ranges)
         responses.append(
             ContributorV1(

@@ -265,7 +265,7 @@ async def test_each_event_has_its_own_people_sorted_by_name(
             frontpage_spotlight_date=_PAST + timedelta(minutes=month),
             team_members_visible_from=_PAST,
         )
-        for name in (f"b{month}", f"C{month}", f"A{month}"):
+        for name in (f"b{month}", f"Z{month}", f"Äc{month}", f"A{month}"):
             _ = await _add_public(db, kind, event_id, name)
         _ = await _add_public(db, _TEAM_MEMBER if kind is _SPEAKER else _SPEAKER, event_id, "Other kind")
 
@@ -275,9 +275,9 @@ async def test_each_event_has_its_own_people_sorted_by_name(
     }
 
     assert names == {
-        f"/{_YEAR}/1": ["A5", "b5", "C5"],
-        f"/{_YEAR}/latest": ["A6", "b6", "C6"],
-        "": ["A6", "b6", "C6"],
+        f"/{_YEAR}/1": ["A5", "Äc5", "b5", "Z5"],
+        f"/{_YEAR}/latest": ["A6", "Äc6", "b6", "Z6"],
+        "": ["A6", "Äc6", "b6", "Z6"],
     }
 
 
@@ -311,3 +311,15 @@ async def test_a_speaker_is_not_found_as_a_team_member(db: AsyncSession, api: ht
 
     assert (await api.get(f"team-members/{speaker.contributor_id}")).status_code == 404
     assert (await api.get(f"speakers/{team_member.contributor_id}")).status_code == 404
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["speakers", "team-members"])
+@pytest.mark.parametrize(("contributor_id", "status_code"), [(2**31 - 1, 404), (2**31, 422), (0, 422)])
+async def test_ids_that_the_database_cannot_store_are_rejected(
+    api: httpx.AsyncClient,
+    path: str,
+    contributor_id: int,
+    status_code: int,
+) -> None:
+    assert (await api.get(f"{path}/{contributor_id}")).status_code == status_code

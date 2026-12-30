@@ -1,19 +1,32 @@
 import hashlib
 import secrets
+import unicodedata
 from datetime import UTC
 from datetime import datetime
+from typing import Annotated
 from typing import Final
 
 from fastapi import HTTPException
+from fastapi import Path
 from pydantic import BaseModel
 
 _BROWSER_SECRET_BYTES = 32
 _SESSION_TOKEN_BYTES = 32
 
 
+# An ID in the address of a route. Larger numbers don't fit into the ID columns of the database.
+type IdInPath = Annotated[int, Path(ge=1, le=2**31 - 1)]
+
+
 def utc_now() -> datetime:
     """Current time as a timezone-aware UTC datetime."""
     return datetime.now(UTC)
+
+
+def alphabetical_key(text: str) -> str:
+    """A key that sorts texts without regard to case and accents, so that `Änne` comes before `Zoe`."""
+    decomposed: Final = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(character for character in decomposed if not unicodedata.combining(character))
 
 
 def generate_browser_secret() -> str:
