@@ -244,6 +244,23 @@ class CsrfProtectionResponseV1(ApiResponseModel):
 
 
 @final
+class MissingRoleResponseV1(ApiResponseModel):
+    """The user is logged in, but has none of the roles that the request needs."""
+
+    detail: Literal["You don't have the required role."] = "You don't have the required role."
+
+
+@final
+class RolesV1(ApiResponseModel):
+    """The roles of a user. A user can have several roles, or none."""
+
+    owner: bool = Field(description="Whether the user can manage admins and other owners.")
+    admin: bool = Field(description="Whether the user has the rights of an admin. Always true for owners.")
+    speaker: bool = Field(description="Whether the user is a speaker of at least one event.")
+    team_member: bool = Field(description="Whether the user is a team member of at least one event.")
+
+
+@final
 class RegionalSettingsV1(ApiResponseModel):
     timezone: IanaTimezone
     locale: Bcp47Locale
@@ -269,6 +286,13 @@ class MeResponseV1(ApiResponseModel):
     id: int
     email: str
     username: str
+    roles: RolesV1
+    participation_blocked: bool = Field(
+        description=(
+            "Whether the user is banned from taking part in events. "
+            + "A banned user is neither a speaker nor a team member."
+        ),
+    )
     regional_settings: Optional[RegionalSettingsV1]
     regional_settings_change: Optional[RegionalSettingsChangeV1]
     # Missing if the user hasn't chosen a display language.

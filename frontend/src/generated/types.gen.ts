@@ -419,6 +419,16 @@ export type MeResponseV1 = {
      */
     username: string;
     /**
+     * Roles
+     */
+    roles: RolesV1;
+    /**
+     * Participation Blocked
+     *
+     * Whether the user is banned from taking part in events. A banned user is neither a speaker nor a team member.
+     */
+    participationBlocked: boolean;
+    /**
      * Regional Settings
      */
     regionalSettings: RegionalSettingsV1 | null;
@@ -580,6 +590,38 @@ export type RequestValidationErrorV1 = {
     ctx?: {
         [key: string]: unknown;
     };
+};
+
+/**
+ * RolesV1
+ *
+ * The roles of a user. A user can have several roles, or none.
+ */
+export type RolesV1 = {
+    /**
+     * Owner
+     *
+     * Whether the user can manage admins and other owners.
+     */
+    owner: boolean;
+    /**
+     * Admin
+     *
+     * Whether the user has the rights of an admin. Always true for owners.
+     */
+    admin: boolean;
+    /**
+     * Speaker
+     *
+     * Whether the user is a speaker of at least one event.
+     */
+    speaker: boolean;
+    /**
+     * Team Member
+     *
+     * Whether the user is a team member of at least one event.
+     */
+    teamMember: boolean;
 };
 
 /**

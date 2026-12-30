@@ -22,6 +22,7 @@ from backend.models.tables import UserPreferences
 from backend.models.tables import UserSession
 from backend.oidc import AuthorizationRequest
 from backend.oidc import UserClaims
+from backend.roles import UserPermissions
 from backend.routes.v1.auth import _is_valid_redirect_url  # type: ignore[reportPrivateUsage]
 from backend.routes.v1.auth import callback
 from backend.routes.v1.auth import login
@@ -68,6 +69,13 @@ def _authenticated(*, user_id: int = 42, session_id: int = 1) -> AuthenticatedSe
         absolute_expires_at=now + timedelta(days=30),
     )
     return AuthenticatedSession(account=account, session=user_session)
+
+
+@pytest.fixture
+def no_roles(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Gives every user no roles, without reading the database."""
+    permissions: Final = UserPermissions(roles=frozenset(), participation_blocked=False)
+    monkeypatch.setattr("backend.routes.v1.auth.fetch_permissions", AsyncMock(return_value=permissions))
 
 
 def _transaction(*, browser_secret: str = _TEST_BROWSER_VALUE, expired: bool = False) -> OidcLoginTransaction:
@@ -356,6 +364,7 @@ async def test_callback_creates_user_and_session_and_clears_login_cookie(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("no_roles")
 async def test_me_maps_current_account() -> None:
     session: Final = _session()
     _store(session)
@@ -366,6 +375,8 @@ async def test_me_maps_current_account() -> None:
         "id": 42,
         "email": "user@example.com",
         "username": "test-user",
+        "roles": {"owner": False, "admin": False, "speaker": False, "teamMember": False},
+        "participationBlocked": False,
         "regionalSettings": None,
         "regionalSettingsChange": None,
         "preferredDisplayLanguage": None,
@@ -374,6 +385,7 @@ async def test_me_maps_current_account() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("no_roles")
 async def test_me_exposes_stored_preferences() -> None:
     session: Final = _session()
     _store(session, UserPreferences(user_id=42, timezone="Europe/Istanbul", locale="tr-TR"))
@@ -388,6 +400,7 @@ async def test_me_exposes_stored_preferences() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("no_roles")
 async def test_me_exposes_preferred_display_language_without_regional_settings() -> None:
     session: Final = _session()
     _store(session, UserDisplayLanguagePreference(user_id=42, language_tag="de"))
@@ -400,6 +413,7 @@ async def test_me_exposes_preferred_display_language_without_regional_settings()
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("no_roles")
 async def test_me_exposes_pending_regional_settings_change() -> None:
     session: Final = _session()
     _store(session, UserPreferences(user_id=42, timezone="Europe/Berlin", locale="de-DE"))
@@ -415,6 +429,7 @@ async def test_me_exposes_pending_regional_settings_change() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("no_roles")
 async def test_me_exposes_pending_locale_change() -> None:
     session: Final = _session()
     _store(session, UserPreferences(user_id=42, timezone="Europe/Berlin", locale="de-DE"))
