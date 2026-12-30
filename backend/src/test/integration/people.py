@@ -1,5 +1,6 @@
 """Adds users and their rights."""
 
+from datetime import datetime
 from typing import Final
 from uuid import uuid4
 
@@ -8,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.models.tables import ADMINISTRATOR
 from backend.models.tables import EVENT_CONTRIBUTOR
 from backend.models.tables import PARTICIPATION_BAN
+from backend.models.tables import SPEAKER_RELEASE
 from backend.models.tables import Account
 from backend.models.tables import AdministratorFields
 from backend.models.tables import ContributorKind
@@ -15,6 +17,7 @@ from backend.models.tables import EventContributorFields
 from backend.models.tables import EventContributorTranslationFields
 from backend.models.tables import ParticipationBanFields
 from backend.models.tables import PermissionLevel
+from backend.models.tables import SpeakerReleaseFields
 from backend.models.tables import User
 from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
@@ -147,4 +150,17 @@ async def change_contributor_state(session: AsyncSession, contributor_id: int, s
         state=state,
         action=RevisionAction.EDITED,
         created_by=None,
+    )
+
+
+async def release_speaker(session: AsyncSession, contributor_id: int, visible_from: datetime) -> None:
+    """Sets the date from which the speaker is public."""
+    _ = await add_revision(
+        session,
+        SPEAKER_RELEASE,
+        contributor_id,
+        state=RevisionState.PUBLISHED,
+        action=RevisionAction.EDITED,
+        created_by=None,
+        content=RevisionContent(fields=SpeakerReleaseFields(visible_from=visible_from)),
     )

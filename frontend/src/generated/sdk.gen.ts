@@ -4,7 +4,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { BackendDependencyHealthCheckData, BackendDependencyHealthCheckErrors, BackendDependencyHealthCheckResponses, BackendLivenessCheckData, BackendLivenessCheckResponses, ClearCurrentUserDisplayLanguageV1Data, ClearCurrentUserDisplayLanguageV1Errors, ClearCurrentUserDisplayLanguageV1Responses, DecideRegionalSettingsChangeV1Data, DecideRegionalSettingsChangeV1Errors, DecideRegionalSettingsChangeV1Responses, GetCurrentEventV1Data, GetCurrentEventV1Errors, GetCurrentEventV1Responses, GetCurrentUserV1Data, GetCurrentUserV1Errors, GetCurrentUserV1Responses, GetEventByYearAndSequenceNumberV1Data, GetEventByYearAndSequenceNumberV1Errors, GetEventByYearAndSequenceNumberV1Responses, GetFileV1Data, GetFileV1Errors, GetFileV1Responses, GetGlobalsV1Data, GetGlobalsV1Errors, GetGlobalsV1Responses, GetImprintV1Data, GetImprintV1Errors, GetImprintV1Responses, GetMediaPartnersOfCurrentEventV1Data, GetMediaPartnersOfCurrentEventV1Errors, GetMediaPartnersOfCurrentEventV1Responses, GetMediaPartnersOfEventV1Data, GetMediaPartnersOfEventV1Errors, GetMediaPartnersOfEventV1Responses, GetPrivacyPolicyV1Data, GetPrivacyPolicyV1Errors, GetPrivacyPolicyV1Responses, GetSponsorsOfCurrentEventV1Data, GetSponsorsOfCurrentEventV1Errors, GetSponsorsOfCurrentEventV1Responses, GetSponsorsOfEventV1Data, GetSponsorsOfEventV1Errors, GetSponsorsOfEventV1Responses, LoginCallbackV1Data, LoginCallbackV1Errors, LoginCallbackV1Responses, LoginV1Data, LoginV1Errors, ReportRegionalSettingsV1Data, ReportRegionalSettingsV1Errors, ReportRegionalSettingsV1Responses, SetCurrentUserDisplayLanguageV1Data, SetCurrentUserDisplayLanguageV1Errors, SetCurrentUserDisplayLanguageV1Responses, UpdateCurrentUserPreferencesV1Data, UpdateCurrentUserPreferencesV1Errors, UpdateCurrentUserPreferencesV1Responses } from './types.gen';
+import type { BackendDependencyHealthCheckData, BackendDependencyHealthCheckErrors, BackendDependencyHealthCheckResponses, BackendLivenessCheckData, BackendLivenessCheckResponses, ClearCurrentUserDisplayLanguageV1Data, ClearCurrentUserDisplayLanguageV1Errors, ClearCurrentUserDisplayLanguageV1Responses, DecideRegionalSettingsChangeV1Data, DecideRegionalSettingsChangeV1Errors, DecideRegionalSettingsChangeV1Responses, GetCurrentEventV1Data, GetCurrentEventV1Errors, GetCurrentEventV1Responses, GetCurrentUserV1Data, GetCurrentUserV1Errors, GetCurrentUserV1Responses, GetEventByYearAndSequenceNumberV1Data, GetEventByYearAndSequenceNumberV1Errors, GetEventByYearAndSequenceNumberV1Responses, GetFileV1Data, GetFileV1Errors, GetFileV1Responses, GetGlobalsV1Data, GetGlobalsV1Errors, GetGlobalsV1Responses, GetImprintV1Data, GetImprintV1Errors, GetImprintV1Responses, GetMediaPartnersOfCurrentEventV1Data, GetMediaPartnersOfCurrentEventV1Errors, GetMediaPartnersOfCurrentEventV1Responses, GetMediaPartnersOfEventV1Data, GetMediaPartnersOfEventV1Errors, GetMediaPartnersOfEventV1Responses, GetPrivacyPolicyV1Data, GetPrivacyPolicyV1Errors, GetPrivacyPolicyV1Responses, GetSpeakersOfCurrentEventV1Data, GetSpeakersOfCurrentEventV1Errors, GetSpeakersOfCurrentEventV1Responses, GetSpeakersOfEventV1Data, GetSpeakersOfEventV1Errors, GetSpeakersOfEventV1Responses, GetSpeakerV1Data, GetSpeakerV1Errors, GetSpeakerV1Responses, GetSponsorsOfCurrentEventV1Data, GetSponsorsOfCurrentEventV1Errors, GetSponsorsOfCurrentEventV1Responses, GetSponsorsOfEventV1Data, GetSponsorsOfEventV1Errors, GetSponsorsOfEventV1Responses, GetTeamMembersOfCurrentEventV1Data, GetTeamMembersOfCurrentEventV1Errors, GetTeamMembersOfCurrentEventV1Responses, GetTeamMembersOfEventV1Data, GetTeamMembersOfEventV1Errors, GetTeamMembersOfEventV1Responses, GetTeamMemberV1Data, GetTeamMemberV1Errors, GetTeamMemberV1Responses, LoginCallbackV1Data, LoginCallbackV1Errors, LoginCallbackV1Responses, LoginV1Data, LoginV1Errors, ReportRegionalSettingsV1Data, ReportRegionalSettingsV1Errors, ReportRegionalSettingsV1Responses, SetCurrentUserDisplayLanguageV1Data, SetCurrentUserDisplayLanguageV1Errors, SetCurrentUserDisplayLanguageV1Responses, UpdateCurrentUserPreferencesV1Data, UpdateCurrentUserPreferencesV1Errors, UpdateCurrentUserPreferencesV1Responses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -40,6 +40,48 @@ export const loginCallbackV1 = <ThrowOnError extends boolean = false>(options?: 
  * Returns the local user derived from the current application session.
  */
 export const getCurrentUserV1 = <ThrowOnError extends boolean = false>(options?: Options<GetCurrentUserV1Data, ThrowOnError>): RequestResult<GetCurrentUserV1Responses, GetCurrentUserV1Errors, ThrowOnError> => (options?.client ?? client).get<GetCurrentUserV1Responses, GetCurrentUserV1Errors, ThrowOnError>({ url: '/v1/auth/me', ...options });
+
+/**
+ * Get the speakers of the current event
+ *
+ * Retrieve the public speakers of the event that is currently featured on the front page.
+ */
+export const getSpeakersOfCurrentEventV1 = <ThrowOnError extends boolean = false>(options?: Options<GetSpeakersOfCurrentEventV1Data, ThrowOnError>): RequestResult<GetSpeakersOfCurrentEventV1Responses, GetSpeakersOfCurrentEventV1Errors, ThrowOnError> => (options?.client ?? client).get<GetSpeakersOfCurrentEventV1Responses, GetSpeakersOfCurrentEventV1Errors, ThrowOnError>({ url: '/v1/event/speakers', ...options });
+
+/**
+ * Get the speakers of an event
+ *
+ * Retrieve the public speakers of the public event with this year and number.
+ */
+export const getSpeakersOfEventV1 = <ThrowOnError extends boolean = false>(options: Options<GetSpeakersOfEventV1Data, ThrowOnError>): RequestResult<GetSpeakersOfEventV1Responses, GetSpeakersOfEventV1Errors, ThrowOnError> => (options.client ?? client).get<GetSpeakersOfEventV1Responses, GetSpeakersOfEventV1Errors, ThrowOnError>({ url: '/v1/event/{year}/{sequence_number}/speakers', ...options });
+
+/**
+ * Get a speaker
+ *
+ * Retrieve the profile of a speaker for one event. A speaker who is not public is not found.
+ */
+export const getSpeakerV1 = <ThrowOnError extends boolean = false>(options: Options<GetSpeakerV1Data, ThrowOnError>): RequestResult<GetSpeakerV1Responses, GetSpeakerV1Errors, ThrowOnError> => (options.client ?? client).get<GetSpeakerV1Responses, GetSpeakerV1Errors, ThrowOnError>({ url: '/v1/speakers/{contributor_id}', ...options });
+
+/**
+ * Get the team members of the current event
+ *
+ * Retrieve the public team members of the event that is currently featured on the front page.
+ */
+export const getTeamMembersOfCurrentEventV1 = <ThrowOnError extends boolean = false>(options?: Options<GetTeamMembersOfCurrentEventV1Data, ThrowOnError>): RequestResult<GetTeamMembersOfCurrentEventV1Responses, GetTeamMembersOfCurrentEventV1Errors, ThrowOnError> => (options?.client ?? client).get<GetTeamMembersOfCurrentEventV1Responses, GetTeamMembersOfCurrentEventV1Errors, ThrowOnError>({ url: '/v1/event/team-members', ...options });
+
+/**
+ * Get the team members of an event
+ *
+ * Retrieve the public team members of the public event with this year and number.
+ */
+export const getTeamMembersOfEventV1 = <ThrowOnError extends boolean = false>(options: Options<GetTeamMembersOfEventV1Data, ThrowOnError>): RequestResult<GetTeamMembersOfEventV1Responses, GetTeamMembersOfEventV1Errors, ThrowOnError> => (options.client ?? client).get<GetTeamMembersOfEventV1Responses, GetTeamMembersOfEventV1Errors, ThrowOnError>({ url: '/v1/event/{year}/{sequence_number}/team-members', ...options });
+
+/**
+ * Get a team member
+ *
+ * Retrieve the profile of a team member for one event. A team member who is not public is not found.
+ */
+export const getTeamMemberV1 = <ThrowOnError extends boolean = false>(options: Options<GetTeamMemberV1Data, ThrowOnError>): RequestResult<GetTeamMemberV1Responses, GetTeamMemberV1Errors, ThrowOnError> => (options.client ?? client).get<GetTeamMemberV1Responses, GetTeamMemberV1Errors, ThrowOnError>({ url: '/v1/team-members/{contributor_id}', ...options });
 
 /**
  * Get the current event

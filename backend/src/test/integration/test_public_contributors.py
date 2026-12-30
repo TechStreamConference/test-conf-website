@@ -1,0 +1,313 @@
+"""Tests which speakers and team members the public sees, with a real PostgreSQL database."""
+
+from collections.abc import Awaitable
+from collections.abc import Callable
+from datetime import UTC
+from datetime import date
+from datetime import datetime
+from datetime import timedelta
+from typing import Final
+from typing import NamedTuple
+from typing import final
+
+import httpx
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.contributors import PendingChange
+from backend.contributors import fetch_pending_changes
+from backend.models.responses import ContributorV1
+from backend.models.responses import SpeakersResponseV1
+from backend.models.responses import TeamMembersResponseV1
+from backend.models.tables import SPEAKER_RELEASE
+from backend.models.tables import ContributorKind
+from backend.revisions import add_revision
+from backend.workflows import RevisionAction
+from backend.workflows import RevisionState
+
+from .content import add_event
+from .content import event_fields
+from .people import add_contributor
+from .people import add_user
+from .people import ban_from_participation
+from .people import change_contributor_state
+from .people import change_profile
+from .people import end_participation_ban
+from .people import release_speaker
+
+pytestmark: Final = [pytest.mark.integration, pytest.mark.usefixtures("files_directory")]
+
+_YEAR = 2098
+_PAST = datetime.now(UTC) - timedelta(hours=1)
+_FUTURE = datetime.now(UTC) + timedelta(days=1)
+
+_SPEAKER = ContributorKind.SPEAKER
+_TEAM_MEMBER = ContributorKind.TEAM_MEMBER
+
+
+@final
+class _Person(NamedTuple):
+    user_id: int
+    contributor_id: int
+
+
+async def _add_event(db: AsyncSession, *, month: int = 5, **dates: datetime | None) -> int:
+    return await add_event(db, event_fields(date(_YEAR, month, 1)).model_copy(update=dates))
+
+
+async def _add_public(
+    db: AsyncSession,
+    kind: ContributorKind,
+    event_id: int,
+    name: str = "Name",
+    languages: tuple[str, ...] = ("de", "en"),
+) -> _Person:
+    user_id: Final = await add_user(db)
+    contributor_id: Final = await add_contributor(db, user_id, event_id, kind, name=name, languages=languages)
+    if kind is _SPEAKER:
+        await release_speaker(db, contributor_id, _PAST)
+    return _Person(user_id, contributor_id)
+
+
+async def _fetch(
+    api: httpx.AsyncClient,
+    kind: ContributorKind,
+    event: str = f"/{_YEAR}/1",
+    language: str = "de",
+) -> list[ContributorV1]:
+    path: Final = "speakers" if kind is _SPEAKER else "team-members"
+    response: Final = await api.get(f"event{event}/{path}", params={"language": language})
+    body: Final[object] = response.raise_for_status().json()
+    if kind is _SPEAKER:
+        return SpeakersResponseV1.model_validate(body).speakers
+    return TeamMembersResponseV1.model_validate(body).team_members
+
+
+async def _assert_visible(api: httpx.AsyncClient, kind: ContributorKind, contributor_id: int, *, visible: bool) -> None:
+    """Checks the list of the event and the route of the single person."""
+    assert [person.id for person in await _fetch(api, kind)] == ([contributor_id] if visible else [])
+    path: Final = "speakers" if kind is _SPEAKER else "team-members"
+    assert (await api.get(f"{path}/{contributor_id}")).status_code == (200 if visible else 404)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("visible_from", "visible"),
+    [
+        pytest.param(None, False, id="no date"),
+        pytest.param(_FUTURE, False, id="future date"),
+        pytest.param(_PAST, True, id="past date"),
+    ],
+)
+async def test_speakers_are_public_from_their_own_date(
+    db: AsyncSession,
+    api: httpx.AsyncClient,
+    visible_from: datetime | None,
+    visible: bool,
+) -> None:
+    event_id: Final = await _add_event(db, team_members_visible_from=None if visible else _PAST)
+    user_id: Final = await add_user(db)
+    contributor_id: Final = await add_contributor(db, user_id, event_id, _SPEAKER)
+    if visible_from is not None:
+        await release_speaker(db, contributor_id, visible_from)
+    # The date of the same person at another event has no effect.
+    other_id: Final = await add_contributor(db, user_id, await _add_event(db, month=6), _SPEAKER)
+    await release_speaker(db, other_id, _FUTURE if visible else _PAST)
+
+    await _assert_visible(api, _SPEAKER, contributor_id, visible=visible)
+
+
+@pytest.mark.asyncio
+async def test_a_speaker_is_hidden_again_without_their_date(db: AsyncSession, api: httpx.AsyncClient) -> None:
+    speaker: Final = await _add_public(db, _SPEAKER, await _add_event(db))
+    _ = await add_revision(
+        db,
+        SPEAKER_RELEASE,
+        speaker.contributor_id,
+        state=RevisionState.REMOVED,
+        action=RevisionAction.REMOVED,
+        created_by=None,
+    )
+
+    await _assert_visible(api, _SPEAKER, speaker.contributor_id, visible=False)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("visible_from", "visible"),
+    [
+        pytest.param(None, False, id="no date"),
+        pytest.param(_FUTURE, False, id="future date"),
+        pytest.param(_PAST, True, id="past date"),
+    ],
+)
+async def test_team_members_are_public_from_the_date_of_the_event(
+    db: AsyncSession,
+    api: httpx.AsyncClient,
+    visible_from: datetime | None,
+    visible: bool,
+) -> None:
+    team_member: Final = await _add_public(
+        db,
+        _TEAM_MEMBER,
+        await _add_event(db, team_members_visible_from=visible_from),
+    )
+
+    await _assert_visible(api, _TEAM_MEMBER, team_member.contributor_id, visible=visible)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ContributorKind)
+async def test_people_of_an_unpublished_event_are_not_found(
+    db: AsyncSession,
+    api: httpx.AsyncClient,
+    kind: ContributorKind,
+) -> None:
+    event_id: Final = await _add_event(db, publish_date=_FUTURE, team_members_visible_from=_PAST)
+    person: Final = await _add_public(db, kind, event_id)
+    path: Final = "speakers" if kind is _SPEAKER else "team-members"
+
+    assert (await api.get(f"event/{_YEAR}/1/{path}")).status_code == 404
+    assert (await api.get(f"{path}/{person.contributor_id}")).status_code == 404
+
+
+async def _remove(db: AsyncSession, person: _Person) -> None:
+    await change_contributor_state(db, person.contributor_id, RevisionState.REMOVED)
+
+
+async def _ban(db: AsyncSession, person: _Person) -> None:
+    await ban_from_participation(db, person.user_id)
+
+
+async def _ban_and_unban(db: AsyncSession, person: _Person) -> None:
+    await ban_from_participation(db, person.user_id)
+    await end_participation_ban(db, person.user_id)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ContributorKind)
+@pytest.mark.parametrize(
+    ("change", "visible"),
+    [
+        pytest.param(_remove, False, id="removed"),
+        pytest.param(_ban, False, id="banned"),
+        pytest.param(_ban_and_unban, True, id="not banned anymore"),
+    ],
+)
+async def test_removed_and_banned_people_are_hidden(
+    db: AsyncSession,
+    api: httpx.AsyncClient,
+    kind: ContributorKind,
+    change: Callable[[AsyncSession, _Person], Awaitable[None]],
+    visible: bool,
+) -> None:
+    person: Final = await _add_public(db, kind, await _add_event(db, team_members_visible_from=_PAST))
+
+    await change(db, person)
+
+    await _assert_visible(api, kind, person.contributor_id, visible=visible)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ContributorKind)
+async def test_a_profile_that_was_never_approved_is_hidden(
+    db: AsyncSession,
+    api: httpx.AsyncClient,
+    kind: ContributorKind,
+) -> None:
+    event_id: Final = await _add_event(db, team_members_visible_from=_PAST)
+    contributor_id: Final = await add_contributor(db, await add_user(db), event_id, kind, state=RevisionState.PENDING)
+    await release_speaker(db, contributor_id, _PAST)
+
+    for state in (RevisionState.PENDING, RevisionState.REJECTED, RevisionState.DRAFT):
+        await change_contributor_state(db, contributor_id, state)
+        await _assert_visible(api, kind, contributor_id, visible=False)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ContributorKind)
+async def test_a_change_of_a_profile_is_hidden_until_it_is_approved(
+    db: AsyncSession,
+    api: httpx.AsyncClient,
+    kind: ContributorKind,
+) -> None:
+    person: Final = await _add_public(db, kind, await _add_event(db, team_members_visible_from=_PAST), "Old")
+
+    await change_profile(db, person.contributor_id, "New", state=RevisionState.PENDING)
+    assert [person.name for person in await _fetch(api, kind)] == ["Old"]
+
+    await change_contributor_state(db, person.contributor_id, RevisionState.APPROVED)
+    assert [(person.name, person.bio) for person in await _fetch(api, kind)] == [("New", "Bio of New (de)")]
+
+
+@pytest.mark.asyncio
+async def test_setting_the_public_date_keeps_a_change_that_waits_for_approval(db: AsyncSession) -> None:
+    event_id: Final = await _add_event(db)
+    contributor_id: Final = await add_contributor(db, await add_user(db), event_id, _SPEAKER)
+    await change_profile(db, contributor_id, "New", state=RevisionState.PENDING)
+
+    await release_speaker(db, contributor_id, _PAST)
+
+    assert await fetch_pending_changes(db, event_id) == [PendingChange(contributor_id, 2)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ContributorKind)
+async def test_each_event_has_its_own_people_sorted_by_name(
+    db: AsyncSession,
+    api: httpx.AsyncClient,
+    kind: ContributorKind,
+) -> None:
+    for month in (5, 6):
+        event_id = await _add_event(
+            db,
+            month=month,
+            frontpage_spotlight_date=_PAST + timedelta(minutes=month),
+            team_members_visible_from=_PAST,
+        )
+        for name in (f"b{month}", f"C{month}", f"A{month}"):
+            _ = await _add_public(db, kind, event_id, name)
+        _ = await _add_public(db, _TEAM_MEMBER if kind is _SPEAKER else _SPEAKER, event_id, "Other kind")
+
+    names: Final = {
+        event: [person.name for person in await _fetch(api, kind, event)]
+        for event in (f"/{_YEAR}/1", f"/{_YEAR}/latest", "")
+    }
+
+    assert names == {
+        f"/{_YEAR}/1": ["A5", "b5", "C5"],
+        f"/{_YEAR}/latest": ["A6", "b6", "C6"],
+        "": ["A6", "b6", "C6"],
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("kind", "path"), [(_SPEAKER, "speakers"), (_TEAM_MEMBER, "team-members")])
+async def test_a_profile_has_the_best_available_language(
+    db: AsyncSession,
+    api: httpx.AsyncClient,
+    kind: ContributorKind,
+    path: str,
+) -> None:
+    event_id: Final = await _add_event(db, team_members_visible_from=_PAST)
+    first: Final = await _add_public(db, kind, event_id, "A", ("de", "en", "es"))
+    _ = await _add_public(db, kind, event_id, "B")
+
+    people: Final = await _fetch(api, kind, language="es")
+    response: Final = await api.get(f"{path}/{first.contributor_id}", params={"language": "es"})
+
+    assert [person.short_bio for person in people] == ["Short bio of A (es)", "Short bio of B (en)"]
+    assert [person.language_details.is_language_fallback for person in people] == [False, True]
+    assert people[0].photo.variants
+    assert ContributorV1.model_validate(response.raise_for_status().json()) == people[0]
+    assert response.headers["Content-Language"] == "es"
+
+
+@pytest.mark.asyncio
+async def test_a_speaker_is_not_found_as_a_team_member(db: AsyncSession, api: httpx.AsyncClient) -> None:
+    event_id: Final = await _add_event(db, team_members_visible_from=_PAST)
+    speaker: Final = await _add_public(db, _SPEAKER, event_id)
+    team_member: Final = await _add_public(db, _TEAM_MEMBER, event_id)
+
+    assert (await api.get(f"team-members/{speaker.contributor_id}")).status_code == 404
+    assert (await api.get(f"speakers/{team_member.contributor_id}")).status_code == 404

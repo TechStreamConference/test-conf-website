@@ -218,6 +218,40 @@ class MediaPartnersResponseV1(ApiResponseModel):
 
 
 @final
+class ContributorV1(ApiResponseModel):
+    """The profile of a speaker or team member for one event."""
+
+    id: int = Field(description="Identifies this person at this event. The same person has another ID at other events.")
+    language_details: LanguageDetailsV1 = Field(description="The language of the short bio and the bio.")
+    name: str
+    photo: ImageV1
+    short_bio: str
+    bio: str
+
+
+@final
+class SpeakersResponseV1(ApiResponseModel):
+    speakers: list[ContributorV1] = Field(description="The speakers who are public already, sorted by name.")
+
+
+@final
+class TeamMembersResponseV1(ApiResponseModel):
+    team_members: list[ContributorV1] = Field(
+        description="Sorted by name. Empty before the team members of the event are public.",
+    )
+
+
+@final
+class SpeakerNotFoundResponseV1(ApiResponseModel):
+    detail: Literal["Speaker not found."] = "Speaker not found."
+
+
+@final
+class TeamMemberNotFoundResponseV1(ApiResponseModel):
+    detail: Literal["Team member not found."] = "Team member not found."
+
+
+@final
 class EventResponseV1(ApiResponseModel):
     id: int
     year: int = Field(description="The year in which the event starts.")

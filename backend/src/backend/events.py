@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from collections.abc import Mapping
 from collections.abc import Sequence
 from datetime import datetime
+from typing import Any
 from typing import Final
 from typing import Literal
 from typing import NamedTuple
@@ -17,6 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.models.content_language_types import ContentLanguageTag
 from backend.models.responses import EventNotFoundResponseV1
 from backend.models.responses import InvalidSequenceNumberResponseV1
+from backend.models.responses import RequestValidationErrorResponseV1
+from backend.models.responses import UnsupportedLanguageTagResponseV1
 from backend.models.tables import EVENT
 from backend.models.tables import EventFields
 from backend.models.tables import EventTranslationFields
@@ -44,6 +47,23 @@ _FILE_MEDIA_TYPES = {
 @final
 class InvalidEventFileError(Exception):
     """A file of an event doesn't exist or is of the wrong kind."""
+
+
+# OpenAPI description of the errors of `require_current_event` and of an unsupported language.
+CURRENT_EVENT_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    status.HTTP_404_NOT_FOUND: {"model": EventNotFoundResponseV1},
+    status.HTTP_422_UNPROCESSABLE_CONTENT: {"model": UnsupportedLanguageTagResponseV1},
+}
+
+# OpenAPI description of the errors of `require_numbered_event` and of an unsupported language.
+NUMBERED_EVENT_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    status.HTTP_400_BAD_REQUEST: {"model": InvalidSequenceNumberResponseV1},
+    status.HTTP_404_NOT_FOUND: {"model": EventNotFoundResponseV1},
+    # FastAPI rejects a `year` or `sequence_number` that doesn’t match its type.
+    status.HTTP_422_UNPROCESSABLE_CONTENT: {
+        "model": UnsupportedLanguageTagResponseV1 | RequestValidationErrorResponseV1,
+    },
+}
 
 
 @final

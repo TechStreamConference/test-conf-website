@@ -480,3 +480,26 @@ EVENT_CONTRIBUTOR = VersionedEntity(
     ],
     constraints=[sa.ForeignKeyConstraint(["photo_id"], ["images.file_id"], ondelete="RESTRICT")],
 )
+
+
+@final
+class SpeakerReleaseFields(BaseModel):
+    visible_from: AwareDatetime
+
+
+# The date from which the public may see a speaker at one event. The identity is the contributor. A speaker without a
+# release is hidden. It is not part of the profile, because setting it must not replace a change of the profile that
+# waits for approval.
+SPEAKER_RELEASE = VersionedEntity(
+    name="speaker_release",
+    workflow=Workflow.AUTO_PUBLISH,
+    identity=ExternalIdentity(
+        sa.Column(
+            "event_contributor_id",
+            sa.Integer,
+            sa.ForeignKey("event_contributor_identities.id", ondelete="RESTRICT"),
+            nullable=False,
+        ),
+    ),
+    fields=SpeakerReleaseFields,
+)
