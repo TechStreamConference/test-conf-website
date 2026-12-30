@@ -168,7 +168,7 @@ Talks are the versioned entity `talk` with the workflow `REVIEW_AND_APPROVE`. A 
 
 - Only speakers can submit talks. A talk needs a current speaker entry for its event, and the submitter must not be blocked.
 - Speakers can only submit talks of the format `talk`. Panels are created and edited only by admins, who may add them directly as `Approved`.
-- The visibility of a talk does not depend on the state of the entry of its speaker. Removing or blocking someone does not hide their talks. The talks are shown without the name of this person. An admin unpublishes a talk explicitly with a `Removed` revision.
+- A talk is not public before all its presenters are public. Removed and blocked presenters don't count, so removing or blocking someone does not hide their talks. The talks are shown without the name of this person. An admin unpublishes a talk explicitly with a `Removed` revision.
 
 ### Formats and speaker roles
 
@@ -221,7 +221,7 @@ The talks module has one function that turns a revision and its speaker rows int
 
 ### Public visibility
 
-A current entry is not automatically public. Visibility per event is controlled by the dates of the event. Entries of blocked users are never public (section 4).
+A current entry is not automatically public. Each speaker has an own public date per event. Team members become public at `team_members_visible_from` of the event. Entries of blocked users are never public (section 4).
 
 ## 5. Permissions
 

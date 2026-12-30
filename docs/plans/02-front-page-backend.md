@@ -36,7 +36,7 @@ There are three workflows:
 | `tag` | A topic of a talk, such as "Rust" | text, color | auto publish |
 | `talk_duration` | A length that speakers can choose for their talks | minutes | auto publish |
 | `talk` | A talk or a panel discussion at one event | format (talk or panel), title, description, notes for the organizers, people, tags, possible durations | review |
-| `schedule` | The whole program of one event, see "Schedule" | entries with track, start and length. An entry is a pause block or refers to a talk (live or extra video) | draft and publish |
+| `schedule` | The whole program of one event, see "Schedule" | entries with track, start and length. An entry is a pause block with a title, or refers to a talk (live or extra video) | draft and publish |
 | `talk_recordings` | The videos of a talk after the event | one or more links | auto publish |
 
 An *extra video* is a talk that is not part of the live stream. It is published on YouTube, and its start is the time of the premiere.
@@ -66,8 +66,8 @@ Example: a speaker changes their profile, and the change waits for approval. The
 
 ### Languages
 
-- Short bio, bio, talk texts and tags are translated. Names are not.
-- New profiles and talks need German and English. Imported ones may have only German.
+- Translated: short bio, bio, talk texts, tags, titles of pause blocks, and the alternative text and copyright of sponsors and media partners. Names are not translated.
+- Everything new needs German and English. Imported data may have only German.
 
 ### Social links
 
@@ -102,6 +102,7 @@ The old website has none, so we need a new text. AI writes it in German and Engl
 - A *pause block* is a longer break that visitors see, such as the lunch break. Short breaks between talks are not stored. They are the time between two talks.
 - The schedule does not contain the talks. It only refers to them with a foreign key to the identity of the talk, not to one of its revisions. So a change of a talk does not change the schedule, and the published schedule shows the latest approved version of each talk.
 - Items on the same track never overlap. The backend checks this.
+- Locks and spare timelines, which only the editor needs, are added in block 7.
 
 How admins plan the schedule, and how people accept their times, is described in the design of the administrator dashboard (#600).
 
@@ -137,11 +138,15 @@ Internal data is never returned, such as notes for the organizers or email addre
 
 ## Data import
 
-1. **Export:** reads a backup of the old website (database and images) and writes files. For staging, it replaces personal data, such as names and email addresses, with made-up data.
+1. **Export:** reads a backup of the old website (database and images) and writes files. For staging, it replaces everything about people with made-up data: names, bios, photos, social links, talk titles, descriptions and recording links. Events, sponsors, tags and times stay real.
 2. **Import:** writes these files into an empty database, with the same checks as the rest of the backend.
 
-- Exported data is never committed, because the repository is public.
+- Exported data is never committed, because the repository is public. The only exception is the anonymized data for staging, after we have checked it. It contains no logos of sponsors.
+- Staging gets a combination: the dev seeder imports the anonymized data and adds made-up data, such as several events in one year or more languages.
+- The first version does not import accounts. They are added before the full test in block 8.
 - Only public data is imported. Approved speakers without a public date are left out.
+- Old talks with guests become panels, with the owner as the moderator. One of them is a talk with two presenters.
+- Gaps of at least 45 minutes between live talks become pause blocks.
 - Press kits and the trailer are not part of the backup. They are added separately.
 - English texts and correct subtitles follow in block 8.
 
