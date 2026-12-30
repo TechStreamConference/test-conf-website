@@ -245,6 +245,16 @@ export type EventSummaryV1 = {
 };
 
 /**
+ * FileNotFoundResponseV1
+ */
+export type FileNotFoundResponseV1 = {
+    /**
+     * Detail
+     */
+    detail?: 'File not found.';
+};
+
+/**
  * GlobalsNotFoundResponseV1
  */
 export type GlobalsNotFoundResponseV1 = {
@@ -894,6 +904,42 @@ export type GetEventByYearAndSequenceNumberV1Responses = {
 };
 
 export type GetEventByYearAndSequenceNumberV1Response = GetEventByYearAndSequenceNumberV1Responses[keyof GetEventByYearAndSequenceNumberV1Responses];
+
+export type GetFileV1Data = {
+    body?: never;
+    path: {
+        /**
+         * Name
+         */
+        name: string;
+    };
+    query?: never;
+    url: '/v1/files/{name}';
+};
+
+export type GetFileV1Errors = {
+    /**
+     * Not Found
+     */
+    404: FileNotFoundResponseV1;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorResponseV1;
+};
+
+export type GetFileV1Error = GetFileV1Errors[keyof GetFileV1Errors];
+
+export type GetFileV1Responses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
 
 export type GetGlobalsV1Data = {
     body?: never;

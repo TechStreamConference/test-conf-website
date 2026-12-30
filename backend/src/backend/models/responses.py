@@ -169,6 +169,25 @@ class PrivacyPolicyNotFoundResponseV1(ApiResponseModel):
 
 
 @final
+class ImageVariantV1(ApiResponseModel):
+    url: str
+    width: int = Field(description="The width in pixels.")
+    height: int = Field(description="The height in pixels.")
+
+
+@final
+class ImageV1(ApiResponseModel):
+    """An image in several sizes, so that clients can load the one that fits."""
+
+    variants: list[ImageVariantV1] = Field(description="The sizes of the image as WebP, from small to large.")
+
+
+@final
+class FileNotFoundResponseV1(ApiResponseModel):
+    detail: Literal["File not found."] = "File not found."
+
+
+@final
 class EventResponseV1(ApiResponseModel):
     id: int
     year: int = Field(description="The year in which the event starts.")

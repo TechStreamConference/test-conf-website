@@ -23,8 +23,8 @@ set -euo pipefail
 
 cd /var/www/vhosts/test-conf.de/staging.test-conf.de
 
-# Stop database and remove its volume to completely wipe its contents:
-ENVIRONMENT=staging docker compose down postgres -v
+# Stop the database and the backend, and remove their volumes to completely wipe the database and the uploaded files:
+ENVIRONMENT=staging docker compose down postgres backend -v
 ENVIRONMENT=staging docker compose pull
 ENVIRONMENT=staging docker compose up -d --wait --force-recreate
 # Run database migrations:
