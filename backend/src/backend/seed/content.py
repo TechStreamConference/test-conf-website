@@ -7,25 +7,12 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models.content_language_types import ContentLanguageTag
-from backend.models.tables import EVENT
 from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
 from backend.revisions import add_revision
 from backend.versioned_entities import VersionedEntity
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
-
-
-async def add_event_identity(session: AsyncSession) -> int:
-    """Adds an event without any revision and returns its ID."""
-    identities: Final = EVENT.identity_table
-    if identities is None:
-        raise RuntimeError("Events have no identity table.")
-    event_id: Final[object] = await session.scalar(identities.insert().returning(identities.c.id))
-    if not isinstance(event_id, int):
-        message: Final = f"Expected the ID of the new event to be an integer, but got `{event_id!r}`."
-        raise TypeError(message)
-    return event_id
 
 
 async def seed_translated_content(

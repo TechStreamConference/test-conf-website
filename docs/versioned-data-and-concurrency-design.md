@@ -30,7 +30,7 @@ It applies to every feature that stores shared data.
 
 Each versioned entity has two tables:
 
-- The *identity table* (`talk_identities`) stores what never changes about an entity: its ID and, if it has one, its natural key. For example, the natural key of an event contributor is the user, the event and the kind.
+- The *identity table* (`talk_identities`) stores what never changes about an entity: its ID and, if it has one, its natural key. For example, the natural key of an event contributor is the user, the event and the kind. It can also have fixed columns that are not unique, such as the event of a talk.
 - The *revision table* (`talk_revisions`) stores the complete state of the entity for each revision. Its primary key is the identity ID plus the revision number.
 
 Each revision contains:
@@ -198,7 +198,7 @@ Shared code (`backend.revisions.add_revision`) writes the revisions of every ent
 
 Besides the fields and the workflow, a definition can:
 
-- use an existing table or an enum as the identity (section 2), or set the natural key of the generated identity table,
+- use an existing table or an enum as the identity (section 2), or set the natural key and the fixed columns of the generated identity table,
 - define child tables, such as translations, and the rows that they must have,
 - add constraints and columns that only this entity needs, such as `change_id` (section 7).
 

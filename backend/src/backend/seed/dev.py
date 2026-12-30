@@ -25,7 +25,7 @@ from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
 from backend.models.tables import StaticPageTranslationFields
 from backend.models.tables import User
-from backend.seed.content import add_event_identity
+from backend.revisions import add_identity
 from backend.seed.content import seed_translated_content
 
 # To avoid putting large bodies of text into the code, we store them in
@@ -329,7 +329,7 @@ async def _seed_events_data(
         await seed_translated_content(
             session,
             EVENT,
-            await add_event_identity(session),
+            await add_identity(session, EVENT),
             fields=fields,
             translations=translations,
         )

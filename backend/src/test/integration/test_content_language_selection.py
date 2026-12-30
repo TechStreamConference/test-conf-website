@@ -20,11 +20,11 @@ from backend.models.tables import GlobalValueTranslationFields
 from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
 from backend.models.tables import StaticPageTranslationFields
+from backend.revisions import add_identity
 from backend.revisions import add_revision
 from backend.routes.v1.events import get_event_by_year_and_sequence_number
 from backend.routes.v1.globals import get_globals
 from backend.routes.v1.imprint import get_imprint
-from backend.seed.content import add_event_identity
 from backend.versioned_entities import VersionedEntity
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
@@ -82,7 +82,7 @@ async def _add_event(session: AsyncSession, language_tags: list[str]) -> None:
     await insert_revision(
         session,
         EVENT,
-        await add_event_identity(session),
+        await add_identity(session, EVENT),
         event_fields(date(_EVENT_YEAR, 5, 1)),
         {tag: event_translation(f"Title ({tag})") for tag in language_tags},
     )
