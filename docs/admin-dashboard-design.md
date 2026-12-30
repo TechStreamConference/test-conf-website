@@ -82,6 +82,16 @@ If the person has a change that still waits for a review, the page shows it, so 
 - edit the waiting version and approve it in one step, or
 - decide about it first, and then make their own change.
 
+## Files of an event
+
+In the settings of an event, admins can upload, replace, download and delete these files:
+
+- trailers, with their captions and preview images
+- press kits
+- logos of sponsors and media partners
+
+A file that is deleted or replaced disappears from the website, but it stays on the server. So older versions of the event stay complete, and a mistake can be undone.
+
 ## Schedule
 
 ### Timelines
