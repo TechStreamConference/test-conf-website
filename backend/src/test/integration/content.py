@@ -14,8 +14,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.files import store_image
 from backend.models.tables import EVENT
+from backend.models.tables import TAG
+from backend.models.tables import TALK_DURATION
 from backend.models.tables import EventFields
 from backend.models.tables import EventTranslationFields
+from backend.models.tables import TagFields
+from backend.models.tables import TagTranslationFields
+from backend.models.tables import TalkDurationFields
 from backend.revisions import add_identity
 from backend.versioned_entities import VersionedEntity
 from backend.workflows import RevisionAction
@@ -96,3 +101,23 @@ async def insert_revision(
             .insert()
             .values({**key, "language_tag": language_tag, **translation.model_dump()}),
         )
+
+
+async def add_tag(session: AsyncSession, texts: Mapping[str, str]) -> int:
+    """Adds a tag with a text per language and returns its ID."""
+    tag_id: Final = await add_identity(session, TAG)
+    await insert_revision(
+        session,
+        TAG,
+        tag_id,
+        TagFields(light_color="#000000", dark_color="#ffffff"),
+        {language: TagTranslationFields(text=text) for language, text in texts.items()},
+    )
+    return tag_id
+
+
+async def add_duration(session: AsyncSession, minutes: int) -> int:
+    """Adds a possible duration of talks and returns its ID. The seeded durations are multiples of 15 minutes."""
+    duration_id: Final = await add_identity(session, TALK_DURATION, minutes=minutes)
+    await insert_revision(session, TALK_DURATION, duration_id, TalkDurationFields(), {})
+    return duration_id

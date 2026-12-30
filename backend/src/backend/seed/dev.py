@@ -44,6 +44,7 @@ from backend.models.tables import SupporterTranslationFields
 from backend.models.tables import TagFields
 from backend.models.tables import TagTranslationFields
 from backend.models.tables import TalkDurationFields
+from backend.models.tables import TalkTranslationFields
 from backend.models.tables import User
 from backend.revisions import RevisionContent
 from backend.revisions import add_identity
@@ -57,6 +58,9 @@ from backend.seed.files import draw_poster
 from backend.seed.images import draw_logo
 from backend.seed.images import draw_photo
 from backend.seed.social_link_types import seed_social_link_types
+from backend.talks import Panel
+from backend.talks import Talk
+from backend.talks import add_talk
 from backend.versioned_entities import VersionedEntity
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
@@ -119,6 +123,8 @@ _TAGS = [
 
 _TALK_DURATIONS = (15, 30, 45, 60, 90)
 
+_MIN_SPEAKERS_FOR_TALKS = 2
+
 
 async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
     rng: Final = random.Random(seed)
@@ -131,8 +137,8 @@ async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
     await _seed_static_pages(session)
     link_type_ids: Final = await seed_social_link_types(session)
     people: Final = await _seed_people(session, num_users, link_type_ids, rng=rng, faker=fakers_by_language["de"])
-    await _seed_tags(session)
-    await _seed_talk_durations(session)
+    tag_ids: Final = await _seed_tags(session)
+    duration_ids: Final = await _seed_talk_durations(session)
     events: Final = await _seed_events_data(
         session,
         rng=rng,
@@ -142,33 +148,115 @@ async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
         event_fakers = {language: fakers_by_language[language] for language in event_spec.languages}
         for entity in (SPONSOR, MEDIA_PARTNER):
             await _seed_supporters(session, entity, event_id, start_date, rng=rng, fakers_by_language=event_fakers)
-        await _seed_contributors(session, event_id, start_date, people, rng=rng, fakers_by_language=event_fakers)
+        speaker_ids = await _seed_contributors(
+            session,
+            event_id,
+            start_date,
+            people,
+            rng=rng,
+            fakers_by_language=event_fakers,
+        )
+        await _seed_talks(
+            session,
+            event_id,
+            speaker_ids,
+            tag_ids,
+            duration_ids,
+            rng=rng,
+            fakers_by_language=event_fakers,
+        )
 
     await session.commit()
 
 
-async def _seed_tags(session: AsyncSession) -> None:
+async def _seed_tags(session: AsyncSession) -> list[int]:
+    """Returns the IDs of the tags."""
+    tag_ids: Final[list[int]] = []
     for tag in _TAGS:
+        tag_id = await add_identity(session, TAG)
+        tag_ids.append(tag_id)
         await seed_translated_content(
             session,
             TAG,
-            await add_identity(session, TAG),
+            tag_id,
             fields=TagFields(light_color=tag.light_color, dark_color=tag.dark_color),
             translations={language: TagTranslationFields(text=text) for language, text in tag.texts.items()},
         )
+    return tag_ids
 
 
-async def _seed_talk_durations(session: AsyncSession) -> None:
+async def _seed_talk_durations(session: AsyncSession) -> list[int]:
+    """Returns the IDs of the durations."""
+    duration_ids: Final[list[int]] = []
     for minutes in _TALK_DURATIONS:
+        duration_id = await add_identity(session, TALK_DURATION, minutes=minutes)
+        duration_ids.append(duration_id)
         _ = await add_revision(
             session,
             TALK_DURATION,
-            await add_identity(session, TALK_DURATION, minutes=minutes),
+            duration_id,
             state=RevisionState.PUBLISHED,
             action=RevisionAction.CREATED,
             created_by=None,
             content=RevisionContent(fields=TalkDurationFields()),
         )
+    return duration_ids
+
+
+async def _seed_talks(
+    session: AsyncSession,
+    event_id: int,
+    speaker_ids: list[int],
+    tag_ids: list[int],
+    duration_ids: list[int],
+    *,
+    rng: random.Random,
+    fakers_by_language: dict[ContentLanguageTag, Faker],
+) -> None:
+    """Adds a talk for each speaker, one talk with two presenters, one that waits for approval, and a panel."""
+    if len(speaker_ids) < _MIN_SPEAKERS_FOR_TALKS:
+        return
+
+    def texts() -> dict[ContentLanguageTag, TalkTranslationFields]:
+        return {
+            language: TalkTranslationFields(
+                title=faker.sentence(nb_words=6).rstrip("."),
+                description=faker.paragraph(nb_sentences=8),
+            )
+            for language, faker in fakers_by_language.items()
+        }
+
+    def random_ids(ids: list[int]) -> frozenset[int]:
+        return frozenset(rng.sample(ids, rng.randint(1, 3)))
+
+    for index, presenters in enumerate([*([speaker_id] for speaker_id in speaker_ids), speaker_ids[:2]]):
+        _ = await add_talk(
+            session,
+            event_id,
+            Talk(
+                translations=texts(),
+                notes=fakers_by_language["de"].sentence() if index % 2 == 0 else None,
+                tag_ids=random_ids(tag_ids),
+                duration_ids=random_ids(duration_ids),
+                presenters=presenters,
+            ),
+            state=RevisionState.PENDING if index == 1 else RevisionState.APPROVED,
+            created_by=None,
+        )
+    _ = await add_talk(
+        session,
+        event_id,
+        Panel(
+            translations=texts(),
+            notes=None,
+            tag_ids=random_ids(tag_ids),
+            duration_ids=random_ids(duration_ids),
+            moderators=speaker_ids[:1],
+            panelists=speaker_ids[1:],
+        ),
+        state=RevisionState.APPROVED,
+        created_by=None,
+    )
 
 
 @final
@@ -236,10 +324,12 @@ async def _seed_contributors(
     *,
     rng: random.Random,
     fakers_by_language: dict[ContentLanguageTag, Faker],
-) -> None:
+) -> list[int]:
     """Makes about a third of the people team members of an event, and the others speakers. One speaker still waits for
     approval, and another one has changed their approved profile. The last speaker has no public date.
+    Returns the IDs of the approved speakers.
     """
+    speaker_ids: Final[list[int]] = []
     shuffled: Final = rng.sample(people, len(people))
     num_team_members: Final = len(people) // 3
     for index, person in enumerate(shuffled):
@@ -267,6 +357,8 @@ async def _seed_contributors(
             columns={"copied_from": None},
             state=RevisionState.PENDING if is_waiting else RevisionState.APPROVED,
         )
+        if not is_team_member and not is_waiting:
+            speaker_ids.append(contributor_id)
         if not is_waiting and index < len(shuffled) - 1:
             _ = await add_revision(
                 session,
@@ -296,6 +388,7 @@ async def _seed_contributors(
                     columns={"copied_from": None},
                 ),
             )
+    return speaker_ids
 
 
 async def _seed_global_values(session: AsyncSession) -> None:
