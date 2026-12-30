@@ -31,7 +31,9 @@ from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
 
 from .people import add_account
+from .people import block_participation
 from .people import make_administrator
+from .people import unblock_participation
 
 pytestmark: Final = pytest.mark.integration
 
@@ -162,6 +164,19 @@ async def test_routes_are_guarded_by_role(
     assert response.status_code == expected
     if expected == 200:
         assert response.json() == user_id
+
+
+@pytest.mark.asyncio
+async def test_me_tells_whether_the_user_is_banned(db: AsyncSession) -> None:
+    user_id: Final = await add_account(db)
+    other_id: Final = await add_account(db)
+
+    await block_participation(db, user_id)
+    assert (await _me(db, user_id)).participation_blocked is True
+    assert (await _me(db, other_id)).participation_blocked is False
+
+    await unblock_participation(db, user_id)
+    assert (await _me(db, user_id)).participation_blocked is False
 
 
 @pytest.mark.asyncio

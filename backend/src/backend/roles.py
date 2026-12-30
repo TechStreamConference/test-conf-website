@@ -19,6 +19,7 @@ from backend.administrators import fetch_permission_level
 from backend.database import get_session
 from backend.models.responses import MissingRoleResponseV1
 from backend.models.tables import PermissionLevel
+from backend.participation_blocks import is_participation_blocked
 from backend.session import AuthenticatedSession
 from backend.session import get_current_user
 from backend.utils import create_http_exception
@@ -49,7 +50,10 @@ async def fetch_permissions(session: AsyncSession, user_id: int) -> UserPermissi
             roles.add(Role.ADMIN)
         case None:
             pass
-    return UserPermissions(roles=frozenset(roles), participation_banned=False)
+    return UserPermissions(
+        roles=frozenset(roles),
+        participation_blocked=await is_participation_blocked(session, user_id),
+    )
 
 
 @final
