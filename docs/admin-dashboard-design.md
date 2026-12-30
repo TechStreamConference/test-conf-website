@@ -32,6 +32,7 @@ Administration          to-dos and list of events
 │   └── Settings        texts, dates, links and files of the event
 ├── Users               all users, bans, admins
 ├── Global texts        for example, the footer
+├── Translations        missing English texts of old profiles and talks
 └── Low-level administration
 ```
 
@@ -81,6 +82,19 @@ If the person has a change that still waits for a review, the page shows it, so 
 
 - edit the waiting version and approve it in one step, or
 - decide about it first, and then make their own change.
+
+## Translations of old profiles and talks
+
+The profiles and talks of the old website are imported in German only. The page "Translations" lists all of them that have no English texts yet, across all events.
+
+1. An admin lets AI translate the texts.
+2. An admin checks and improves the translation, and saves it.
+3. The translation is public immediately, without approval by the person. Otherwise, many texts would never be translated, because some people have no account.
+4. The person is notified. They can check the translation and change it.
+
+People without an account can't be notified.
+
+Nothing is translated or published without an admin. New profiles and talks are not affected: they need both languages from the start.
 
 ## Files of an event
 
