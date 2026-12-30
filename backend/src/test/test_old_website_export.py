@@ -1,0 +1,440 @@
+"""Tests the export of the old website's data with made-up backups."""
+
+from collections.abc import Mapping
+from datetime import UTC
+from datetime import datetime
+from pathlib import Path
+from typing import Final
+
+import pytest
+from pydantic import ValidationError
+from typer import Typer
+from typer.testing import CliRunner
+
+from backend.models.tables import ScheduleEntryKind
+from backend.models.tables import SocialLinkType
+from backend.old_website.anonymizer import anonymize
+from backend.old_website.backup import Backup
+from backend.old_website.backup import InvalidBackupError
+from backend.old_website.backup import read_backup
+from backend.old_website.data import DRAWN_IMAGE
+from backend.old_website.data import IMAGES_DIRECTORY_NAME
+from backend.old_website.data import OldEvent
+from backend.old_website.data import OldPanel
+from backend.old_website.data import OldTalk
+from backend.old_website.data import OldWebsiteData
+from backend.old_website.export_cli import main
+from backend.old_website.exporter import export_public_data
+from backend.schedules import PauseBlock
+from backend.schedules import TalkEntry
+
+from .old_website import Tables
+from .old_website import Value
+from .old_website import write_archive
+from .old_website import write_backup
+
+_PAST = "2029-01-01 12:00:00"
+_FUTURE = "2030-01-01 13:01:00"  # One minute after the backup, in German time.
+
+type _Row = dict[str, Value]
+
+
+def _event(key: int = 1, **values: Value) -> _Row:
+    return {
+        "id": key,
+        "title": "Event",
+        "subtitle": "",
+        "start_date": "2029-07-01",
+        "end_date": "2029-07-02",
+        "description_headline": "",
+        "description": "",
+        "publish_date": _PAST,
+        "schedule_visible_from": _PAST,
+        **values,
+    }
+
+
+def _profile(key: int, user_id: int, **values: Value) -> _Row:
+    return {
+        "id": key,
+        "user_id": user_id,
+        "event_id": 1,
+        "name": f"Secret Person {user_id}",
+        "short_bio": "Secret short bio",
+        "bio": f"Secret bio {key}",
+        "photo": f"secret{user_id}.png",
+        "is_approved": 1,
+        "visible_from": _PAST,
+        "requested_changes": "Secret request",
+        **values,
+    }
+
+
+def _supporter(key: int, **values: Value) -> _Row:
+    return {
+        "id": key,
+        "event_id": 1,
+        "url": "https://example.com/",
+        "logo": "logo.png",
+        "name": f"Supporter {key}",
+        "alt_text": "Logo",
+        "visible_from": _PAST,
+        **values,
+    }
+
+
+def _talk(key: int, user_id: int, **values: Value) -> _Row:
+    """A talk in the time slot with the same key."""
+    return {
+        "id": key,
+        "event_id": 1,
+        "user_id": user_id,
+        "title": f"Secret title {key}",
+        "description": "Secret description",
+        "notes": "Secret note",
+        "is_approved": 1,
+        "time_slot_id": key,
+        "time_slot_accepted": 1,
+        **values,
+    }
+
+
+def _time_slot(key: int, start_time: str, duration: int, *, is_special: int = 0) -> _Row:
+    return {"id": key, "event_id": 1, "start_time": start_time, "duration": duration, "is_special": is_special}
+
+
+def _link(key: int, user_id: int, url: str, *, link_type: int = 1, approved: int = 1) -> _Row:
+    return {"id": key, "user_id": user_id, "social_media_type_id": link_type, "url": url, "approved": approved}
+
+
+def _tables() -> dict[str, list[_Row]]:
+    """An event with three speakers, a team member, a talk, and a panel after a break of 45 minutes."""
+    return {
+        "Account": [{"user_id": 1, "email": "secret@example.com"}],
+        "Event": [_event()],
+        "Speaker": [_profile(1, 1), _profile(2, 2), _profile(3, 3)],
+        "TeamMember": [_profile(1, 4)],
+        "Sponsor": [_supporter(1, logo_alternative="dark.png")],
+        "MediaPartner": [_supporter(2)],
+        "SocialMediaType": [{"id": 1, "name": "Web"}, {"id": 2, "name": "GitHub"}],
+        "SocialMediaLink": [_link(1, 1, "https://secret.example.com/")],
+        "Tag": [{"id": 1, "text": "Tag", "color_index": 1}, {"id": 2, "text": "Last color", "color_index": 24}],
+        "TalkDurationChoice": [{"duration": 60}, {"duration": 45}],
+        "PossibleTalkDuration": [{"id": 1, "talk_id": 1, "duration": 60}, {"id": 2, "talk_id": 1, "duration": 30}],
+        "Talk": [_talk(1, 1, youtube_url="https://secret.example.com/recording"), _talk(2, 1)],
+        "Guest": [{"talk_id": 2, "user_id": 2}, {"talk_id": 2, "user_id": 3}],
+        "TalkHasTag": [{"id": key, "talk_id": 1, "tag_id": tag} for key, tag in enumerate((2, 1, 2), start=1)],
+        "TimeSlot": [_time_slot(1, "2029-07-01 12:00:00", 60), _time_slot(2, "2029-07-01 13:45:00", 45)],
+    }
+
+
+_IMAGES: Mapping[str, bytes] = {
+    name: name.encode() for name in ("secret1.png", "secret2.png", "secret3.png", "secret4.png", "logo.png", "dark.png")
+}
+
+
+@pytest.fixture
+def path(tmp_path: Path) -> Path:
+    return tmp_path / "backup.tar.zst"
+
+
+def _read(path: Path, tables: Tables) -> Backup:
+    write_backup(path, tables, _IMAGES)
+    return read_backup(path)
+
+
+def _export(path: Path, tables: Tables) -> OldWebsiteData:
+    return export_public_data(_read(path, tables))
+
+
+def _export_event(path: Path, tables: Tables) -> OldEvent:
+    (event,) = _export(path, tables).events
+    return event
+
+
+def test_backup_contains_rows_images_and_time(path: Path) -> None:
+    text: Final = 'It\'s a \\ "test",\nwith (1,NULL);\nINSERT INTO `Tag` VALUES (1);'
+
+    backup: Final = _read(path, {"Tag": [{"id": 1, "text": text, "color_index": 3}, {"id": 2, "text": ""}]})
+
+    assert backup.created_at == datetime(2030, 1, 1, 12, tzinfo=UTC)
+    assert backup.images == _IMAGES
+    assert backup.tables == {
+        "Tag": [
+            {"id": "1", "text": text, "color_index": "3", "deleted_at": None},
+            {"id": "2", "text": "", "color_index": None, "deleted_at": None},
+        ],
+    }
+
+
+_TABLE = "CREATE TABLE `Tag` (\n  `id` int,\n  `text` text\n) ENGINE=InnoDB;\n"
+
+
+@pytest.mark.parametrize(
+    ("statement", "message"),
+    [
+        ("INSERT INTO `Tag` VALUES (1);", "don't fit its columns"),
+        ("INSERT INTO `Unknown` VALUES (1);", "don't fit its columns"),
+        ("INSERT INTO `Tag` VALUES (1,'a'", "Expected one of"),
+        ("INSERT INTO `Tag` VALUES (1,_binary 'a');", "Expected a value"),
+    ],
+)
+def test_unknown_dump_is_rejected(path: Path, statement: str, message: str) -> None:
+    write_archive(
+        path,
+        {
+            "db_test_conf.sql": f"{_TABLE}{statement}".encode(),
+            "uploads.tar": bytes(10240),  # An empty archive.
+            "manifest.txt": b"timestamp_utc: 20300101T120000Z",
+        },
+    )
+
+    with pytest.raises(InvalidBackupError, match=message):
+        _ = read_backup(path)
+
+
+def test_incomplete_backup_is_rejected(path: Path) -> None:
+    write_archive(path, {"manifest.txt": b""})
+
+    with pytest.raises(InvalidBackupError, match=r"db_test_conf\.sql.*uploads\.tar"):
+        _ = read_backup(path)
+
+
+def test_backup_without_time_is_rejected(path: Path) -> None:
+    write_archive(path, {"manifest.txt": b"", "db_test_conf.sql": b"", "uploads.tar": bytes(10240)})
+
+    with pytest.raises(InvalidBackupError, match="time of the backup"):
+        _ = read_backup(path)
+
+
+def test_export_converts_all_data(path: Path) -> None:
+    data: Final = _export(path, _tables())
+    (event,) = data.events
+    talk, panel = event.talks
+
+    assert [person.key for person in data.people] == [1, 2, 3, 4]
+    assert [(tag.fields.light_color, tag.fields.dark_color) for tag in data.tags] == [
+        ("#39a68d", "#66cdaa"),
+        ("#0d045d", "#2210a2"),
+    ]
+    # Includes the duration that is only possible for a talk.
+    assert data.talk_durations == [30, 45, 60]
+    assert [speaker.profile.name for speaker in event.speakers] == [f"Secret Person {key}" for key in (1, 2, 3)]
+    assert [team_member.photo for team_member in event.team_members] == ["secret4.png"]
+    assert [(sponsor.logo, sponsor.dark_logo) for sponsor in event.sponsors] == [("logo.png", "dark.png")]
+    assert [media_partner.name for media_partner in event.media_partners] == ["Supporter 2"]
+    assert isinstance(talk, OldTalk)
+    assert (talk.presenters, talk.tags, talk.possible_durations) == ([1], [1, 2], [30, 60])
+    assert talk.recording_urls == ["https://secret.example.com/recording"]
+    assert isinstance(panel, OldPanel)
+    assert (panel.moderators, panel.panelists, panel.recording_urls) == ([1], [2, 3], [])
+
+
+def test_only_named_talks_with_guests_are_no_panels(path: Path) -> None:
+    (event,) = export_public_data(_read(path, _tables()), joint_talk_ids={2}).events
+
+    assert isinstance(event.talks[1], OldTalk)
+    assert event.talks[1].presenters == [1, 2, 3]
+
+
+def test_german_times_become_utc(path: Path) -> None:
+    event: Final = _export_event(path, _tables())
+
+    # Summer time and standard time.
+    assert event.schedule[0].starts_at == datetime(2029, 7, 1, 10, tzinfo=UTC)
+    assert event.fields.publish_date == datetime(2029, 1, 1, 11, tzinfo=UTC)
+
+
+def test_long_gaps_between_live_talks_of_a_day_become_pause_blocks(path: Path) -> None:
+    tables: Final = _tables()
+    tables["Talk"] = [_talk(key, 1) for key in range(1, 7)]
+    tables["Guest"] = []
+    tables["TimeSlot"] = [
+        _time_slot(1, "2029-07-01 12:00:00", 60),
+        _time_slot(2, "2029-07-01 13:44:00", 16),  # After a gap of 44 minutes.
+        _time_slot(3, "2029-07-01 14:45:00", 15),  # After a gap of 45 minutes.
+        _time_slot(4, "2029-07-01 18:00:00", 60, is_special=1),
+        _time_slot(5, "2029-07-02 12:00:00", 60),
+        _time_slot(6, "2029-07-02 13:00:00", 60),
+    ]
+
+    schedule: Final = _export_event(path, tables).schedule
+
+    assert [entry.talk_id for entry in schedule if isinstance(entry, TalkEntry)] == [1, 2, 3, 4, 5, 6]
+    assert [entry.talk_id for entry in schedule if entry.kind is ScheduleEntryKind.EXTRA_VIDEO] == [4]
+    assert [entry for entry in schedule if isinstance(entry, PauseBlock)] == [
+        PauseBlock(
+            track=1,
+            starts_at=datetime(2029, 7, 1, 12, tzinfo=UTC),
+            minutes=45,
+            titles={"de": "Pause", "en": "Break"},
+        ),
+    ]
+
+
+@pytest.mark.parametrize("publish_date", [None, _FUTURE])
+def test_unpublished_events_are_not_exported(path: Path, publish_date: str | None) -> None:
+    data: Final = _export(path, {**_tables(), "Event": [_event(publish_date=publish_date)]})
+
+    assert data.events == []
+    assert data.people == []
+
+
+@pytest.mark.parametrize("schedule_visible_from", [None, _FUTURE])
+def test_talks_are_only_exported_with_a_public_schedule(path: Path, schedule_visible_from: str | None) -> None:
+    event: Final = _export_event(
+        path,
+        {**_tables(), "Event": [_event(schedule_visible_from=schedule_visible_from)]},
+    )
+
+    assert event.talks == []
+    assert event.schedule == []
+
+
+@pytest.mark.parametrize(
+    "values",
+    [{"is_approved": 0}, {"time_slot_accepted": 0}, {"time_slot_id": None}, {"deleted_at": _PAST}],
+)
+def test_only_approved_talks_with_an_accepted_time_are_exported(path: Path, values: _Row) -> None:
+    event: Final = _export_event(path, {**_tables(), "Talk": [_talk(1, 1), _talk(2, 1, **values)]})
+
+    assert [talk.key for talk in event.talks] == [1]
+    assert len(event.schedule) == 1
+
+
+def test_talk_of_a_person_who_is_not_public_is_an_error(path: Path) -> None:
+    with pytest.raises(ValidationError, match="are not speakers of the event"):
+        _ = _export(path, {**_tables(), "Speaker": [_profile(1, 1), _profile(2, 2)]})
+
+
+@pytest.mark.parametrize("table", ["Speaker", "TeamMember"])
+def test_latest_public_profile_is_exported(path: Path, table: str) -> None:
+    profiles: Final = [
+        _profile(1, 1),
+        _profile(2, 1),
+        _profile(3, 1, is_approved=0),
+        _profile(4, 1, visible_from=_FUTURE),
+        _profile(5, 1, visible_from=None),
+        _profile(6, 2, is_approved=0),
+        _profile(7, 3, visible_from=_FUTURE),
+    ]
+    data: Final = _export(path, {"Event": [_event()], table: profiles})
+    (event,) = data.events
+
+    exported: Final = [speaker.profile for speaker in event.speakers] + event.team_members
+    assert [profile.translations["de"].bio for profile in exported] == ["Secret bio 2"]
+    assert [person.key for person in data.people] == [1]
+
+
+@pytest.mark.parametrize("table", ["Sponsor", "MediaPartner"])
+def test_only_public_supporters_are_exported(path: Path, table: str) -> None:
+    supporters: Final = [
+        _supporter(1),
+        _supporter(2, visible_from="2029-03-01 12:00:00"),
+        _supporter(3, visible_from=_FUTURE),
+        _supporter(4, visible_from=None),
+    ]
+    event: Final = _export_event(path, {"Event": [_event()], table: supporters})
+
+    assert [supporter.name for supporter in event.sponsors + event.media_partners] == ["Supporter 1", "Supporter 2"]
+    # All of them get the latest public date.
+    date: Final = datetime(2029, 3, 1, 11, tzinfo=UTC)
+    assert (event.fields.sponsors_visible_from or event.fields.media_partners_visible_from) == date
+
+
+def test_latest_approved_link_of_each_type_is_exported(path: Path) -> None:
+    links: Final = [
+        _link(1, 1, "https://example.com/old"),
+        _link(2, 1, " https://example.com/new "),
+        _link(3, 1, "https://example.com/pending", approved=0),
+        _link(4, 1, "https://example.com/github", link_type=2),
+        _link(5, 9, "https://example.com/not-public"),
+    ]
+    data: Final = _export(path, {**_tables(), "SocialMediaLink": links})
+
+    assert [(link.type, link.url) for person in data.people for link in person.social_links] == [
+        (SocialLinkType.WEB, "https://example.com/new"),
+        (SocialLinkType.GITHUB, "https://example.com/github"),
+    ]
+
+
+def test_private_data_is_not_exported(path: Path) -> None:
+    exported: Final = _export(path, _tables()).model_dump_json()
+
+    assert "Secret bio" in exported
+    for text in ("secret@example.com", "Secret note", "Secret request"):
+        assert text not in exported
+
+
+def test_anonymized_data_contains_nothing_about_people(path: Path) -> None:
+    data: Final = _export(path, _tables())
+
+    anonymized: Final = anonymize(data, seed=1)
+
+    assert "secret" in data.model_dump_json().lower()
+    assert "secret" not in anonymized.model_dump_json().lower()
+    assert anonymized.image_names == frozenset()
+
+
+def test_anonymized_data_keeps_the_structure(path: Path) -> None:
+    data: Final = _export(path, _tables())
+    anonymized: Final = anonymize(data, seed=1)
+    (event,) = data.events
+    (anonymized_event,) = anonymized.events
+
+    assert anonymized.tags == data.tags
+    assert anonymized_event.fields == event.fields
+    assert len(anonymized.people) == len(data.people)
+    assert len({speaker.profile.name for speaker in anonymized_event.speakers}) == len(event.speakers)
+    assert [(entry.starts_at, entry.minutes) for entry in anonymized_event.schedule] == [
+        (entry.starts_at, entry.minutes) for entry in event.schedule
+    ]
+    assert {(talk.format, len(talk.people), len(talk.recording_urls)) for talk in anonymized_event.talks} == {
+        (talk.format, len(talk.people), len(talk.recording_urls)) for talk in event.talks
+    }
+    assert [(sponsor.name, sponsor.logo, sponsor.dark_logo) for sponsor in anonymized_event.sponsors] == [
+        ("Supporter 1", DRAWN_IMAGE, DRAWN_IMAGE),
+    ]
+
+
+def test_anonymized_data_depends_only_on_the_seed(path: Path) -> None:
+    data: Final = _export(path, _tables())
+
+    assert anonymize(data, seed=1) == anonymize(data, seed=1)
+    assert anonymize(data, seed=1) != anonymize(data, seed=2)
+
+
+def _run(*arguments: str) -> int:
+    app: Final = Typer()
+    _ = app.command()(main)
+    return CliRunner().invoke(app, arguments).exit_code
+
+
+def test_command_writes_data_and_images(path: Path, tmp_path: Path) -> None:
+    write_backup(path, _tables(), {**_IMAGES, "unused.png": b""})
+    target: Final = tmp_path / "export"
+
+    assert _run(str(path), str(target)) == 0
+
+    assert OldWebsiteData.read(target) == export_public_data(read_backup(path))
+    assert {file.name: file.read_bytes() for file in (target / IMAGES_DIRECTORY_NAME).iterdir()} == _IMAGES
+
+
+def test_command_writes_only_anonymized_data_into_a_repository(path: Path, tmp_path: Path) -> None:
+    write_backup(path, _tables(), _IMAGES)
+    (tmp_path / "repository" / ".git").mkdir(parents=True)
+    target: Final = tmp_path / "repository" / "data" / "export"
+
+    assert _run(str(path), str(target)) != 0
+    assert not target.exists()
+    assert _run(str(path), str(target), "--anonymized") == 0
+    assert "secret" not in (target / "data.json").read_text(encoding="utf-8").lower()
+    assert not (target / IMAGES_DIRECTORY_NAME).exists()
+
+
+def test_command_never_overwrites_files(path: Path, tmp_path: Path) -> None:
+    write_backup(path, _tables(), _IMAGES)
+
+    # The directory already contains the backup.
+    assert _run(str(path), str(tmp_path)) != 0
+    assert [file.name for file in tmp_path.iterdir()] == [path.name]
