@@ -1,12 +1,12 @@
 """Reading and writing the schedules of events."""
 
 from collections import Counter
-from collections import defaultdict
 from collections.abc import Mapping
 from collections.abc import Sequence
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from itertools import groupby
 from typing import Annotated
 from typing import Final
 from typing import Literal
@@ -174,28 +174,32 @@ async def fetch_published_schedule(session: AsyncSession, event_id: int) -> list
     """The entries of the last published version, sorted by their start and their track. Empty if the schedule was never
     published. The public may only see them from `schedule_visible_from` of the event.
     """
-    titles: Final = SCHEDULE.child_views["pause_title"]
-    titles_by_entry: Final[defaultdict[int, dict[ContentLanguageTag, str]]] = defaultdict(dict)
-    for title in await session.execute(
-        sa.select(titles.c.entry_number, titles.c.language_tag, titles.c.title).where(titles.c.event_id == event_id),
-    ):
-        titles_by_entry[title.entry_number][title.language_tag] = title.title
-
     entries: Final = SCHEDULE.child_views["entry"]
-    schedule: Final[list[ScheduleEntry]] = []
-    for row in (
-        await session.execute(
-            sa.select(entries).where(entries.c.event_id == event_id).order_by(entries.c.entry_number),
+    titles: Final = SCHEDULE.child_views["pause_title"]
+    # Another version could be published between two queries, so a single one reads everything.
+    result: Final = await session.execute(
+        sa
+        .select(*entries.c, titles.c.language_tag, titles.c.title)
+        .select_from(entries)
+        .outerjoin(
+            titles,
+            sa.and_(titles.c.event_id == entries.c.event_id, titles.c.entry_number == entries.c.entry_number),
         )
-    ).mappings():
-        fields = ScheduleEntryFields.model_validate(dict(row))
+        .where(entries.c.event_id == event_id)
+        .order_by(entries.c.entry_number),
+    )
+    schedule: Final[list[ScheduleEntry]] = []
+    for _, group in groupby(result.mappings(), key=lambda row: row["entry_number"]):
+        # One row for each title of a pause block, and a single row without a title for all other entries.
+        rows = list(group)
+        fields = ScheduleEntryFields.model_validate(dict(rows[0]))
         if fields.kind is ScheduleEntryKind.PAUSE:
             schedule.append(
                 PauseBlock(
                     track=fields.track,
                     starts_at=fields.starts_at,
                     minutes=fields.minutes,
-                    titles=titles_by_entry[row["entry_number"]],
+                    titles={row["language_tag"]: row["title"] for row in rows if row["language_tag"] is not None},
                 ),
             )
         else:
