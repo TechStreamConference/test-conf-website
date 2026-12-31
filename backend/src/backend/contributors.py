@@ -90,11 +90,15 @@ async def fetch_public_contributors(
     event: PublicEvent,
     kind: ContributorKind,
     language_ranges: Sequence[str],
+    *,
+    contributor_id: int | None = None,
 ) -> list[ContributorV1]:
     """The speakers or the team members of an event that the public may see, sorted by name.
 
     Their profile is approved, and they were neither removed from the event nor banned. Speakers also need a public date
     of their own that is reached. Team members are public from `team_members_visible_from` of the event.
+
+    @param contributor_id: Only fetches this contributor, if they are public.
     """
     if kind is ContributorKind.TEAM_MEMBER and not is_reached(event.fields.team_members_visible_from):
         return []
@@ -108,6 +112,8 @@ async def fetch_public_contributors(
             _SPEAKER_RELEASES,
             _SPEAKER_RELEASES.c.event_contributor_id == _IDENTITIES.c.id,
         ).where(_SPEAKER_RELEASES.c.visible_from <= utc_now())
+    if contributor_id is not None:
+        contributor_ids = contributor_ids.where(_IDENTITIES.c.id == contributor_id)
     contributors: Final = await fetch_translated(
         session,
         EVENT_CONTRIBUTOR,
@@ -147,5 +153,11 @@ async def fetch_public_contributor(
     event: Final = next((event for event in await fetch_public_events(session) if event.event_id == event_id), None)
     if event is None:
         return None
-    contributors: Final = await fetch_public_contributors(session, event, kind, language_ranges)
-    return next((contributor for contributor in contributors if contributor.id == contributor_id), None)
+    contributors: Final = await fetch_public_contributors(
+        session,
+        event,
+        kind,
+        language_ranges,
+        contributor_id=contributor_id,
+    )
+    return next(iter(contributors), None)
