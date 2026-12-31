@@ -65,12 +65,18 @@ def read_backup(path: Path) -> Backup:
 
 
 def _read_files(archive: tarfile.TarFile) -> dict[str, bytes]:
-    """The content of all files by their name without directories."""
+    """The content of all files by their name without directories. Raises `InvalidBackupError` if two files have the
+    same name, because one of them would silently replace the other one.
+    """
     files: Final[dict[str, bytes]] = {}
     for member in archive:
         file = archive.extractfile(member)
         if file is not None:
-            files[PurePosixPath(member.name).name] = file.read()
+            name = PurePosixPath(member.name).name
+            if name in files:
+                message = f"The backup contains several files with the name {name}."
+                raise InvalidBackupError(message)
+            files[name] = file.read()
     return files
 
 

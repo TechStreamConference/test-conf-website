@@ -240,6 +240,13 @@ def test_incomplete_backup_is_rejected(path: Path) -> None:
         _ = read_backup(path)
 
 
+def test_backup_with_files_of_the_same_name_is_rejected(path: Path) -> None:
+    write_backup(path, _tables(), {"photo.png": b"public", "private/photo.png": b"private"})
+
+    with pytest.raises(InvalidBackupError, match=r"photo\.png"):
+        _ = read_backup(path)
+
+
 def test_backup_without_time_is_rejected(path: Path) -> None:
     write_archive(path, {"manifest.txt": b"", "db_test_conf.sql": b"", "uploads.tar": bytes(10240)})
 
