@@ -509,3 +509,32 @@ def test_command_fails_for_anonymized_data_in_production(
 
     assert result.exit_code != 0
     assert isinstance(result.exception, AnonymizedDataError)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("is_same_image", "expected"),
+    [pytest.param(True, 1, id="same image"), pytest.param(False, 2, id="different images")],
+)
+async def test_import_stores_the_same_image_only_once(
+    empty_db: AsyncSession,
+    api: httpx.AsyncClient,
+    directory: Path,
+    is_same_image: bool,
+    expected: int,
+) -> None:
+    data: Final = _data()
+    data.events[0].media_partners[0] = _supporter("Medienpartner", "other.png")
+    del data.events[0].sponsors[1:]
+    data.write(directory)
+    Image.new("RGB", (_LOGO_WIDTH, 100), "black" if is_same_image else "red").save(
+        directory / IMAGES_DIRECTORY_NAME / "other.png",
+    )
+
+    await import_old_website(empty_db, directory)
+
+    sponsors: Final = SponsorsResponseV1.model_validate_json(await _get(api, "event/2098/1/sponsors")).sponsors
+    media_partners: Final = MediaPartnersResponseV1.model_validate_json(
+        await _get(api, "event/2098/1/media-partners"),
+    ).media_partners
+    assert len({supporter.logo.variants[-1].url for supporter in [*sponsors, *media_partners]}) == expected
