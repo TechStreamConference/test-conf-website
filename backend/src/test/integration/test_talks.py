@@ -1,6 +1,7 @@
 """Tests reading and writing talks and panels against a real PostgreSQL database."""
 
 from datetime import date
+from typing import Any
 from typing import Final
 
 import pytest
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models.tables import TALK
 from backend.models.tables import ContributorKind
+from backend.models.tables import TalkFields
 from backend.models.tables import TalkFormat
 from backend.models.tables import TalkSpeakerRole
 from backend.models.tables import TalkTranslationFields
@@ -25,6 +27,8 @@ from backend.talks import TalkContent
 from backend.talks import add_talk
 from backend.talks import add_talk_revision
 from backend.talks import fetch_approved_talks
+from backend.translations import TranslatedEntity
+from backend.translations import fetch_translated
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
 
@@ -131,6 +135,44 @@ async def test_only_the_approved_content_is_read(db: AsyncSession) -> None:
             created_by=None,
         )
         assert await _contents(db, event_id) == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("new_state", [_APPROVED, RevisionState.REMOVED])
+async def test_changes_while_reading_do_not_mix_revisions(
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    new_state: RevisionState,
+) -> None:
+    event_id: Final = await _add_event(db)
+    speakers: Final = await _add_speakers(db, event_id, 2)
+    old: Final = await _talk(db, speakers[:1], "Old")
+    new: Final = old.model_copy(
+        update={
+            "translations": _texts("New"),
+            "tag_ids": frozenset({await add_tag(db, {"de": "Neues Etikett", "en": "New Tag"})}),
+            "presenters": speakers,
+        },
+    )
+    talk_id: Final = await add_talk(db, event_id, old, state=_APPROVED, created_by=None)
+
+    async def fetch_and_change(
+        *arguments: Any,  # noqa: ANN401
+    ) -> list[TranslatedEntity[TalkFields, TalkTranslationFields]]:
+        texts: Final = await fetch_translated(*arguments)
+        _ = await add_talk_revision(
+            db,
+            talk_id,
+            new,
+            state=new_state,
+            action=RevisionAction.EDITED,
+            created_by=None,
+        )
+        return texts
+
+    monkeypatch.setattr("backend.talks.fetch_translated", fetch_and_change)
+
+    assert await _contents(db, event_id) == [old]
 
 
 @pytest.mark.asyncio

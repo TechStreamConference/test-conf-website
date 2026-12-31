@@ -24,6 +24,7 @@ from backend.translations import TranslatedEntity
 def test_reading_a_role_that_does_not_fit_the_format_fails(talk_format: TalkFormat, role: TalkSpeakerRole) -> None:
     talk: Final = TranslatedEntity(
         identity=1,
+        revision=1,
         fields=TalkFields(format=talk_format, notes=None),
         translations={"de": TalkTranslationFields(title="Titel", description="Beschreibung")},
         language_names={"de": "Deutsch"},

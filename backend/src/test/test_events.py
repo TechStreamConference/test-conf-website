@@ -69,7 +69,7 @@ def _language(language_tag: str) -> ContentLanguageV1:
 
 
 def _row(event: dict[str, object], translation: dict[str, object]) -> dict[str, object]:
-    return {**event, **translation, "language_name": f"Language ({translation['language_tag']})"}
+    return {**event, **translation, "revision": 1, "language_name": f"Language ({translation['language_tag']})"}
 
 
 def _session_with_rows(rows: list[dict[str, object]]) -> AsyncMock:

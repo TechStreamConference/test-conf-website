@@ -155,9 +155,11 @@ async def fetch_approved_talks(session: AsyncSession, event_id: int) -> list[App
         TalkTranslationFields,
         TALK.child_views["translation"].c.talk_id.in_(talk_ids),
     )
-    speakers: Final = await _fetch_speakers(session, talk_ids)
-    tag_ids: Final = await _fetch_references(session, "tag", "tag_id", talk_ids)
-    duration_ids: Final = await _fetch_references(session, "possible_duration", "talk_duration_id", talk_ids)
+    # Another revision could be approved between two queries, so the other rows are read for exactly these revisions.
+    revisions: Final = [(talk.identity, talk.revision) for talk in talks]
+    speakers: Final = await _fetch_speakers(session, revisions)
+    tag_ids: Final = await _fetch_references(session, "tag", "tag_id", revisions)
+    duration_ids: Final = await _fetch_references(session, "possible_duration", "talk_duration_id", revisions)
     return [
         ApprovedTalk(
             texts=talk,
@@ -263,14 +265,20 @@ async def _require_speakers(session: AsyncSession, talk_id: int, contributor_ids
         raise InvalidSpeakersError(invalid_ids)
 
 
-async def _fetch_speakers(session: AsyncSession, talk_ids: sa.Select[int]) -> defaultdict[int, list[_Speaker]]:
-    """The people of each talk in their display order, by the ID of the talk."""
-    view: Final = TALK.child_views["speaker"]
+async def _fetch_speakers(
+    session: AsyncSession,
+    revisions: Sequence[tuple[int, int]],
+) -> defaultdict[int, list[_Speaker]]:
+    """The people of each talk in their display order, by the ID of the talk.
+
+    @param revisions: The ID and the revision of each talk.
+    """
+    table: Final = TALK.child_tables["speaker"]
     rows: Final = await session.execute(
         sa
-        .select(view.c.talk_id, view.c.event_contributor_id, view.c.role)
-        .where(view.c.talk_id.in_(talk_ids))
-        .order_by(view.c.talk_id, view.c.position),
+        .select(table.c.talk_id, table.c.event_contributor_id, table.c.role)
+        .where(sa.tuple_(table.c.talk_id, table.c.revision).in_(revisions))
+        .order_by(table.c.talk_id, table.c.position),
     )
     speakers: Final[defaultdict[int, list[_Speaker]]] = defaultdict(list)
     for talk_id, contributor_id, role in rows:
@@ -282,12 +290,17 @@ async def _fetch_references(
     session: AsyncSession,
     child_name: str,
     column_name: str,
-    talk_ids: sa.Select[int],
+    revisions: Sequence[tuple[int, int]],
 ) -> defaultdict[int, list[int]]:
-    """The values of a key column of a child table for each talk, by the ID of the talk."""
-    view: Final = TALK.child_views[child_name]
+    """The values of a key column of a child table for each talk, by the ID of the talk.
+
+    @param revisions: The ID and the revision of each talk.
+    """
+    table: Final = TALK.child_tables[child_name]
     rows: Final = await session.execute(
-        sa.select(view.c.talk_id, view.c[column_name]).where(view.c.talk_id.in_(talk_ids)),
+        sa.select(table.c.talk_id, table.c[column_name]).where(
+            sa.tuple_(table.c.talk_id, table.c.revision).in_(revisions)
+        ),
     )
     references: Final[defaultdict[int, list[int]]] = defaultdict(list)
     for talk_id, reference in rows:

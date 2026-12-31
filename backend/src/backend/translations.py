@@ -24,6 +24,7 @@ class TranslatedEntity[Fields: BaseModel, TranslationFields: BaseModel](NamedTup
     """The public revision of an entity with all of its translations."""
 
     identity: int
+    revision: int
     fields: Fields
     # The translations and the names of their languages, by language tag.
     translations: dict[ContentLanguageTag, TranslationFields]
@@ -72,7 +73,9 @@ async def fetch_translated[Fields: BaseModel, TranslationFields: BaseModel](
     for row in (await session.execute(statement)).mappings().all():
         values = dict(row)
         if not entities or entities[-1].identity != values[identity_name]:
-            entities.append(TranslatedEntity(values[identity_name], fields.model_validate(values), {}, {}))
+            entities.append(
+                TranslatedEntity(values[identity_name], values["revision"], fields.model_validate(values), {}, {}),
+            )
         entities[-1].translations[values["language_tag"]] = translation_fields.model_validate(values)
         entities[-1].language_names[values["language_tag"]] = values["language_name"]
     return entities
