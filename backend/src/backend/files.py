@@ -66,6 +66,9 @@ _WEBP_QUALITY = 82
 # A limit of the WebP format, in pixels.
 _MAX_WEBP_HEIGHT = 16383
 
+# A limit of the WebP format.
+_MAX_WEBP_PLAY_COUNT = 65535
+
 _PUBLIC_NAME_PATTERN = re.compile(
     r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:-[1-9][0-9]*\.webp|\.(?:mp4|vtt|zip))",
 )
@@ -139,6 +142,19 @@ def _frame_count(image: Image.Image) -> int:
     return 1 if image.format == "MPO" else getattr(image, "n_frames", 1)
 
 
+def _first_frame(image: Image.Image) -> int:
+    """The index of the first frame to show. A PNG can start with a picture that is not part of its animation."""
+    return 1 if getattr(image, "default_image", False) and _frame_count(image) > 1 else 0
+
+
+def _play_count(image: Image.Image) -> int:
+    """How many times an animation is played in total, as WebP stores it. 0 means endlessly."""
+    count: Final = int(image.info.get("loop", 1))
+    # GIF stores how many times the animation is repeated after it was played once.
+    is_repeat_count: Final = image.format == "GIF" and "loop" in image.info and count > 0
+    return min(count + 1, _MAX_WEBP_PLAY_COUNT) if is_repeat_count else count
+
+
 def _resized_frame(frame: Image.Image, size: tuple[int, int]) -> Image.Image:
     if frame.mode.startswith("I"):
         # Pillow cuts off values with 16 bits instead of scaling them to 8 bits.
@@ -153,7 +169,7 @@ def _variant(image: Image.Image, original_size: tuple[int, int], width: int) -> 
     height: Final = max(1, round(original_size[1] * width / original_size[0]))
     frames: Final[list[Image.Image]] = []
     durations: Final[list[int]] = []
-    for frame in itertools.islice(ImageSequence.Iterator(image), _frame_count(image)):
+    for frame in itertools.islice(ImageSequence.Iterator(image), _first_frame(image), _frame_count(image)):
         frames.append(_resized_frame(frame, (width, height)))
         durations.append(int(frame.info.get("duration", 0)))
     # The metadata of the original, such as EXIF, is not copied. Only the color profile is, to keep the colors right.
@@ -163,7 +179,7 @@ def _variant(image: Image.Image, original_size: tuple[int, int], width: int) -> 
             save_all=True,
             append_images=frames[1:],
             duration=durations,
-            loop=image.info.get("loop", 1),
+            loop=_play_count(image),
         )
     output: Final = io.BytesIO()
     frames[0].save(output, "WEBP", **options)

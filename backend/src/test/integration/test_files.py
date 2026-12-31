@@ -136,6 +136,48 @@ async def test_transparency_and_animations_are_kept(db: AsyncSession) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("image_format", "options", "expected"),
+    [
+        pytest.param("GIF", {}, 1, id="GIF that is played once"),
+        pytest.param("GIF", {"loop": 0}, 0, id="endless GIF"),
+        pytest.param("GIF", {"loop": 1}, 2, id="GIF that is repeated once"),
+        pytest.param("GIF", {"loop": 65535}, 65535, id="GIF with the largest number"),
+        pytest.param("PNG", {"loop": 2}, 2, id="PNG that is played twice"),
+    ],
+)
+async def test_animations_are_played_as_often_as_the_original(
+    db: AsyncSession,
+    image_format: str,
+    options: dict[str, int],
+    expected: int,
+) -> None:
+    first, second = (Image.new("RGB", (20, 20), color) for color in ["red", "blue"])
+    animation: Final = io.BytesIO()
+    first.save(animation, image_format, save_all=True, append_images=[second], duration=100, **options)
+
+    file_id: Final = await store_image(db, animation.getvalue(), name="logo", uploaded_by=None)
+
+    (variant,) = (await fetch_images(db, [file_id]))[file_id].variants
+    with Image.open(io.BytesIO(_get(variant.url).content)) as image:
+        assert image.info["loop"] == expected
+
+
+@pytest.mark.asyncio
+async def test_picture_outside_of_an_animation_is_left_out(db: AsyncSession) -> None:
+    picture, *frames = (Image.new("RGB", (20, 20), color) for color in ["red", "lime", "blue"])
+    animation: Final = io.BytesIO()
+    picture.save(animation, "PNG", save_all=True, default_image=True, append_images=frames, duration=100)
+
+    file_id: Final = await store_image(db, animation.getvalue(), name="logo.png", uploaded_by=None)
+
+    (variant,) = (await fetch_images(db, [file_id]))[file_id].variants
+    with Image.open(io.BytesIO(_get(variant.url).content)) as image:
+        assert getattr(image, "n_frames", 1) == 2
+        assert image.convert("RGB").getpixel((10, 10)) == pytest.approx((0, 255, 0), abs=10)
+
+
+@pytest.mark.asyncio
 async def test_only_the_first_picture_of_a_photo_is_used(db: AsyncSession) -> None:
     photo: Final = io.BytesIO()
     pictures: Final = [Image.new("RGB", (20, 20), color) for color in ["red", "blue"]]
