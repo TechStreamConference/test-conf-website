@@ -422,7 +422,35 @@ async def test_only_approved_links_are_public(db: AsyncSession, api: httpx.Async
     ]
 
 
-@pytest.mark.parametrize("url", ["javascript:alert(1)", "example.com", "https://", "https://example.com/a b", ""])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "javascript:alert(1)",
+        "example.com",
+        "https://",
+        "https:///path",
+        "https://?q=1",
+        "https://#bio",
+        "https://:80",
+        "https://user@",
+        "https://example.com@example.org",
+        "https://example.com/a b",
+        "",
+    ],
+)
 def test_links_have_to_be_web_addresses(url: str) -> None:
     with pytest.raises(ValidationError):
         _ = SocialLinkFields(type=SocialLinkType.WEB, url=url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com",
+        "http://example.com:8080",
+        "https://müller.example/@name?a=b:c#d",
+        "https://example.com?q=1",
+    ],
+)
+def test_links_can_have_all_parts_of_a_web_address(url: str) -> None:
+    assert SocialLinkFields(type=SocialLinkType.WEB, url=url).url == url

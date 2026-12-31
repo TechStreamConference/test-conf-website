@@ -218,8 +218,9 @@ for _table_name in ("files", "images", "image_variants"):
 
 
 # The address of a website. Other schemes are not permitted, because an address such as `javascript:...` could run code
-# in the browser of a visitor.
-WebUrl = Annotated[str, StringConstraints(pattern=r"^https?://[^\s]+$")]
+# in the browser of a visitor. User names in front of the host are not permitted either, because they can hide which
+# website is opened.
+WebUrl = Annotated[str, StringConstraints(pattern=r"^https?://[^\s/?#@:]+(:[0-9]+)?([/?#]\S*)?$")]
 
 
 def _translation_table(
