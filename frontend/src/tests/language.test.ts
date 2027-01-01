@@ -71,6 +71,7 @@ interface LayoutData {
  */
 function mockGlobalsLanguage(languageTag: string, isLanguageFallback: boolean): void {
     vi.mocked(loadGlobals).mockResolvedValueOnce({
+        events: [],
         footerText: 'Footer text',
         languageDetails: { availableLanguages: [], languageTag, isLanguageFallback }
     });

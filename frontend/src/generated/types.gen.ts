@@ -125,6 +125,18 @@ export type EventResponseV1 = {
      */
     id: number;
     /**
+     * Year
+     *
+     * The year in which the event starts.
+     */
+    year: number;
+    /**
+     * Sequence Number
+     *
+     * The number of the event among the public events of its year, from 1.
+     */
+    sequenceNumber: number;
+    /**
      * Language Details
      */
     languageDetails: LanguageDetailsV1;
@@ -188,26 +200,48 @@ export type EventResponseV1 = {
      * Call For Papers End
      */
     callForPapersEnd: string | null;
+};
+
+/**
+ * EventSummaryV1
+ *
+ * The basic data of a public event, which is enough to link to it.
+ */
+export type EventSummaryV1 = {
     /**
-     * Speakers Visible From
+     * Id
      */
-    speakersVisibleFrom: string | null;
+    id: number;
     /**
-     * Sponsors Visible From
+     * Year
+     *
+     * The year in which the event starts.
      */
-    sponsorsVisibleFrom: string | null;
+    year: number;
     /**
-     * Media Partners Visible From
+     * Sequence Number
+     *
+     * The number of the event among the public events of its year, from 1.
      */
-    mediaPartnersVisibleFrom: string | null;
+    sequenceNumber: number;
     /**
-     * Team Members Visible From
+     * Title
      */
-    teamMembersVisibleFrom: string | null;
+    title: string;
     /**
-     * Schedule Visible From
+     * Language Tag
+     *
+     * The language of the title. It can differ from the language of the other global values.
      */
-    scheduleVisibleFrom: string | null;
+    languageTag: ContentLanguageTag;
+    /**
+     * Start Date
+     */
+    startDate: string;
+    /**
+     * End Date
+     */
+    endDate: string;
 };
 
 /**
@@ -232,6 +266,12 @@ export type GlobalsResponseV1 = {
      * Language Details
      */
     languageDetails: LanguageDetailsV1;
+    /**
+     * Events
+     *
+     * All public events, sorted by their start date.
+     */
+    events: Array<EventSummaryV1>;
 };
 
 /**
