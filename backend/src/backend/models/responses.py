@@ -218,6 +218,24 @@ class MediaPartnersResponseV1(ApiResponseModel):
 
 
 @final
+class IconV1(ApiResponseModel):
+    """The shape of an icon with a single color, which fits into an SVG with the view box `0 0 <width> <height>`."""
+
+    path: str = Field(description="The value of the attribute `d` of a `<path>` element.")
+    width: int = Field(description="The width of the view box.")
+    height: int = Field(description="The height of the view box.")
+
+
+@final
+class SocialLinkV1(ApiResponseModel):
+    """A link to a website or a profile of a person."""
+
+    type_name: str = Field(description="The name of the website or service that the link leads to, such as `GitHub`.")
+    icon: IconV1 = Field(description="The icon of the website or service.")
+    url: str = Field(description="An address with `http` or `https`.")
+
+
+@final
 class ContributorV1(ApiResponseModel):
     """The profile of a speaker or team member for one event."""
 
@@ -227,6 +245,12 @@ class ContributorV1(ApiResponseModel):
     photo: ImageV1
     short_bio: str
     bio: str
+    social_links: list[SocialLinkV1] = Field(
+        description=(
+            "Sorted by the name of the type. They are the same at all events. There can be several links of the same "
+            + "type."
+        ),
+    )
 
 
 @final

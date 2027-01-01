@@ -2,6 +2,7 @@ from datetime import date
 from datetime import datetime
 from enum import StrEnum
 from enum import auto
+from typing import Annotated
 from typing import Optional
 from typing import final
 from uuid import UUID
@@ -10,6 +11,7 @@ from uuid import uuid4
 import sqlalchemy as sa
 from pydantic import AwareDatetime
 from pydantic import BaseModel
+from pydantic import StringConstraints
 from sqlmodel import Field
 from sqlmodel import SQLModel
 
@@ -215,6 +217,17 @@ for _table_name in ("files", "images", "image_variants"):
     make_append_only(SQLModel.metadata.tables[_table_name])
 
 
+# The address of a website. Other schemes are not permitted, because an address such as `javascript:...` could run code
+# in the browser of a visitor. User names in front of the host and backslashes, which browsers treat like slashes, are
+# not permitted either, because they can hide which website is opened.
+WebUrl = Annotated[
+    str,
+    StringConstraints(
+        pattern=(r"^(?i:https?)://[^\s\\/?#@:\x00-\x1f\x7f-\x9f]+(:[0-9]+)?([/?#][^\s\\\x00-\x1f\x7f-\x9f]*)?$"),
+    ),
+]
+
+
 def _translation_table(
     fields: type[BaseModel],
     *,
@@ -298,9 +311,9 @@ STATIC_PAGE = VersionedEntity(
 class EventFields(BaseModel):
     start_date: date
     end_date: date
-    discord_url: str | None
-    twitch_url: str | None
-    youtube_channel_url: str | None
+    discord_url: WebUrl | None
+    twitch_url: WebUrl | None
+    youtube_channel_url: WebUrl | None
     publish_date: AwareDatetime | None
     call_for_papers_start: AwareDatetime | None
     call_for_papers_end: AwareDatetime | None
@@ -355,7 +368,7 @@ class SupporterFields(BaseModel):
     """A company or group that supports an event: a sponsor or a media partner."""
 
     name: str
-    url: str
+    url: WebUrl
     logo_id: UUID
     dark_logo_id: UUID | None  # For the dark theme. Without it, `logo_id` is used for both themes.
     visible_from: AwareDatetime | None  # No date means hidden.
@@ -502,4 +515,67 @@ CONTRIBUTOR_RELEASE = VersionedEntity(
         ),
     ),
     fields=ContributorReleaseFields,
+)
+
+
+# The shape of an SVG icon: the content of the attribute `d` of a `<path>`, which can't contain scripts.
+SvgPath = Annotated[str, StringConstraints(pattern=r"^[Mm][MmLlHhVvCcSsQqTtAaZz0-9eE ,.+-]*$")]
+
+
+@final
+class SocialLinkTypeFields(BaseModel):
+    name: str  # The name of the website or service, such as "GitHub". It is not translated.
+    icon_path: SvgPath
+    icon_width: int = Field(gt=0)
+    icon_height: int = Field(gt=0)
+
+
+@final
+class SocialLinkTypeHostFields(BaseModel):
+    """A known host has no data besides its name."""
+
+
+# The website or service that a link of a person leads to. Links of a removed type are hidden until it is restored.
+SOCIAL_LINK_TYPE = VersionedEntity(
+    name="social_link_type",
+    workflow=Workflow.AUTO_PUBLISH,
+    fields=SocialLinkTypeFields,
+    required_fields=frozenset({"name"}),
+    children=[
+        # The hosts that the links usually have, such as `youtube.com` and `youtu.be`. Types that can have any host have
+        # none.
+        ChildTable(name="host", fields=SocialLinkTypeHostFields, key=(sa.Column("host", sa.Text),)),
+    ],
+)
+
+
+@final
+class SocialLinkFields(BaseModel):
+    social_link_type_id: int
+    url: WebUrl
+
+
+# A link belongs to a person and is the same for all events. A person can have several links of the same type.
+SOCIAL_LINK = VersionedEntity(
+    name="social_link",
+    workflow=Workflow.REVIEW_AND_APPROVE,
+    identity=GeneratedIdentity(
+        columns=(
+            sa.Column(
+                "user_id",
+                sa.Integer,
+                sa.ForeignKey("users.id", ondelete="RESTRICT"),
+                nullable=False,
+                index=True,
+            ),
+        ),
+    ),
+    fields=SocialLinkFields,
+    constraints=[
+        sa.ForeignKeyConstraint(
+            ["social_link_type_id"],
+            ["social_link_type_identities.id"],
+            ondelete="RESTRICT",
+        ),
+    ],
 )

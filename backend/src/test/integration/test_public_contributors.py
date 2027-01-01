@@ -12,15 +12,19 @@ from typing import final
 
 import httpx
 import pytest
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.contributors import PendingChange
 from backend.contributors import fetch_pending_changes
 from backend.models.responses import ContributorV1
+from backend.models.responses import IconV1
 from backend.models.responses import SpeakersResponseV1
 from backend.models.responses import TeamMembersResponseV1
 from backend.models.tables import CONTRIBUTOR_RELEASE
+from backend.models.tables import SOCIAL_LINK_TYPE
 from backend.models.tables import ContributorKind
+from backend.models.tables import SocialLinkFields
 from backend.revisions import add_revision
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
@@ -28,10 +32,13 @@ from backend.workflows import RevisionState
 from .content import add_event
 from .content import event_fields
 from .people import add_contributor
+from .people import add_social_link
+from .people import add_social_link_type
 from .people import add_user
 from .people import ban_from_participation
 from .people import change_contributor_state
 from .people import change_profile
+from .people import change_social_link
 from .people import end_participation_ban
 from .people import release_contributor
 
@@ -359,3 +366,156 @@ async def test_ids_that_the_database_cannot_store_are_rejected(
     status_code: int,
 ) -> None:
     assert (await api.get(f"{path}/{contributor_id}")).status_code == status_code
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ContributorKind)
+async def test_a_profile_contains_the_links_of_the_person(
+    db: AsyncSession,
+    api: httpx.AsyncClient,
+    kind: ContributorKind,
+) -> None:
+    event_id: Final = await _add_event(db)
+    person: Final = await _add_public(db, kind, event_id, "A")
+    other: Final = await _add_public(db, kind, event_id, "B")
+    # The order of the IDs differs from the order of the names, which doesn't depend on the case.
+    web, github, art = [await add_social_link_type(db, name) for name in ("Web", "GitHub", "art")]
+    for link_type_id, url in [
+        (web, "https://example.com/2"),
+        (github, "https://example.com/1"),
+        (web, "https://example.com/3"),
+        (art, "https://example.com/4"),
+    ]:
+        _ = await add_social_link(db, person.user_id, link_type_id, url)
+    _ = await add_social_link(db, other.user_id, github, "https://example.com/other")
+
+    people: Final = await _fetch(api, kind)
+
+    assert [[(link.type_name, link.url) for link in person.social_links] for person in people] == [
+        [
+            ("art", "https://example.com/4"),
+            ("GitHub", "https://example.com/1"),
+            ("Web", "https://example.com/2"),
+            ("Web", "https://example.com/3"),
+        ],
+        [("GitHub", "https://example.com/other")],
+    ]
+    assert people[0].social_links[0].icon == IconV1(path="M0 0h8v8z", width=8, height=16)
+
+
+@pytest.mark.asyncio
+async def test_links_are_the_same_at_all_events(db: AsyncSession, api: httpx.AsyncClient) -> None:
+    first: Final = await _add_public(db, _SPEAKER, await _add_event(db))
+    second_id: Final = await add_contributor(db, first.user_id, await _add_event(db, month=6), _SPEAKER)
+    await release_contributor(db, second_id, _PAST)
+    _ = await add_social_link(db, first.user_id, await add_social_link_type(db, "Web"), "https://example.com")
+
+    links: Final = [
+        [link.url for link in person.social_links]
+        for number in (1, 2)
+        for person in await _fetch(api, _SPEAKER, f"/{_YEAR}/{number}")
+    ]
+
+    assert links == [["https://example.com"], ["https://example.com"]]
+
+
+@pytest.mark.asyncio
+async def test_links_of_a_removed_type_are_hidden_until_it_is_restored(
+    db: AsyncSession,
+    api: httpx.AsyncClient,
+) -> None:
+    speaker: Final = await _add_public(db, _SPEAKER, await _add_event(db))
+    removed_type, other_type = [await add_social_link_type(db, name) for name in ("A", "B")]
+    for link_type_id in (removed_type, other_type):
+        _ = await add_social_link(db, speaker.user_id, link_type_id, "https://example.com")
+
+    for state, action, expected in [
+        (RevisionState.REMOVED, RevisionAction.REMOVED, ["B"]),
+        (RevisionState.PUBLISHED, RevisionAction.RESTORED, ["A", "B"]),
+    ]:
+        _ = await add_revision(db, SOCIAL_LINK_TYPE, removed_type, state=state, action=action, created_by=None)
+        (person,) = await _fetch(api, _SPEAKER)
+        assert [link.type_name for link in person.social_links] == expected
+
+
+@pytest.mark.asyncio
+async def test_only_approved_links_are_public(db: AsyncSession, api: httpx.AsyncClient) -> None:
+    speaker: Final = await _add_public(db, _SPEAKER, await _add_event(db))
+    web: Final = await add_social_link_type(db, "Web")
+    pending: Final = await add_social_link(
+        db,
+        speaker.user_id,
+        web,
+        "https://example.com/pending",
+        state=RevisionState.PENDING,
+    )
+    changed: Final = await add_social_link(db, speaker.user_id, web, "https://example.com/old")
+    await change_social_link(db, changed, web, "https://example.com/new", state=RevisionState.PENDING)
+    # A rejected new link, and an approved link with a rejected change.
+    rejected: Final = await add_social_link(
+        db,
+        speaker.user_id,
+        web,
+        "https://example.com/rejected",
+        state=RevisionState.PENDING,
+    )
+    kept: Final = await add_social_link(db, speaker.user_id, web, "https://example.com/kept")
+    await change_social_link(db, kept, web, "https://example.com/rejected", state=RevisionState.PENDING)
+    for link_id in (rejected, kept):
+        await change_social_link(db, link_id, web, "https://example.com/rejected", state=RevisionState.REJECTED)
+    removed: Final = await add_social_link(db, speaker.user_id, web, "https://example.com/removed")
+    await change_social_link(db, removed, web, "https://example.com/removed", state=RevisionState.REMOVED)
+
+    assert [link.url for link in (await _fetch(api, _SPEAKER))[0].social_links] == [
+        "https://example.com/old",
+        "https://example.com/kept",
+    ]
+
+    for link_id, url in [(pending, "https://example.com/pending"), (changed, "https://example.com/new")]:
+        await change_social_link(db, link_id, web, url, state=RevisionState.APPROVED)
+    assert [link.url for link in (await _fetch(api, _SPEAKER))[0].social_links] == [
+        "https://example.com/pending",
+        "https://example.com/new",
+        "https://example.com/kept",
+    ]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "javascript:alert(1)",
+        "example.com",
+        "https://",
+        "https:///path",
+        "https://?q=1",
+        "https://#bio",
+        "https://:80",
+        "https://user@",
+        "https://example.com@example.org",
+        "https://example.com/a b",
+        "https://evil.example\\.example.com/x",
+        "https://example.com/a\\b",
+        "https://example.com\x00",
+        "https://example.com/\x01",
+        "https://example.com/\x7f",
+        "",
+    ],
+)
+def test_links_have_to_be_web_addresses(url: str) -> None:
+    with pytest.raises(ValidationError):
+        _ = SocialLinkFields(social_link_type_id=1, url=url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com",
+        "http://example.com:8080",
+        "https://müller.example/@name?a=b:c#d",
+        "https://example.com?q=1",
+        "HTTPS://example.com",
+        "Http://example.com",
+    ],
+)
+def test_links_can_have_all_parts_of_a_web_address(url: str) -> None:
+    assert SocialLinkFields(social_link_type_id=1, url=url).url == url

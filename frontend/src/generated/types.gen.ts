@@ -58,6 +58,12 @@ export type ContributorV1 = {
      * Bio
      */
     bio: string;
+    /**
+     * Social Links
+     *
+     * Sorted by the name of the type. They are the same at all events. There can be several links of the same type.
+     */
+    socialLinks: Array<SocialLinkV1>;
 };
 
 /**
@@ -353,6 +359,32 @@ export type HealthResponseV1 = {
 };
 
 export type IanaTimezone = string;
+
+/**
+ * IconV1
+ *
+ * The shape of an icon with a single color, which fits into an SVG with the view box `0 0 <width> <height>`.
+ */
+export type IconV1 = {
+    /**
+     * Path
+     *
+     * The value of the attribute `d` of a `<path>` element.
+     */
+    path: string;
+    /**
+     * Width
+     *
+     * The width of the view box.
+     */
+    width: number;
+    /**
+     * Height
+     *
+     * The height of the view box.
+     */
+    height: number;
+};
 
 /**
  * IdentityProviderErrorResponseV1
@@ -724,6 +756,32 @@ export type RolesV1 = {
      * Whether the user is a team member of at least one event.
      */
     teamMember: boolean;
+};
+
+/**
+ * SocialLinkV1
+ *
+ * A link to a website or a profile of a person.
+ */
+export type SocialLinkV1 = {
+    /**
+     * Type Name
+     *
+     * The name of the website or service that the link leads to, such as `GitHub`.
+     */
+    typeName: string;
+    /**
+     * Icon
+     *
+     * The icon of the website or service.
+     */
+    icon: IconV1;
+    /**
+     * Url
+     *
+     * An address with `http` or `https`.
+     */
+    url: string;
 };
 
 /**

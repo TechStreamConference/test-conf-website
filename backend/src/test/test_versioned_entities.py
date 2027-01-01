@@ -148,6 +148,7 @@ def test_column_types_are_derived_from_the_fields() -> None:
         title: Annotated[str, StringConstraints(max_length=200)]
         description: str
         subtitle: str | None = Field(default=None, max_length=50)
+        website: Annotated[str, StringConstraints(max_length=100)] | None
         format: _Format
         duration_minutes: int
         is_keynote: bool
@@ -168,6 +169,9 @@ def test_column_types_are_derived_from_the_fields() -> None:
     assert isinstance(columns.subtitle.type, sa.String)
     assert columns.subtitle.type.length == 50
     assert columns.subtitle.nullable
+    assert isinstance(columns.website.type, sa.String)
+    assert columns.website.type.length == 100
+    assert columns.website.nullable
     assert not columns.title.nullable
     assert isinstance(columns.format.type, sa.Enum)
     assert not columns.format.type.native_enum

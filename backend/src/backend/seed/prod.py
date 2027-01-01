@@ -10,6 +10,7 @@ from backend.models.tables import StaticPageKind
 from backend.models.tables import StaticPageTranslationFields
 from backend.seed.content import seed_translated_content
 from backend.seed.content import static_page_translations
+from backend.seed.social_link_types import seed_social_link_types
 
 
 async def seed_prod(session: AsyncSession) -> None:
@@ -40,5 +41,6 @@ async def seed_prod(session: AsyncSession) -> None:
         fields=StaticPageFields(),
         translations=static_page_translations("privacy-policy"),
     )
+    _ = await seed_social_link_types(session)
 
     await session.commit()

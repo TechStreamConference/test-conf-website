@@ -11,6 +11,8 @@ from backend.models.tables import ADMINISTRATOR
 from backend.models.tables import CONTRIBUTOR_RELEASE
 from backend.models.tables import EVENT_CONTRIBUTOR
 from backend.models.tables import PARTICIPATION_BAN
+from backend.models.tables import SOCIAL_LINK
+from backend.models.tables import SOCIAL_LINK_TYPE
 from backend.models.tables import Account
 from backend.models.tables import AdministratorFields
 from backend.models.tables import ContributorKind
@@ -19,11 +21,15 @@ from backend.models.tables import EventContributorFields
 from backend.models.tables import EventContributorTranslationFields
 from backend.models.tables import ParticipationBanFields
 from backend.models.tables import PermissionLevel
+from backend.models.tables import SocialLinkFields
+from backend.models.tables import SocialLinkTypeFields
 from backend.models.tables import User
 from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
 from backend.revisions import add_identity
 from backend.revisions import add_revision
+from backend.social_links import SocialLinkType
+from backend.social_links import add_social_link_type_revision
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
 
@@ -166,4 +172,53 @@ async def release_contributor(session: AsyncSession, contributor_id: int, visibl
         action=RevisionAction.EDITED,
         created_by=None,
         content=RevisionContent(fields=ContributorReleaseFields(visible_from=visible_from)),
+    )
+
+
+async def add_social_link_type(session: AsyncSession, name: str) -> int:
+    """Adds a type of links and returns its ID."""
+    type_id: Final = await add_identity(session, SOCIAL_LINK_TYPE)
+    _ = await add_social_link_type_revision(
+        session,
+        type_id,
+        SocialLinkType(
+            fields=SocialLinkTypeFields(name=name, icon_path="M0 0h8v8z", icon_width=8, icon_height=16),
+            hosts=frozenset({"example.com"}),
+        ),
+        action=RevisionAction.CREATED,
+        created_by=None,
+    )
+    return type_id
+
+
+async def add_social_link(
+    session: AsyncSession,
+    user_id: int,
+    link_type_id: int,
+    url: str,
+    *,
+    state: RevisionState = RevisionState.APPROVED,
+) -> int:
+    """Adds a link of a user and returns its ID."""
+    link_id: Final = await add_identity(session, SOCIAL_LINK, user_id=user_id)
+    await change_social_link(session, link_id, link_type_id, url, state=state)
+    return link_id
+
+
+async def change_social_link(
+    session: AsyncSession,
+    link_id: int,
+    link_type_id: int,
+    url: str,
+    *,
+    state: RevisionState,
+) -> None:
+    _ = await add_revision(
+        session,
+        SOCIAL_LINK,
+        link_id,
+        state=state,
+        action=RevisionAction.EDITED,
+        created_by=None,
+        content=RevisionContent(fields=SocialLinkFields(social_link_type_id=link_type_id, url=url)),
     )
