@@ -4,7 +4,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { BackendDependencyHealthCheckData, BackendDependencyHealthCheckErrors, BackendDependencyHealthCheckResponses, BackendLivenessCheckData, BackendLivenessCheckResponses, ClearCurrentUserDisplayLanguageV1Data, ClearCurrentUserDisplayLanguageV1Errors, ClearCurrentUserDisplayLanguageV1Responses, DecideRegionalSettingsChangeV1Data, DecideRegionalSettingsChangeV1Errors, DecideRegionalSettingsChangeV1Responses, GetCurrentEventV1Data, GetCurrentEventV1Errors, GetCurrentEventV1Responses, GetCurrentUserV1Data, GetCurrentUserV1Errors, GetCurrentUserV1Responses, GetEventByYearAndSequenceNumberV1Data, GetEventByYearAndSequenceNumberV1Errors, GetEventByYearAndSequenceNumberV1Responses, GetGlobalsV1Data, GetGlobalsV1Errors, GetGlobalsV1Responses, GetImprintV1Data, GetImprintV1Errors, GetImprintV1Responses, LoginCallbackV1Data, LoginCallbackV1Errors, LoginCallbackV1Responses, LoginV1Data, LoginV1Errors, ReportRegionalSettingsV1Data, ReportRegionalSettingsV1Errors, ReportRegionalSettingsV1Responses, SetCurrentUserDisplayLanguageV1Data, SetCurrentUserDisplayLanguageV1Errors, SetCurrentUserDisplayLanguageV1Responses, UpdateCurrentUserPreferencesV1Data, UpdateCurrentUserPreferencesV1Errors, UpdateCurrentUserPreferencesV1Responses } from './types.gen';
+import type { BackendDependencyHealthCheckData, BackendDependencyHealthCheckErrors, BackendDependencyHealthCheckResponses, BackendLivenessCheckData, BackendLivenessCheckResponses, ClearCurrentUserDisplayLanguageV1Data, ClearCurrentUserDisplayLanguageV1Errors, ClearCurrentUserDisplayLanguageV1Responses, DecideRegionalSettingsChangeV1Data, DecideRegionalSettingsChangeV1Errors, DecideRegionalSettingsChangeV1Responses, GetCurrentEventV1Data, GetCurrentEventV1Errors, GetCurrentEventV1Responses, GetCurrentUserV1Data, GetCurrentUserV1Errors, GetCurrentUserV1Responses, GetEventByYearAndSequenceNumberV1Data, GetEventByYearAndSequenceNumberV1Errors, GetEventByYearAndSequenceNumberV1Responses, GetGlobalsV1Data, GetGlobalsV1Errors, GetGlobalsV1Responses, GetImprintV1Data, GetImprintV1Errors, GetImprintV1Responses, GetPrivacyPolicyV1Data, GetPrivacyPolicyV1Errors, GetPrivacyPolicyV1Responses, LoginCallbackV1Data, LoginCallbackV1Errors, LoginCallbackV1Responses, LoginV1Data, LoginV1Errors, ReportRegionalSettingsV1Data, ReportRegionalSettingsV1Errors, ReportRegionalSettingsV1Responses, SetCurrentUserDisplayLanguageV1Data, SetCurrentUserDisplayLanguageV1Errors, SetCurrentUserDisplayLanguageV1Responses, UpdateCurrentUserPreferencesV1Data, UpdateCurrentUserPreferencesV1Errors, UpdateCurrentUserPreferencesV1Responses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -68,6 +68,13 @@ export const getGlobalsV1 = <ThrowOnError extends boolean = false>(options?: Opt
  * Retrieve the markdown contents of the imprint page stored in the database. The requested `language` is matched by its primary language subtag (`de-AT` delivers `de`). If it is not available, English is returned instead, or, if that is not available either, the lexicographically first available language.
  */
 export const getImprintV1 = <ThrowOnError extends boolean = false>(options?: Options<GetImprintV1Data, ThrowOnError>): RequestResult<GetImprintV1Responses, GetImprintV1Errors, ThrowOnError> => (options?.client ?? client).get<GetImprintV1Responses, GetImprintV1Errors, ThrowOnError>({ url: '/v1/imprint', ...options });
+
+/**
+ * Get the markdown contents of the privacy policy
+ *
+ * Retrieve the markdown contents of the privacy policy stored in the database. The requested `language` is matched by its primary language subtag (`de-AT` delivers `de`). If it is not available, English is returned instead, or, if that is not available either, the lexicographically first available language.
+ */
+export const getPrivacyPolicyV1 = <ThrowOnError extends boolean = false>(options?: Options<GetPrivacyPolicyV1Data, ThrowOnError>): RequestResult<GetPrivacyPolicyV1Responses, GetPrivacyPolicyV1Errors, ThrowOnError> => (options?.client ?? client).get<GetPrivacyPolicyV1Responses, GetPrivacyPolicyV1Errors, ThrowOnError>({ url: '/v1/privacy-policy', ...options });
 
 /**
  * Update current-user preferences

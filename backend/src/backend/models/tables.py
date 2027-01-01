@@ -218,6 +218,7 @@ GLOBAL_VALUE = VersionedEntity(
 @final
 class StaticPageKind(StrEnum):
     IMPRINT = auto()
+    PRIVACY_POLICY = auto()
 
 
 @final

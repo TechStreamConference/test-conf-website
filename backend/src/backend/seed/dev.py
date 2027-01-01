@@ -4,7 +4,6 @@ from datetime import UTC
 from datetime import date
 from datetime import datetime
 from datetime import timedelta
-from pathlib import Path
 from typing import Final
 from typing import NamedTuple
 from typing import final
@@ -23,14 +22,10 @@ from backend.models.tables import GlobalValueFields
 from backend.models.tables import GlobalValueTranslationFields
 from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
-from backend.models.tables import StaticPageTranslationFields
 from backend.models.tables import User
 from backend.revisions import add_identity
 from backend.seed.content import seed_translated_content
-
-# To avoid putting large bodies of text into the code, we store them in
-# separate files. These live under the `./data` directory.
-_DATA_PATH = Path(__file__).parent / "data"
+from backend.seed.content import static_page_translations
 
 _CONFERENCE_NAME = "Tech Stream Conference"
 
@@ -111,19 +106,14 @@ async def _seed_global_values(session: AsyncSession) -> None:
 
 
 async def _seed_static_pages(session: AsyncSession) -> None:
-    await seed_translated_content(
-        session,
-        STATIC_PAGE,
-        StaticPageKind.IMPRINT,
-        fields=StaticPageFields(),
-        translations={
-            language: StaticPageTranslationFields(content=content_file.read_text(encoding="utf-8"))
-            for language, content_file in {
-                "de": _DATA_PATH / "imprint.de.md",
-                "en": _DATA_PATH / "imprint.en.md",
-            }.items()
-        },
-    )
+    for kind, name in [(StaticPageKind.IMPRINT, "imprint"), (StaticPageKind.PRIVACY_POLICY, "privacy-policy")]:
+        await seed_translated_content(
+            session,
+            STATIC_PAGE,
+            kind,
+            fields=StaticPageFields(),
+            translations=static_page_translations(name),
+        )
 
 
 def _date_to_datetime(date: date) -> datetime:

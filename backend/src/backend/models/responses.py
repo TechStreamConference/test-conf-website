@@ -156,6 +156,19 @@ class ImprintPageContentNotFoundResponseV1(ApiResponseModel):
 
 
 @final
+class PrivacyPolicyResponseV1(ApiResponseModel):
+    """The privacy policy in one language."""
+
+    content: str = Field(description="The text of the page as Markdown.")
+    language_details: LanguageDetailsV1
+
+
+@final
+class PrivacyPolicyNotFoundResponseV1(ApiResponseModel):
+    detail: Literal["Privacy policy not found in the database."] = "Privacy policy not found in the database."
+
+
+@final
 class EventResponseV1(ApiResponseModel):
     id: int
     year: int = Field(description="The year in which the event starts.")

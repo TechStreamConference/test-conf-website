@@ -9,6 +9,7 @@ from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
 from backend.models.tables import StaticPageTranslationFields
 from backend.seed.content import seed_translated_content
+from backend.seed.content import static_page_translations
 
 
 async def seed_prod(session: AsyncSession) -> None:
@@ -31,6 +32,13 @@ async def seed_prod(session: AsyncSession) -> None:
             "de": StaticPageTranslationFields(content="Impressum"),
             "en": StaticPageTranslationFields(content="Imprint"),
         },
+    )
+    await seed_translated_content(
+        session,
+        STATIC_PAGE,
+        StaticPageKind.PRIVACY_POLICY,
+        fields=StaticPageFields(),
+        translations=static_page_translations("privacy-policy"),
     )
 
     await session.commit()
