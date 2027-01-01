@@ -188,6 +188,36 @@ class FileNotFoundResponseV1(ApiResponseModel):
 
 
 @final
+class SupporterV1(ApiResponseModel):
+    """A company or group that supports an event: a sponsor or a media partner."""
+
+    id: int
+    language_details: LanguageDetailsV1 = Field(
+        description="The language of the alternative text and the copyright notice.",
+    )
+    name: str
+    url: str
+    logo: ImageV1
+    dark_logo: Optional[ImageV1] = Field(
+        description="The logo for the dark theme. Without it, `logo` fits both themes.",
+    )
+    alternative_text: str = Field(description="Describes the logo for screen readers.")
+    copyright: Optional[str] = Field(description="The copyright notice of the logo.")
+
+
+@final
+class SponsorsResponseV1(ApiResponseModel):
+    sponsors: list[SupporterV1] = Field(description="The public sponsors in the order in which they are shown.")
+
+
+@final
+class MediaPartnersResponseV1(ApiResponseModel):
+    media_partners: list[SupporterV1] = Field(
+        description="The public media partners in the order in which they are shown."
+    )
+
+
+@final
 class EventResponseV1(ApiResponseModel):
     id: int
     year: int = Field(description="The year in which the event starts.")

@@ -19,6 +19,7 @@ from backend.utils import utc_now
 from backend.versioned_entities import ChildTable
 from backend.versioned_entities import EnumIdentity
 from backend.versioned_entities import ExternalIdentity
+from backend.versioned_entities import GeneratedIdentity
 from backend.versioned_entities import VersionedEntity
 from backend.versioned_entities import make_append_only
 from backend.workflows import Workflow
@@ -329,6 +330,53 @@ EVENT = VersionedEntity(
         ),
     ],
 )
+
+
+def _event_column() -> sa.Column[int]:
+    """The column of an identity table for the event that an entity belongs to, which never changes."""
+    return sa.Column(
+        "event_id",
+        sa.Integer,
+        sa.ForeignKey("event_identities.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+
+
+@final
+class SupporterFields(BaseModel):
+    """A company or group that supports an event: a sponsor or a media partner."""
+
+    name: str
+    url: str
+    logo_id: UUID
+    dark_logo_id: UUID | None  # For the dark theme. Without it, `logo_id` is used for both themes.
+    visible_from: AwareDatetime | None  # No date means hidden.
+    position: int  # Lower numbers come first. Several entries can have the same number.
+
+
+@final
+class SupporterTranslationFields(BaseModel):
+    alternative_text: str
+    copyright: str | None
+
+
+def _supporter(name: str) -> VersionedEntity:
+    return VersionedEntity(
+        name=name,
+        workflow=Workflow.AUTO_PUBLISH,
+        identity=GeneratedIdentity(columns=(_event_column(),)),
+        fields=SupporterFields,
+        children=[_translation_table(SupporterTranslationFields)],
+        constraints=[
+            sa.ForeignKeyConstraint([column_name], ["images.file_id"], ondelete="RESTRICT")
+            for column_name in ("logo_id", "dark_logo_id")
+        ],
+    )
+
+
+SPONSOR = _supporter("sponsor")
+MEDIA_PARTNER = _supporter("media_partner")
 
 
 # WARNING: Changing the `PermissionLevel` enum requires also creating a database

@@ -11,13 +11,13 @@ from typing import Self
 from typing import final
 from uuid import UUID
 
-from sqlalchemy import select
+from fastapi import status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import col
 
 from backend.models.content_language_types import ContentLanguageTag
+from backend.models.responses import EventNotFoundResponseV1
+from backend.models.responses import InvalidSequenceNumberResponseV1
 from backend.models.tables import EVENT
-from backend.models.tables import ContentLanguage
 from backend.models.tables import EventFields
 from backend.models.tables import EventTranslationFields
 from backend.models.tables import StoredFile
@@ -26,6 +26,9 @@ from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
 from backend.revisions import WrittenRevision
 from backend.revisions import add_revision
+from backend.translations import TranslatedEntity
+from backend.translations import fetch_translated
+from backend.utils import create_http_exception
 from backend.utils import utc_now
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
@@ -36,8 +39,6 @@ _FILE_MEDIA_TYPES = {
     "trailer_id": "video/mp4",
     "trailer_subtitles_id": "text/vtt",
 }
-
-_EVENT_TRANSLATIONS = EVENT.child_views["translation"]
 
 
 @final
@@ -59,45 +60,36 @@ class PublicEvent(NamedTuple):
     language_names: dict[ContentLanguageTag, str]
 
     @classmethod
-    def after(cls, previous: Self | None, event_id: int, fields: EventFields) -> Self:
-        """The event that follows `previous` in the order of the start dates, without translations."""
-        year: Final = fields.start_date.year
+    def after(
+        cls,
+        previous: Self | None,
+        event: TranslatedEntity[EventFields, EventTranslationFields],
+    ) -> Self:
+        """The event that follows `previous` in the order of the start dates."""
+        year: Final = event.fields.start_date.year
         return cls(
-            event_id=event_id,
+            event_id=event.identity,
             year=year,
             sequence_number=(previous.sequence_number + 1 if previous is not None and previous.year == year else 1),
-            fields=fields,
-            translations={},
-            language_names={},
+            fields=event.fields,
+            translations=event.translations,
+            language_names=event.language_names,
         )
 
 
 async def fetch_public_events(session: AsyncSession) -> list[PublicEvent]:
     """All events whose publish date is reached, sorted by their start date. No date means hidden."""
-    statement: Final = (
-        select(*_EVENT_TRANSLATIONS.c, col(ContentLanguage.name).label("language_name"))
-        .join(ContentLanguage, col(ContentLanguage.tag) == _EVENT_TRANSLATIONS.c.language_tag)
-        .where(_EVENT_TRANSLATIONS.c.publish_date <= utc_now())
-        # The rows of an event have to be adjacent, even if another event starts on the same day.
-        .order_by(
-            _EVENT_TRANSLATIONS.c.start_date,
-            _EVENT_TRANSLATIONS.c.event_id,
-            _EVENT_TRANSLATIONS.c.language_tag,
-        )
-    )
+    view: Final = EVENT.child_views["translation"]
     events: Final[list[PublicEvent]] = []
-    for row in (await session.execute(statement)).mappings().all():
-        values = dict(row)
-        if not events or events[-1].event_id != values["event_id"]:
-            events.append(
-                PublicEvent.after(
-                    events[-1] if events else None,
-                    values["event_id"],
-                    EventFields.model_validate(values),
-                ),
-            )
-        events[-1].translations[values["language_tag"]] = EventTranslationFields.model_validate(values)
-        events[-1].language_names[values["language_tag"]] = values["language_name"]
+    for event in await fetch_translated(
+        session,
+        EVENT,
+        EventFields,
+        EventTranslationFields,
+        view.c.publish_date <= utc_now(),
+        order_by=[view.c.start_date],
+    ):
+        events.append(PublicEvent.after(events[-1] if events else None, event))
     return events
 
 
@@ -126,6 +118,30 @@ def numbered_event(
     if sequence_number == "latest":
         return events_of_year[-1] if events_of_year else None
     return next((event for event in events_of_year if event.sequence_number == sequence_number), None)
+
+
+async def require_current_event(session: AsyncSession) -> PublicEvent:
+    """The event that is currently featured on the front page. Responds with 404 if there is none."""
+    return _require_event(current_event(await fetch_public_events(session), utc_now()))
+
+
+async def require_numbered_event(
+    session: AsyncSession,
+    year: int,
+    sequence_number: int | Literal["latest"],
+) -> PublicEvent:
+    """The event with the given number in a year, or the last event of this year. Responds with 404 if there is none,
+    and with 400 if the number is not positive.
+    """
+    if isinstance(sequence_number, int) and sequence_number <= 0:
+        raise create_http_exception(status.HTTP_400_BAD_REQUEST, InvalidSequenceNumberResponseV1())
+    return _require_event(numbered_event(await fetch_public_events(session), year, sequence_number))
+
+
+def _require_event(event: PublicEvent | None) -> PublicEvent:
+    if event is None:
+        raise create_http_exception(status.HTTP_404_NOT_FOUND, EventNotFoundResponseV1())
+    return event
 
 
 async def add_event_revision(

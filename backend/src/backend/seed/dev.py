@@ -19,6 +19,8 @@ from backend.files import store_image
 from backend.models.content_language_types import ContentLanguageTag
 from backend.models.tables import EVENT
 from backend.models.tables import GLOBAL_VALUE
+from backend.models.tables import MEDIA_PARTNER
+from backend.models.tables import SPONSOR
 from backend.models.tables import STATIC_PAGE
 from backend.models.tables import EventFields
 from backend.models.tables import EventTranslationFields
@@ -27,6 +29,8 @@ from backend.models.tables import GlobalValueFields
 from backend.models.tables import GlobalValueTranslationFields
 from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
+from backend.models.tables import SupporterFields
+from backend.models.tables import SupporterTranslationFields
 from backend.models.tables import User
 from backend.revisions import add_identity
 from backend.seed.content import seed_translated_content
@@ -35,6 +39,8 @@ from backend.seed.files import MADE_UP_TRAILER
 from backend.seed.files import create_captions
 from backend.seed.files import create_presskit
 from backend.seed.files import draw_poster
+from backend.seed.images import draw_logo
+from backend.versioned_entities import VersionedEntity
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
 
@@ -44,6 +50,12 @@ _FAKER_LOCALES_BY_CONTENT_LANGUAGE: dict[ContentLanguageTag, str] = {
     "de": "de_DE",
     "en": "en_US",
     "es": "es_ES",
+}
+
+_LOGO_LABELS: dict[ContentLanguageTag, str] = {
+    "de": "Logo von",
+    "en": "Logo of",
+    "es": "Logotipo de",
 }
 
 
@@ -79,11 +91,21 @@ async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
     _seed_users_table(session, num_users)
     await _seed_global_values(session)
     await _seed_static_pages(session)
-    await _seed_events_data(
+    events: Final = await _seed_events_data(
         session,
         rng=rng,
         fakers_by_language=fakers_by_language,
     )
+    for (event_id, start_date), event_spec in zip(events, _EVENTS, strict=True):
+        for entity in (SPONSOR, MEDIA_PARTNER):
+            await _seed_supporters(
+                session,
+                entity,
+                event_id,
+                start_date,
+                rng=rng,
+                fakers_by_language={language: fakers_by_language[language] for language in event_spec.languages},
+            )
 
     await session.commit()
 
@@ -186,7 +208,9 @@ async def _seed_events_data(
     *,
     rng: random.Random,
     fakers_by_language: dict[ContentLanguageTag, Faker],
-) -> None:
+) -> list[tuple[int, date]]:
+    """Returns the IDs and the start dates of the events in the order of `_EVENTS`."""
+    events: Final[list[tuple[int, date]]] = []
     # All milestone dates for event N must not precede the end of event N-1.
     # Initialize to a sentinel that imposes no constraint on the first event.
     prev_end_date = date(_EVENTS[0].year - 1, 12, 31)
@@ -296,9 +320,11 @@ async def _seed_events_data(
                 ),
             )
 
+        event_id = await add_identity(session, EVENT)
+        events.append((event_id, start_date))
         _ = await add_event_revision(
             session,
-            await add_identity(session, EVENT),
+            event_id,
             fields,
             translations,
             state=RevisionState.PUBLISHED,
@@ -307,6 +333,56 @@ async def _seed_events_data(
         )
 
         prev_end_date = end_date
+
+    return events
+
+
+async def _seed_supporters(
+    session: AsyncSession,
+    entity: VersionedEntity,
+    event_id: int,
+    start_date: date,
+    *,
+    rng: random.Random,
+    fakers_by_language: dict[ContentLanguageTag, Faker],
+) -> None:
+    """Adds sponsors or media partners to an event, some of them with an extra logo for the dark theme. The last one has
+    no publish date.
+    """
+    count: Final = rng.randint(2, 5)
+    for index in range(count):
+        name = fakers_by_language["en"].company()
+        logo_id = await store_image(session, draw_logo(name, "#1d4ed8"), name="logo.png", uploaded_by=None)
+        dark_logo_id = (
+            await store_image(session, draw_logo(name, "#fde047"), name="dark-logo.png", uploaded_by=None)
+            if index % 2 == 0
+            else None
+        )
+        has_copyright = rng.random() > 0.5
+        await seed_translated_content(
+            session,
+            entity,
+            await add_identity(session, entity, event_id=event_id),
+            fields=SupporterFields(
+                name=name,
+                url=f"https://example.com/{entity.name}/{index + 1}",
+                logo_id=logo_id,
+                dark_logo_id=dark_logo_id,
+                visible_from=(
+                    _date_to_datetime(start_date - timedelta(days=rng.choice([60, 45, 30])))
+                    if index < count - 1
+                    else None
+                ),
+                position=index,
+            ),
+            translations={
+                language: SupporterTranslationFields(
+                    alternative_text=f"{_LOGO_LABELS[language]} {name}",
+                    copyright=f"© {name}. {faker.sentence(nb_words=4)}" if has_copyright else None,
+                )
+                for language, faker in fakers_by_language.items()
+            },
+        )
 
 
 async def _store(session: AsyncSession, name: str, content: bytes) -> UUID:
