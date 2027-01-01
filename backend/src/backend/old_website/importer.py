@@ -149,6 +149,8 @@ class _Importer:
         self._duration_ids: Final[dict[int, int]] = {}
         # The stored files of events by their name, since several languages can use the same file.
         self._event_file_ids: Final[dict[str, UUID]] = {}
+        # By their content, so that an image that is used at several events is stored only once.
+        self._image_ids: Final[dict[bytes, UUID]] = {}
 
     async def run(self, data: OldWebsiteData) -> None:
         for tag in data.tags:
@@ -269,7 +271,7 @@ class _Importer:
             contributor_id,
             EventContributorFields(
                 name=contributor.name,
-                photo_id=await store_image(self._session, photo, name=contributor.photo, uploaded_by=None),
+                photo_id=await self._store_image(photo, contributor.photo),
             ),
             contributor.translations,
             columns={"copied_from": None},
@@ -317,7 +319,12 @@ class _Importer:
 
     async def _store_logo(self, name: str, image_name: str, color: str) -> UUID:
         logo: Final = draw_logo(name, color) if image_name == DRAWN_IMAGE else self._read_image(image_name)
-        return await store_image(self._session, logo, name=image_name, uploaded_by=None)
+        return await self._store_image(logo, image_name)
+
+    async def _store_image(self, image: bytes, name: str) -> UUID:
+        if image not in self._image_ids:
+            self._image_ids[image] = await store_image(self._session, image, name=name, uploaded_by=None)
+        return self._image_ids[image]
 
     def _read_image(self, image_name: str) -> bytes:
         return (self._directory / IMAGES_DIRECTORY_NAME / image_name).read_bytes()
@@ -340,7 +347,7 @@ class _Importer:
         if name not in self._event_file_ids:
             path: Final = self._directory / EVENT_FILES_DIRECTORY_NAME / name
             if is_image:
-                file_id = await store_image(self._session, path.read_bytes(), name=name, uploaded_by=None)
+                file_id = await self._store_image(path.read_bytes(), name)
             else:
                 with path.open("rb") as file:
                     file_id = await store_file(self._session, file, name=name, uploaded_by=None)

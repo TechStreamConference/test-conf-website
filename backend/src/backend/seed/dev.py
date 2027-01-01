@@ -5,11 +5,13 @@ from datetime import UTC
 from datetime import date
 from datetime import datetime
 from datetime import timedelta
+from pathlib import Path
 from typing import Final
 from typing import NamedTuple
 from typing import final
 from uuid import UUID
 
+import sqlalchemy as sa
 from faker import Faker
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,9 +46,10 @@ from backend.models.tables import SupporterFields
 from backend.models.tables import SupporterTranslationFields
 from backend.models.tables import TagFields
 from backend.models.tables import TagTranslationFields
-from backend.models.tables import TalkDurationFields
 from backend.models.tables import TalkTranslationFields
 from backend.models.tables import User
+from backend.old_website.data import OldWebsiteData
+from backend.old_website.importer import import_old_website
 from backend.recordings import set_recording
 from backend.revisions import RevisionContent
 from backend.revisions import add_identity
@@ -95,15 +98,15 @@ class EventSpec(NamedTuple):
     languages: list[ContentLanguageTag]
 
 
-# Most years have one entry (the default), but a year may appear multiple times
-# (multiple events) or not at all (no event that year).
+# The public data of the old website, but with made-up people and talks. See `backend.old_website.anonymizer`.
+OLD_WEBSITE_DIRECTORY = Path(__file__).parent / "data" / "old_website"
+
+# The made-up events. The old website adds one event in 2024, one in 2025 and one in 2026, all of them only in German.
+# A year may appear multiple times (multiple events) or not at all.
 _EVENTS: list[EventSpec] = [
     EventSpec(2022, ["de", "en"]),
     EventSpec(2023, ["de", "en"]),
-    EventSpec(2024, ["de", "en"]),  # Two events in 2024.
     EventSpec(2024, ["de", "en", "es"]),
-    # 2025: no event
-    EventSpec(2026, ["de", "en"]),
     EventSpec(2027, ["de", "en", "es"]),
     EventSpec(2028, ["de", "en"]),  # Two events in 2028.
     EventSpec(2028, ["de", "en"]),
@@ -119,16 +122,14 @@ class _TagSpec(NamedTuple):
 
 
 _TAGS = [
-    _TagSpec("#6a45c9", "#7956b7", {"de": "Spieleentwicklung", "en": "Game Development", "es": "Videojuegos"}),
+    _TagSpec("#6a45c9", "#7956b7", {"de": "Brettspiele", "en": "Board Games", "es": "Juegos de mesa"}),
     _TagSpec("#167f7f", "#20b2aa", {"de": "Sicherheit", "en": "Security", "es": "Seguridad"}),
     _TagSpec("#8b3a8b", "#dda0dd", {"de": "Künstliche Intelligenz", "en": "Artificial Intelligence"}),
     _TagSpec("#3cb371", "#90ee90", {"de": "Maker-Szene", "en": "Maker Scene"}),
-    _TagSpec("#595959", "#a9a9a9", {"de": "Programmierung", "en": "Programming", "es": "Programación"}),
+    _TagSpec("#595959", "#a9a9a9", {"de": "Datenbanken", "en": "Databases", "es": "Bases de datos"}),
     _TagSpec("#1c0c9a", "#8f7cff", {"de": "Webentwicklung", "en": "Web Development"}),
-    _TagSpec("#943aad", "#ba55d3", {"de": "Streaming", "en": "Streaming"}),
+    _TagSpec("#943aad", "#ba55d3", {"de": "Videoschnitt", "en": "Video Editing"}),
 ]
-
-_TALK_DURATIONS = (15, 30, 45, 60, 90)
 
 _MIN_SPEAKERS_FOR_TALKS = 2
 
@@ -138,6 +139,9 @@ _SHORT_BREAK = timedelta(minutes=10)
 
 
 async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
+    """Imports the anonymized data of the old website, and adds made-up data for cases that never happened there, such
+    as two events in one year, more languages, or content that waits for approval.
+    """
     rng: Final = random.Random(seed)
     Faker.seed(seed)
     fakers_by_language: Final = {
@@ -147,9 +151,10 @@ async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
     await _seed_global_values(session)
     await _seed_static_pages(session)
     link_type_ids: Final = await seed_social_link_types(session)
+    await import_old_website(session, OLD_WEBSITE_DIRECTORY)
     people: Final = await _seed_people(session, num_users, link_type_ids, rng=rng, faker=fakers_by_language["de"])
     tag_ids: Final = await _seed_tags(session)
-    durations: Final = await _seed_talk_durations(session)
+    durations: Final = await _fetch_talk_durations(session)
     events: Final = await _seed_events_data(
         session,
         rng=rng,
@@ -199,22 +204,13 @@ async def _seed_tags(session: AsyncSession) -> list[int]:
     return tag_ids
 
 
-async def _seed_talk_durations(session: AsyncSession) -> dict[int, int]:
-    """Returns the minutes of the durations by their ID."""
-    durations: Final[dict[int, int]] = {}
-    for minutes in _TALK_DURATIONS:
-        duration_id = await add_identity(session, TALK_DURATION, minutes=minutes)
-        durations[duration_id] = minutes
-        _ = await add_revision(
-            session,
-            TALK_DURATION,
-            duration_id,
-            state=RevisionState.PUBLISHED,
-            action=RevisionAction.CREATED,
-            created_by=None,
-            content=RevisionContent(fields=TalkDurationFields()),
-        )
-    return durations
+async def _fetch_talk_durations(session: AsyncSession) -> dict[int, int]:
+    """Returns the minutes of the imported durations by their ID."""
+    durations: Final = TALK_DURATION.identities
+    return {
+        row.id: row.minutes
+        for row in await session.execute(sa.select(durations.c.id, durations.c.minutes).order_by(durations.c.minutes))
+    }
 
 
 @final
@@ -570,8 +566,15 @@ async def _seed_events_data(
     # Initialize to a sentinel that imposes no constraint on the first event.
     prev_end_date = date(_EVENTS[0].year - 1, 12, 31)
 
+    old_events: Final = [event.fields for event in OldWebsiteData.read(OLD_WEBSITE_DIRECTORY).events]
+
     for event_spec in _EVENTS:
         year = event_spec.year
+        # In years with an event of the old website, the made-up events come later.
+        prev_end_date = max([
+            prev_end_date,
+            *(old_event.end_date for old_event in old_events if old_event.start_date.year <= year),
+        ])
 
         # Start date: pick a spring/summer/autumn date after the previous event ended.
         earliest_start = max(date(year, 3, 1), prev_end_date + timedelta(days=1))

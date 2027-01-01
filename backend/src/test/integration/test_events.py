@@ -70,6 +70,8 @@ async def _spotlight(db: AsyncSession, spotlight_dates: Callable[[int], datetime
                     ],
                 },
             ),
+            # The events of the old website exist only in German.
+            allowed_gaps={"translation": frozenset({("en",)})},
         )
     await db.commit()
     return [event["event_id"] for event in event_rows]
@@ -126,9 +128,9 @@ async def test_event_route_returns_numbered_and_latest_events(api: httpx.AsyncCl
 
     assert first.id != second.id
     assert first.start_date.year == 2024
-    assert first.language_details.available_languages == [_GERMAN, _ENGLISH]
-    assert first.language_details.language_tag == "en"
-    # We asked for Spanish, but only German and English are available.
+    assert first.language_details.available_languages == [_GERMAN]
+    assert first.language_details.language_tag == "de"
+    # We asked for Spanish, but only German is available.
     assert first.language_details.is_language_fallback is True
 
     assert second.language_details.available_languages == [_GERMAN, _ENGLISH, _SPANISH]
@@ -256,7 +258,7 @@ async def test_event_route_rejects_invalid_sequence_numbers(api: httpx.AsyncClie
 @pytest.mark.parametrize(
     ("year", "sequence_number"),
     [
-        pytest.param(2025, 1, id="year without events"),
+        pytest.param(2021, 1, id="year without events"),
         pytest.param(2024, 3, id="nonexistent sequence number"),
     ],
 )

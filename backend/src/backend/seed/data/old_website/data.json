@@ -1,0 +1,4702 @@
+{
+  "anonymized": true,
+  "tags": [
+    {
+      "key": 1,
+      "fields": {
+        "light_color": "#39a68d",
+        "dark_color": "#66cdaa"
+      },
+      "translations": {
+        "de": {
+          "text": "Didaktik"
+        }
+      }
+    },
+    {
+      "key": 2,
+      "fields": {
+        "light_color": "#1d5b4d",
+        "dark_color": "#377c6a"
+      },
+      "translations": {
+        "de": {
+          "text": "Ausbildung"
+        }
+      }
+    },
+    {
+      "key": 3,
+      "fields": {
+        "light_color": "#1d5b4d",
+        "dark_color": "#377c6a"
+      },
+      "translations": {
+        "de": {
+          "text": "Kindersoftware"
+        }
+      }
+    },
+    {
+      "key": 4,
+      "fields": {
+        "light_color": "#6a45c9",
+        "dark_color": "#7956b7"
+      },
+      "translations": {
+        "de": {
+          "text": "Spieleentwicklung"
+        }
+      }
+    },
+    {
+      "key": 5,
+      "fields": {
+        "light_color": "#4a2f8f",
+        "dark_color": "#6a5acd"
+      },
+      "translations": {
+        "de": {
+          "text": "Games-Branche"
+        }
+      }
+    },
+    {
+      "key": 6,
+      "fields": {
+        "light_color": "#4a2f8f",
+        "dark_color": "#6a5acd"
+      },
+      "translations": {
+        "de": {
+          "text": "Game Design"
+        }
+      }
+    },
+    {
+      "key": 7,
+      "fields": {
+        "light_color": "#4a2f8f",
+        "dark_color": "#6a5acd"
+      },
+      "translations": {
+        "de": {
+          "text": "Unity"
+        }
+      }
+    },
+    {
+      "key": 8,
+      "fields": {
+        "light_color": "#4a2f8f",
+        "dark_color": "#6a5acd"
+      },
+      "translations": {
+        "de": {
+          "text": "Unreal"
+        }
+      }
+    },
+    {
+      "key": 9,
+      "fields": {
+        "light_color": "#4a2f8f",
+        "dark_color": "#6a5acd"
+      },
+      "translations": {
+        "de": {
+          "text": "Scriptable Objects"
+        }
+      }
+    },
+    {
+      "key": 10,
+      "fields": {
+        "light_color": "#4a2f8f",
+        "dark_color": "#6a5acd"
+      },
+      "translations": {
+        "de": {
+          "text": "Multiplayer"
+        }
+      }
+    },
+    {
+      "key": 11,
+      "fields": {
+        "light_color": "#4a2f8f",
+        "dark_color": "#6a5acd"
+      },
+      "translations": {
+        "de": {
+          "text": "Construct 3"
+        }
+      }
+    },
+    {
+      "key": 12,
+      "fields": {
+        "light_color": "#4a2f8f",
+        "dark_color": "#6a5acd"
+      },
+      "translations": {
+        "de": {
+          "text": "Mixed Reality"
+        }
+      }
+    },
+    {
+      "key": 13,
+      "fields": {
+        "light_color": "#4a2f8f",
+        "dark_color": "#6a5acd"
+      },
+      "translations": {
+        "de": {
+          "text": "Augmented Reality"
+        }
+      }
+    },
+    {
+      "key": 14,
+      "fields": {
+        "light_color": "#4a2f8f",
+        "dark_color": "#6a5acd"
+      },
+      "translations": {
+        "de": {
+          "text": "Virtual Reality"
+        }
+      }
+    },
+    {
+      "key": 15,
+      "fields": {
+        "light_color": "#167f7f",
+        "dark_color": "#20b2aa"
+      },
+      "translations": {
+        "de": {
+          "text": "Hacking"
+        }
+      }
+    },
+    {
+      "key": 16,
+      "fields": {
+        "light_color": "#0a4d4d",
+        "dark_color": "#007272"
+      },
+      "translations": {
+        "de": {
+          "text": "Reverse Engeneering"
+        }
+      }
+    },
+    {
+      "key": 17,
+      "fields": {
+        "light_color": "#67ab67",
+        "dark_color": "#8fbc8f"
+      },
+      "translations": {
+        "de": {
+          "text": "Kommunikation"
+        }
+      }
+    },
+    {
+      "key": 18,
+      "fields": {
+        "light_color": "#325c32",
+        "dark_color": "#5f9f6f"
+      },
+      "translations": {
+        "de": {
+          "text": "Community-Management"
+        }
+      }
+    },
+    {
+      "key": 19,
+      "fields": {
+        "light_color": "#8b3a8b",
+        "dark_color": "#dda0dd"
+      },
+      "translations": {
+        "de": {
+          "text": "Künstliche Intelligenz (KI)"
+        }
+      }
+    },
+    {
+      "key": 20,
+      "fields": {
+        "light_color": "#662966",
+        "dark_color": "#9932cc"
+      },
+      "translations": {
+        "de": {
+          "text": "Machine Learning"
+        }
+      }
+    },
+    {
+      "key": 21,
+      "fields": {
+        "light_color": "#662966",
+        "dark_color": "#9932cc"
+      },
+      "translations": {
+        "de": {
+          "text": "Deep Learning"
+        }
+      }
+    },
+    {
+      "key": 22,
+      "fields": {
+        "light_color": "#662966",
+        "dark_color": "#9932cc"
+      },
+      "translations": {
+        "de": {
+          "text": "Big Data"
+        }
+      }
+    },
+    {
+      "key": 23,
+      "fields": {
+        "light_color": "#662966",
+        "dark_color": "#9932cc"
+      },
+      "translations": {
+        "de": {
+          "text": "Data Science"
+        }
+      }
+    },
+    {
+      "key": 24,
+      "fields": {
+        "light_color": "#3cb371",
+        "dark_color": "#90ee90"
+      },
+      "translations": {
+        "de": {
+          "text": "Maker"
+        }
+      }
+    },
+    {
+      "key": 25,
+      "fields": {
+        "light_color": "#266b44",
+        "dark_color": "#3cb371"
+      },
+      "translations": {
+        "de": {
+          "text": "Internet of Things"
+        }
+      }
+    },
+    {
+      "key": 26,
+      "fields": {
+        "light_color": "#266b44",
+        "dark_color": "#3cb371"
+      },
+      "translations": {
+        "de": {
+          "text": "Edge Computing"
+        }
+      }
+    },
+    {
+      "key": 27,
+      "fields": {
+        "light_color": "#3ebfb4",
+        "dark_color": "#7fffd4"
+      },
+      "translations": {
+        "de": {
+          "text": "Party"
+        }
+      }
+    },
+    {
+      "key": 28,
+      "fields": {
+        "light_color": "#3ebfb4",
+        "dark_color": "#7fffd4"
+      },
+      "translations": {
+        "de": {
+          "text": "Musik"
+        }
+      }
+    },
+    {
+      "key": 29,
+      "fields": {
+        "light_color": "#595959",
+        "dark_color": "#000000"
+      },
+      "translations": {
+        "de": {
+          "text": "Programmierung"
+        }
+      }
+    },
+    {
+      "key": 30,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Computergrafik"
+        }
+      }
+    },
+    {
+      "key": 31,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "C"
+        }
+      }
+    },
+    {
+      "key": 32,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "C++"
+        }
+      }
+    },
+    {
+      "key": 33,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Kotlin"
+        }
+      }
+    },
+    {
+      "key": 34,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Swift"
+        }
+      }
+    },
+    {
+      "key": 35,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Rust"
+        }
+      }
+    },
+    {
+      "key": 36,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Go"
+        }
+      }
+    },
+    {
+      "key": 37,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "PHP"
+        }
+      }
+    },
+    {
+      "key": 38,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Parser"
+        }
+      }
+    },
+    {
+      "key": 39,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Objektorientierung"
+        }
+      }
+    },
+    {
+      "key": 40,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Design Patterns"
+        }
+      }
+    },
+    {
+      "key": 41,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Domain-Driven Design"
+        }
+      }
+    },
+    {
+      "key": 42,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Performance-Optimierung"
+        }
+      }
+    },
+    {
+      "key": 43,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Profiling"
+        }
+      }
+    },
+    {
+      "key": 44,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Clean Code"
+        }
+      }
+    },
+    {
+      "key": 45,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Refactoring"
+        }
+      }
+    },
+    {
+      "key": 46,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Test-Driven Development"
+        }
+      }
+    },
+    {
+      "key": 47,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Testautomatisierung"
+        }
+      }
+    },
+    {
+      "key": 48,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Open Source"
+        }
+      }
+    },
+    {
+      "key": 49,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Microservices"
+        }
+      }
+    },
+    {
+      "key": 51,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "Kubernetes"
+        }
+      }
+    },
+    {
+      "key": 56,
+      "fields": {
+        "light_color": "#00c475",
+        "dark_color": "#00fa9a"
+      },
+      "translations": {
+        "de": {
+          "text": "Projektmanagement"
+        }
+      }
+    },
+    {
+      "key": 57,
+      "fields": {
+        "light_color": "#006b41",
+        "dark_color": "#1fc065"
+      },
+      "translations": {
+        "de": {
+          "text": "Agile Methoden"
+        }
+      }
+    },
+    {
+      "key": 58,
+      "fields": {
+        "light_color": "#006b41",
+        "dark_color": "#1fc065"
+      },
+      "translations": {
+        "de": {
+          "text": "Continuous Integration"
+        }
+      }
+    },
+    {
+      "key": 59,
+      "fields": {
+        "light_color": "#006b41",
+        "dark_color": "#1fc065"
+      },
+      "translations": {
+        "de": {
+          "text": "Continuous Delivery"
+        }
+      }
+    },
+    {
+      "key": 60,
+      "fields": {
+        "light_color": "#006b41",
+        "dark_color": "#1fc065"
+      },
+      "translations": {
+        "de": {
+          "text": "Fehlerkultur"
+        }
+      }
+    },
+    {
+      "key": 61,
+      "fields": {
+        "light_color": "#006b41",
+        "dark_color": "#1fc065"
+      },
+      "translations": {
+        "de": {
+          "text": "Quality Assurance (QA)"
+        }
+      }
+    },
+    {
+      "key": 62,
+      "fields": {
+        "light_color": "#006b41",
+        "dark_color": "#1fc065"
+      },
+      "translations": {
+        "de": {
+          "text": "Nachhaltigkeit"
+        }
+      }
+    },
+    {
+      "key": 63,
+      "fields": {
+        "light_color": "#006b41",
+        "dark_color": "#1fc065"
+      },
+      "translations": {
+        "de": {
+          "text": "Ethik in der IT"
+        }
+      }
+    },
+    {
+      "key": 64,
+      "fields": {
+        "light_color": "#006b41",
+        "dark_color": "#1fc065"
+      },
+      "translations": {
+        "de": {
+          "text": "DevOps"
+        }
+      }
+    },
+    {
+      "key": 65,
+      "fields": {
+        "light_color": "#006b41",
+        "dark_color": "#1fc065"
+      },
+      "translations": {
+        "de": {
+          "text": "Docker"
+        }
+      }
+    },
+    {
+      "key": 67,
+      "fields": {
+        "light_color": "#60b460",
+        "dark_color": "#98fb98"
+      },
+      "translations": {
+        "de": {
+          "text": "Security"
+        }
+      }
+    },
+    {
+      "key": 68,
+      "fields": {
+        "light_color": "#326b32",
+        "dark_color": "#549b54"
+      },
+      "translations": {
+        "de": {
+          "text": "Datenschutz"
+        }
+      }
+    },
+    {
+      "key": 69,
+      "fields": {
+        "light_color": "#943aad",
+        "dark_color": "#ba55d3"
+      },
+      "translations": {
+        "de": {
+          "text": "Streaming"
+        }
+      }
+    },
+    {
+      "key": 70,
+      "fields": {
+        "light_color": "#1c0c9a",
+        "dark_color": "#3918fc"
+      },
+      "translations": {
+        "de": {
+          "text": "Web-Entwicklung"
+        }
+      }
+    },
+    {
+      "key": 71,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Web3"
+        }
+      }
+    },
+    {
+      "key": 72,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Blockchain"
+        }
+      }
+    },
+    {
+      "key": 73,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "JSON"
+        }
+      }
+    },
+    {
+      "key": 74,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "GraphQL"
+        }
+      }
+    },
+    {
+      "key": 75,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Node.js"
+        }
+      }
+    },
+    {
+      "key": 76,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Svelte"
+        }
+      }
+    },
+    {
+      "key": 78,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Nuxt"
+        }
+      }
+    },
+    {
+      "key": 79,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "React"
+        }
+      }
+    },
+    {
+      "key": 80,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Quasar"
+        }
+      }
+    },
+    {
+      "key": 81,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Vue.js"
+        }
+      }
+    },
+    {
+      "key": 82,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Symfony"
+        }
+      }
+    },
+    {
+      "key": 83,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Serverless"
+        }
+      }
+    },
+    {
+      "key": 84,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "WebSockets"
+        }
+      }
+    },
+    {
+      "key": 85,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Cloud"
+        }
+      }
+    },
+    {
+      "key": 86,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Netzwerk"
+        }
+      }
+    },
+    {
+      "key": 87,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Accessibility (A11y)"
+        }
+      }
+    },
+    {
+      "key": 88,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "UI"
+        }
+      }
+    },
+    {
+      "key": 89,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "UX"
+        }
+      }
+    },
+    {
+      "key": 90,
+      "fields": {
+        "light_color": "#4a2f8f",
+        "dark_color": "#6a5acd"
+      },
+      "translations": {
+        "de": {
+          "text": "Godot"
+        }
+      }
+    },
+    {
+      "key": 91,
+      "fields": {
+        "light_color": "#006b41",
+        "dark_color": "#1fc065"
+      },
+      "translations": {
+        "de": {
+          "text": "Software-Architektur"
+        }
+      }
+    },
+    {
+      "key": 92,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Webdesign"
+        }
+      }
+    },
+    {
+      "key": 93,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "CSS"
+        }
+      }
+    },
+    {
+      "key": 94,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "WordPress"
+        }
+      }
+    },
+    {
+      "key": 95,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Frontend"
+        }
+      }
+    },
+    {
+      "key": 96,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Backend"
+        }
+      }
+    },
+    {
+      "key": 97,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "JavaScript"
+        }
+      }
+    },
+    {
+      "key": 98,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "TypeScript"
+        }
+      }
+    },
+    {
+      "key": 99,
+      "fields": {
+        "light_color": "#131313",
+        "dark_color": "#464646"
+      },
+      "translations": {
+        "de": {
+          "text": "C#"
+        }
+      }
+    },
+    {
+      "key": 100,
+      "fields": {
+        "light_color": "#682c7a",
+        "dark_color": "#9400d3"
+      },
+      "translations": {
+        "de": {
+          "text": "Twitch"
+        }
+      }
+    },
+    {
+      "key": 101,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Next.js"
+        }
+      }
+    },
+    {
+      "key": 102,
+      "fields": {
+        "light_color": "#0d045d",
+        "dark_color": "#2210a2"
+      },
+      "translations": {
+        "de": {
+          "text": "Internationalization (i18n)"
+        }
+      }
+    }
+  ],
+  "talk_durations": [
+    5,
+    10,
+    15,
+    30,
+    45,
+    60,
+    90,
+    120
+  ],
+  "people": [
+    {
+      "key": 1,
+      "social_links": [
+        {
+          "type_name": "GitHub",
+          "url": "https://example.com/github/1"
+        },
+        {
+          "type_name": "YouTube",
+          "url": "https://example.com/youtube/1"
+        },
+        {
+          "type_name": "Twitch",
+          "url": "https://example.com/twitch/1"
+        }
+      ]
+    },
+    {
+      "key": 2,
+      "social_links": []
+    },
+    {
+      "key": 3,
+      "social_links": []
+    },
+    {
+      "key": 4,
+      "social_links": []
+    },
+    {
+      "key": 5,
+      "social_links": []
+    },
+    {
+      "key": 6,
+      "social_links": []
+    },
+    {
+      "key": 7,
+      "social_links": [
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/7"
+        },
+        {
+          "type_name": "GitHub",
+          "url": "https://example.com/github/7"
+        },
+        {
+          "type_name": "Twitch",
+          "url": "https://example.com/twitch/7"
+        }
+      ]
+    },
+    {
+      "key": 8,
+      "social_links": [
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/8"
+        },
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/8"
+        },
+        {
+          "type_name": "GitHub",
+          "url": "https://example.com/github/8"
+        },
+        {
+          "type_name": "Twitch",
+          "url": "https://example.com/twitch/8"
+        }
+      ]
+    },
+    {
+      "key": 9,
+      "social_links": [
+        {
+          "type_name": "GitHub",
+          "url": "https://example.com/github/9"
+        },
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/9"
+        },
+        {
+          "type_name": "Twitch",
+          "url": "https://example.com/twitch/9"
+        }
+      ]
+    },
+    {
+      "key": 10,
+      "social_links": [
+        {
+          "type_name": "YouTube",
+          "url": "https://example.com/youtube/10"
+        }
+      ]
+    },
+    {
+      "key": 11,
+      "social_links": [
+        {
+          "type_name": "GitHub",
+          "url": "https://example.com/github/11"
+        },
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/11"
+        },
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/11"
+        }
+      ]
+    },
+    {
+      "key": 12,
+      "social_links": [
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/12"
+        }
+      ]
+    },
+    {
+      "key": 13,
+      "social_links": [
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/13"
+        },
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/13"
+        },
+        {
+          "type_name": "YouTube",
+          "url": "https://example.com/youtube/13"
+        },
+        {
+          "type_name": "GitHub",
+          "url": "https://example.com/github/13"
+        }
+      ]
+    },
+    {
+      "key": 14,
+      "social_links": [
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/14"
+        },
+        {
+          "type_name": "GitHub",
+          "url": "https://example.com/github/14"
+        },
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/14"
+        }
+      ]
+    },
+    {
+      "key": 15,
+      "social_links": []
+    },
+    {
+      "key": 16,
+      "social_links": [
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/16"
+        },
+        {
+          "type_name": "Twitch",
+          "url": "https://example.com/twitch/16"
+        },
+        {
+          "type_name": "YouTube",
+          "url": "https://example.com/youtube/16"
+        }
+      ]
+    },
+    {
+      "key": 17,
+      "social_links": [
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/17"
+        }
+      ]
+    },
+    {
+      "key": 18,
+      "social_links": []
+    },
+    {
+      "key": 19,
+      "social_links": [
+        {
+          "type_name": "YouTube",
+          "url": "https://example.com/youtube/19"
+        },
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/19"
+        }
+      ]
+    },
+    {
+      "key": 20,
+      "social_links": [
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/20"
+        },
+        {
+          "type_name": "GitHub",
+          "url": "https://example.com/github/20"
+        },
+        {
+          "type_name": "YouTube",
+          "url": "https://example.com/youtube/20"
+        },
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/20"
+        }
+      ]
+    },
+    {
+      "key": 21,
+      "social_links": []
+    },
+    {
+      "key": 22,
+      "social_links": [
+        {
+          "type_name": "YouTube",
+          "url": "https://example.com/youtube/22"
+        }
+      ]
+    },
+    {
+      "key": 23,
+      "social_links": [
+        {
+          "type_name": "YouTube",
+          "url": "https://example.com/youtube/23"
+        },
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/23"
+        },
+        {
+          "type_name": "Twitch",
+          "url": "https://example.com/twitch/23"
+        },
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/23"
+        }
+      ]
+    },
+    {
+      "key": 24,
+      "social_links": []
+    },
+    {
+      "key": 25,
+      "social_links": [
+        {
+          "type_name": "GitHub",
+          "url": "https://example.com/github/25"
+        },
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/25"
+        }
+      ]
+    },
+    {
+      "key": 26,
+      "social_links": [
+        {
+          "type_name": "Twitch",
+          "url": "https://example.com/twitch/26"
+        },
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/26"
+        }
+      ]
+    },
+    {
+      "key": 27,
+      "social_links": [
+        {
+          "type_name": "GitHub",
+          "url": "https://example.com/github/27"
+        },
+        {
+          "type_name": "YouTube",
+          "url": "https://example.com/youtube/27"
+        },
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/27"
+        }
+      ]
+    },
+    {
+      "key": 28,
+      "social_links": [
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/28"
+        }
+      ]
+    },
+    {
+      "key": 29,
+      "social_links": [
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/29"
+        },
+        {
+          "type_name": "YouTube",
+          "url": "https://example.com/youtube/29"
+        },
+        {
+          "type_name": "Twitch",
+          "url": "https://example.com/twitch/29"
+        },
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/29"
+        }
+      ]
+    },
+    {
+      "key": 30,
+      "social_links": [
+        {
+          "type_name": "GitHub",
+          "url": "https://example.com/github/30"
+        }
+      ]
+    },
+    {
+      "key": 31,
+      "social_links": []
+    },
+    {
+      "key": 32,
+      "social_links": [
+        {
+          "type_name": "GitHub",
+          "url": "https://example.com/github/32"
+        }
+      ]
+    },
+    {
+      "key": 33,
+      "social_links": [
+        {
+          "type_name": "YouTube",
+          "url": "https://example.com/youtube/33"
+        },
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/33"
+        }
+      ]
+    },
+    {
+      "key": 34,
+      "social_links": [
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/34"
+        },
+        {
+          "type_name": "Twitch",
+          "url": "https://example.com/twitch/34"
+        }
+      ]
+    },
+    {
+      "key": 35,
+      "social_links": [
+        {
+          "type_name": "GitHub",
+          "url": "https://example.com/github/35"
+        },
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/35"
+        },
+        {
+          "type_name": "YouTube",
+          "url": "https://example.com/youtube/35"
+        },
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/35"
+        }
+      ]
+    },
+    {
+      "key": 36,
+      "social_links": [
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/36"
+        },
+        {
+          "type_name": "YouTube",
+          "url": "https://example.com/youtube/36"
+        },
+        {
+          "type_name": "Twitch",
+          "url": "https://example.com/twitch/36"
+        }
+      ]
+    },
+    {
+      "key": 37,
+      "social_links": [
+        {
+          "type_name": "Twitch",
+          "url": "https://example.com/twitch/37"
+        }
+      ]
+    },
+    {
+      "key": 38,
+      "social_links": []
+    },
+    {
+      "key": 39,
+      "social_links": [
+        {
+          "type_name": "Website",
+          "url": "https://example.com/website/39"
+        },
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/39"
+        }
+      ]
+    },
+    {
+      "key": 40,
+      "social_links": [
+        {
+          "type_name": "Twitch",
+          "url": "https://example.com/twitch/40"
+        }
+      ]
+    },
+    {
+      "key": 41,
+      "social_links": [
+        {
+          "type_name": "LinkedIn",
+          "url": "https://example.com/linkedin/41"
+        },
+        {
+          "type_name": "YouTube",
+          "url": "https://example.com/youtube/41"
+        },
+        {
+          "type_name": "GitHub",
+          "url": "https://example.com/github/41"
+        },
+        {
+          "type_name": "Twitch",
+          "url": "https://example.com/twitch/41"
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "fields": {
+        "start_date": "2024-06-22",
+        "end_date": "2024-06-23",
+        "discord_url": "https://discord.com/invite/tp4EnphfKb",
+        "twitch_url": "https://www.twitch.tv/coder2k",
+        "youtube_channel_url": "https://www.youtube.com/@TECHSTREAMCONFERENCE",
+        "publish_date": "2024-01-01T11:00:00Z",
+        "call_for_papers_start": "2023-12-01T11:00:00Z",
+        "call_for_papers_end": "2023-12-02T11:00:00Z",
+        "frontpage_spotlight_date": "2024-01-01T11:00:00Z",
+        "schedule_visible_from": "2024-06-10T10:00:00Z"
+      },
+      "translations": {
+        "de": {
+          "title": "Tech Stream Conference 2024",
+          "subtitle": "Tech Stream Conference 2024",
+          "presskit": null,
+          "trailer": null,
+          "trailer_poster": null,
+          "trailer_subtitles": null,
+          "description_headline": "Sei dabei!",
+          "description": "Spannende Vorträge aus den Bereichen Programmierung, Maker-Szene und Spieleentwicklung erwarten dich.\nWir möchten dich herzlich einladen, an unserer ersten Online-Konferenz teilzunehmen. Freu dich auf unterhaltsame und interessante Vorträge – von der Community für die Community. Die Vortragenden stammen aus der Technik-Bubble von Twitch. Dazu gibt es noch \"special guests\" und Überraschungen. Also sei gespannt!"
+        }
+      },
+      "sponsors": [
+        {
+          "name": "JetBrains",
+          "url": "https://www.jetbrains.com/",
+          "logo": "drawn",
+          "dark_logo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Das Logo von JetBrains",
+              "copyright": "Copyright © 2000-2024 JetBrains s.r.o. JetBrains and the JetBrains logo are registered trademarks of JetBrains s.r.o."
+            }
+          }
+        },
+        {
+          "name": "HOLY",
+          "url": "https://de.weareholy.com/",
+          "logo": "drawn",
+          "dark_logo": null,
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Das Logo von HOLY",
+              "copyright": null
+            }
+          }
+        },
+        {
+          "name": "nobreakpoints",
+          "url": "https://www.nobreakpoints.com/",
+          "logo": "drawn",
+          "dark_logo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Das Logo von nobreakpoints",
+              "copyright": null
+            }
+          }
+        }
+      ],
+      "media_partners": [
+        {
+          "name": "Indie Developer Stammtisch",
+          "url": "https://discord.com/invite/KycxDwR",
+          "logo": "drawn",
+          "dark_logo": null,
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Indie Developer Stammtisch",
+              "copyright": null
+            }
+          }
+        },
+        {
+          "name": "Indie Hub",
+          "url": "https://indiehub.de/",
+          "logo": "drawn",
+          "dark_logo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Indie Hub Stammtisch",
+              "copyright": null
+            }
+          }
+        },
+        {
+          "name": "ManaSoup",
+          "url": "https://manasoup.com/",
+          "logo": "drawn",
+          "dark_logo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Das Logo von ManaSoup",
+              "copyright": null
+            }
+          }
+        },
+        {
+          "name": "devcom",
+          "url": "https://www.devcom.global/",
+          "logo": "drawn",
+          "dark_logo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Das Logo von devcom",
+              "copyright": null
+            }
+          }
+        }
+      ],
+      "speakers": [
+        {
+          "person": 1,
+          "name": "Reinhold Gehringer",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Rufen gar Platz und dauern Erde.",
+              "bio": "Fußball Leute öffnen sie. Noch ließ Auto Schule anfangen. Früh Meer Geschenk Haus."
+            }
+          }
+        },
+        {
+          "person": 8,
+          "name": "Tanja Hermann",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Mögen sonst über gehen Auto lange ab Seite.",
+              "bio": "Bald vom Angst Winter Lehrerin gerade führen. Können schwarz Himmel tun zwischen freuen. Wald Bruder Nacht denn. Angst Luft einfach Hand Wohnung rennen nämlich Seite. Klasse zu deshalb Minutenmir Spaß leben Tisch auf."
+            }
+          }
+        },
+        {
+          "person": 10,
+          "name": "Liane Jacob",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Glauben fröhlich grün fröhlich fiel heiß kann Monate.",
+              "bio": "Himmel Gott Winter Herz bei klettern. Frei draußen immer Teller Hunger wohnen. Will heute Baum Pferd kann. Kind springen drei Buch. Einfach ob Beispiel Zeit. Weil fünf Kopf wohnen Schule neben."
+            }
+          }
+        },
+        {
+          "person": 15,
+          "name": "Gotthard Jähn",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Darauf bis See hat gleich.",
+              "bio": "Früh hin ziehen sicher vor tief. Eis Hilfe sprechen dauern. Ball Garten warm was Straße heraus Lehrerin. Land jeder Uhr beim oder. Unser lesen finden leicht Buch."
+            }
+          }
+        },
+        {
+          "person": 18,
+          "name": "Angelina Noack",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Brief mehr mögen Ferien dafür möglich.",
+              "bio": "Fast kommen trinken. Zahl Ende lange Hunger offen etwas unter auf. Leicht werfen schicken. Tot wieder Wort Haus. Natürlich Milch treffen. Essen Katze neun nach lange lachen stellen schwimmen. Heißen nicht Platz Klasse Geschenk. Hat das Leute fährt wir."
+            }
+          }
+        },
+        {
+          "person": 20,
+          "name": "Ioannis Pruschke",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Mensch schon dann voll dort damit lesen.",
+              "bio": "Lehrer neben von halbe gesund. Scheinen Welt kalt unser oft wohl dürfen. Gehen Lehrerin ihm gut. Gleich wahr Herr kein Wohnung fährt. Freude uns Fisch. Also hören erschrecken ob."
+            }
+          }
+        },
+        {
+          "person": 22,
+          "name": "Rosina Ullmann",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Krank Tag gut anfangen Luft fast Familie heraus.",
+              "bio": "Packen wissen Sonntag öffnen sind nie langsam. Gab Brot Stadt fahren er jung Hund. Reich leben Hund verlieren. Hilfe immer Wort vorbei krank gleich."
+            }
+          }
+        },
+        {
+          "person": 23,
+          "name": "Alexandra Kreusel",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Katze her später das kam Vogel.",
+              "bio": "Herr Ferien gehören fehlen Zimmer. Oben offen hart ließ braun allein. Welt gefährlich plötzlich gleich. Frage sein erschrecken nichts. Los Rad Beispiel tot neun Rad können. Gerade Winter und hängen. Wiese oder Herr sollen."
+            }
+          }
+        },
+        {
+          "person": 24,
+          "name": "Teresa Dörschner",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Kurz bin oft wenn singen Vogel.",
+              "bio": "Gut Glas Geschichte unter fertig oft. Uhr Erde alle sofort schreien finden gehören im. Tief Herz Arzt Mutter als dürfen dabei."
+            }
+          }
+        },
+        {
+          "person": 26,
+          "name": "Dörthe Bachmann",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Wichtig also unten beide dort wirklich Brot offen.",
+              "bio": "Arbeiten oder mal schicken schlafen. Gibt alt Geld klettern nass. Fallen da vom im. Der traurig nehmen ihn drei. Schwimmen was hin sieht zu sehen baden."
+            }
+          }
+        },
+        {
+          "person": 27,
+          "name": "Recep Bloch",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Las im tot dunkel Polizei kein.",
+              "bio": "Sitzen leise Stein Eltern erst. Minutenmir Minutenmir von spät dort laut drei. Tante Tisch Finger kam. Einige genau klettern aus lernen nein. Deshalb wollen zum Woche."
+            }
+          }
+        },
+        {
+          "person": 28,
+          "name": "Dorothee Matthäi",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Mensch Freund Stadt besser Wohnung dem gefährlich von Teller Fahrrad bald.",
+              "bio": "Sehr Schiff kochen. Katze her nun. Sprechen sagen dürfen. Ziehen merken gut erklären. Bauer bringen das Musik Fahrrad Beispiel weil. Frei schauen genau lange Blume einmal Musik. Tier vom beide doch Ende Leute."
+            }
+          }
+        },
+        {
+          "person": 29,
+          "name": "Aloys Fiebig",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Schenken Opa Stück los klettern.",
+              "bio": "Schwer neun rechnen Luft. Sich schwimmen Bein wir schnell leicht Wiese Seite. Halten Dorf eigentlich Luft am Lehrer überall früh. Kochen mehr über tot. Reich dir gegen war doch natürlich werden können."
+            }
+          }
+        },
+        {
+          "person": 31,
+          "name": "Mohammed Schaaf",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Nacht wollen Geschichte hat Brief Arbeit sonst klettern frei schwer.",
+              "bio": "Heraus Vogel zurück beide Lehrerin Ball. Rufen wird natürlich Leute. Mensch jeder Angst anfangen."
+            }
+          }
+        },
+        {
+          "person": 33,
+          "name": "Emmi Reichmann",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Oma auch dir dunkel Maus.",
+              "bio": "Später uns lange Abend Baum. Ist stark steigen Rad zur neben mal. Helfen wissen hin selbst lieb zurück. Stark Geld sitzen glauben Weihnachten Platz hat drei. Laufen gefährlich führen kein. Gern leicht sechs Loch. Buch lustig halbe wieder."
+            }
+          }
+        },
+        {
+          "person": 34,
+          "name": "Arnold Heintze",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Sohn ab Buch Stelle Lehrerin Gott wahr.",
+              "bio": "Lassen Eltern mit am ganz. Denken hart Lehrer um können ging Spaß. Antworten aber Schüler öffnen rufen. Bleiben Weg Musik. Auch Arzt Bruder rufen sehen jetzt plötzlich."
+            }
+          }
+        },
+        {
+          "person": 35,
+          "name": "Edward Hein",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Rennen das nimmt Ende Wagen Stück werfen.",
+              "bio": "See bekommen singen Angst hoch las Woche gefährlich. Turnen Zeitung dazu stehen. Rot frei ist verstecken Hase immer. Her Land dich dick ihr singen dir. Aber bleiben hinein sagen unter warten lieb."
+            }
+          }
+        },
+        {
+          "person": 36,
+          "name": "Miroslawa Beckmann",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Steigen Sohn singen Schluss Weihnachten sitzen gerade Bauer Familie sprechen.",
+              "bio": "Warten uns oft nein weil. Leben Wohnung Meer fragen Leute. An unser immer wieder."
+            }
+          }
+        },
+        {
+          "person": 38,
+          "name": "Brigitte Roht",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Doch gehen zeigen an böse Berg werfen Uhr.",
+              "bio": "Fröhlich Mädchen fertig sollen kurz leise. Kind endlich Pferd Gesicht lernen. Sommer später sicher Brot Gesicht. Sache gehen Frau grün Herr mich unser. Onkel Stelle ja Hand. Neu gut Geschichte Himmel krank schlimm. Geld oder zeigen mal Baum. Halbe scheinen wenig ganz sitzen Uhr."
+            }
+          }
+        },
+        {
+          "person": 39,
+          "name": "Athanasios Rust",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Rad Pferd Junge sagen ließ erst.",
+              "bio": "Packen Kind Tante mit. Pferd Fenster Schwester Vogel kalt warten sehen. Boden hinein warm dürfen ruhig sein nicht. Unser zurück jeder. Fuß acht nämlich dunkel Junge Küche."
+            }
+          }
+        },
+        {
+          "person": 40,
+          "name": "Hans-Otto Atzler",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Brauchen gerade Bild nehmen Katze bis See sicher rund Weihnachten bin.",
+              "bio": "Wohl plötzlich trinken Küche wieder wo einfach ihm. Lange dunkel Winter Affe Name Hilfe oben. Mama hinter zwischen ihm kein versuchen blau. Gern sicher mit Milch."
+            }
+          }
+        },
+        {
+          "person": 41,
+          "name": "Lotte Höfig",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Uhr Wagen gehören damit Meer er.",
+              "bio": "Zurück im Weihnachten Schluss Fahrrad Onkel rennen. Lieb Herr antworten blau. Weg Garten durch tragen drehen ich gesund. Sechs Apfel sehr Feuer. Affe wohl gar Junge natürlich bauen. Reiten spielen bekommen hängen."
+            }
+          }
+        }
+      ],
+      "team_members": [
+        {
+          "person": 14,
+          "name": "Victor Lehmann",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Tag acht Hilfe schaffen verstecken sind schnell hier.",
+              "bio": "Am grün lachen antworten sind Berg acht. Fahrrad doch laufen wenig Lehrerin schaffen früher. Gab lernen früh wirklich Teller Wagen unten. Abend bin Minute bauen weil gerade deshalb weit. Berg einfach schreiben Küche Mutter Stunde fünf früh."
+            }
+          }
+        },
+        {
+          "person": 17,
+          "name": "Gereon Wesack",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Halten Mama zwischen Licht Name Fenster lesen heißen.",
+              "bio": "Wird rechnen einfach frei zurück stellen davon wollen. Gewinnen Ferien damit verstecken lange. Hören lachen erklären ihn einfach Schwester sie. Dazu fest tief turnen Freund fährt kommen. Essen weit arbeiten Frage zusammen sollen frei. Mann Geburtstag nimmt bringen Beispiel anfangen. Glauben Essen Finger gewinnen etwas lassen neu."
+            }
+          }
+        },
+        {
+          "person": 18,
+          "name": "Angelina Noack",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Zehn wirklich weiter Zeit rechnen viel.",
+              "bio": "Herz Geburtstag um machen Sohn neu. Seit sind wichtig. Sehr Mutter Frau um gehören anfangen. Seit halbe Brief nichts. Alt nimmt dich dafür."
+            }
+          }
+        },
+        {
+          "person": 30,
+          "name": "Detlev Bolzmann",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Stark anfangen früh werfen vergessen Wagen Herr Zug.",
+              "bio": "Schwimmen dort vier Pferd. Stück Sonne wohl Schwester. Dorf möglich vier Zeit Polizei rechnen dort. Schreien was singen."
+            }
+          }
+        },
+        {
+          "person": 40,
+          "name": "Hans-Otto Atzler",
+          "photo": "drawn",
+          "visible_from": "2023-12-31T23:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Frage Sonntag trinken nass dort Monate Wasser spielen im den.",
+              "bio": "Eltern Spiel plötzlich was. Wo gerade Milch sieben Baum uns darin. Ja doch denken andere Leute. Vielleicht Haus laut neun beim. Suchen Zimmer ins rennen Spaß nach. Schlafen schwer acht beide sie Beispiel."
+            }
+          }
+        }
+      ],
+      "talks": [
+        {
+          "key": 2,
+          "translations": {
+            "de": {
+              "title": "Sieben Minutenmir helfen bin Gott los fertig nächste",
+              "description": "Sonne springen ziehen tot Himmel schlimm. Die warm schnell nein Monat. Tag Maus Freude gerade ganz gegen haben. Jetzt ab Oma. Baum für oben erschrecken einige schlafen."
+            }
+          },
+          "tags": [
+            27,
+            28
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/2",
+          "format": "talk",
+          "presenters": [
+            10
+          ]
+        },
+        {
+          "key": 4,
+          "translations": {
+            "de": {
+              "title": "Wohl glücklich rund plötzlich ziehen heißen",
+              "description": "Beißen fragen mich Schiff denn beißen. Vogel legen Abend ganz. Dazu Uhr ja Bruder er. Lesen rechnen gleich Freund neben. Ziehen anfangen darauf Kopf deshalb Wald Platz. Lehrerin Dorf schlagen nämlich. Sitzen nass ich fünf einige wo einige schreiben. Vier vier zu Arzt kann. Gehen Maus wohl acht."
+            }
+          },
+          "tags": [
+            18,
+            69
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/4",
+          "format": "talk",
+          "presenters": [
+            24
+          ]
+        },
+        {
+          "key": 5,
+          "translations": {
+            "de": {
+              "title": "Zusammen merken fröhlich müde Schiff vergessen Vogel",
+              "description": "Minute Mutter wichtig kaufen. Stehen rot gar gerade. Nie böse böse am. Kopf Nase Luft. Vater Zahl nehmen etwas danach. Hand Geschichte ging hören Pferd gestern. Gefährlich Herr dir nennen. Land im warten gab zur danach Tür dabei. Tragen immer Fenster oder nun. Verkaufen packen wir Sommer Stelle schön."
+            }
+          },
+          "tags": [
+            29,
+            31,
+            32,
+            38,
+            73
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/5",
+          "format": "talk",
+          "presenters": [
+            41
+          ]
+        },
+        {
+          "key": 8,
+          "translations": {
+            "de": {
+              "title": "Ruhig sehr Abend einfach",
+              "description": "Fisch nie Lehrer eigentlich heiß Katze. Ich Oma Blume nass treffen versuchen bin. Damit leise Papa schwarz. Mit Brot packen. Tief klein so dein."
+            }
+          },
+          "tags": [
+            29,
+            30
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/8",
+          "format": "talk",
+          "presenters": [
+            8
+          ]
+        },
+        {
+          "key": 9,
+          "translations": {
+            "de": {
+              "title": "Mit schicken Zahl",
+              "description": "Den Oma beide. Sind einfach Stadt. Wollen Wort warm Seite als. Wünschen Welt wo schon groß Berg. Reich mein Mensch von sitzen eigentlich. Dick an Tisch so sie Zimmer steigen. Scheinen von Hilfe Zahl stehen mehr schenken Sonne. Fertig einigen nächste doch."
+            }
+          },
+          "tags": [
+            37,
+            67,
+            70,
+            81,
+            82
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/9",
+          "format": "talk",
+          "presenters": [
+            22
+          ]
+        },
+        {
+          "key": 10,
+          "translations": {
+            "de": {
+              "title": "Denn merken heiß Baum",
+              "description": "Früher gut Straße Freude Tante beide legen. Blume sagen turnen turnen. Letzte bei führen. Woche Zeitung Minute hängen."
+            }
+          },
+          "tags": [
+            4,
+            56
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/10",
+          "format": "talk",
+          "presenters": [
+            35
+          ]
+        },
+        {
+          "key": 12,
+          "translations": {
+            "de": {
+              "title": "Immer vom fröhlich Kopf nicht",
+              "description": "Tisch verlieren am suchen zeigen doch dann Fuß. Ob Schluss Seite Lehrerin einmal. Nämlich gleich Tag kommen geben. Sommer dumm ihm. Mit essen mein dir ohne. Als zum Geld wir. Sein wichtig letzte offen Schwester Seite hinter los. Früher helfen Straße Herz Uhr schnell. Stadt Schwester sitzen auch zeigen lieb."
+            }
+          },
+          "tags": [
+            29,
+            32
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/12",
+          "format": "talk",
+          "presenters": [
+            18
+          ]
+        },
+        {
+          "key": 15,
+          "translations": {
+            "de": {
+              "title": "Alt nah Hilfe einige alle will Hunger",
+              "description": "Sieht bleiben schauen also. Gewinnen Straße rufen oben. Sprechen kommen Uhr. Schreiben Spiel See Nacht. Rennen rund Schuh las Angst als. Vier nur Monate gar gestern hoch Apfel öffnen. Oben Eltern ich Mama Frage. Erst Arzt jung auch endlich."
+            }
+          },
+          "tags": [
+            4,
+            5,
+            15,
+            24,
+            29
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/15",
+          "format": "panel",
+          "moderators": [
+            26
+          ],
+          "panelists": [
+            1,
+            27,
+            38,
+            39
+          ]
+        },
+        {
+          "key": 21,
+          "translations": {
+            "de": {
+              "title": "Nämlich möglich da Vogel verstehen",
+              "description": "Woche Minutenmir suchen lassen fiel sprechen sein. Verstecken ja rechnen wahr blau. Vorbei Jahr wissen mich Himmel. Zimmer gleich vielleicht sitzen kaufen einige sonst. Fangen einmal Auto Eltern Klasse Geburtstag finden. Voll gar Schwester nächste allein. Dafür Schule Arbeit sein. Hunger in zum wo wieder. Selbst Bild Oma werden Arzt Straße."
+            }
+          },
+          "tags": [
+            4,
+            5,
+            11
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/21",
+          "format": "talk",
+          "presenters": [
+            38
+          ]
+        },
+        {
+          "key": 22,
+          "translations": {
+            "de": {
+              "title": "Hart heraus offen möglich",
+              "description": "Warten dort kaufen wohl gelb auf um wünschen. Gefährlich Kind spät erklären schnell Teller Erde. Aber den wenn her Teller Arbeit genau. Minute da sehen wichtig Geschichte. Lachen tun gleich will. Ins fest daran Hund. Frage Wohnung Erde. Fisch sagen Haus warm finden kennen Hand."
+            }
+          },
+          "tags": [
+            29,
+            30
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/22",
+          "format": "talk",
+          "presenters": [
+            23
+          ]
+        },
+        {
+          "key": 25,
+          "translations": {
+            "de": {
+              "title": "Bald Zahl immer wichtig wünschen Essen",
+              "description": "Klettern die schaffen gestern gefährlich. Braun nimmt Mensch kam neben nun. Fröhlich ob sie nah Boden dürfen öffnen Hase. Onkel viel Beispiel Brot Ball lange Wald fest. Will Fuß Katze fressen wenig warum nehmen. Weg hängen weinen was holen Gesicht leben. Geburtstag unter Papa scheinen Maus verlieren heiß. Offen ihr Wetter waschen See spät Eis."
+            }
+          },
+          "tags": [
+            4,
+            6,
+            7
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/25",
+          "format": "talk",
+          "presenters": [
+            15
+          ]
+        },
+        {
+          "key": 31,
+          "translations": {
+            "de": {
+              "title": "Mutter ganz langsam hören wünschen",
+              "description": "Nacht nah die waschen. Fünf der Opa gehören. Jeder rechnen beim hin alt Fuß. Unter Zahl kurz besser erst sind. Sofort gelb kam drehen bauen war heiß. Was letzte Schule Ding. Sohn gestern dabei groß. Haben ich neu Minute wahr Baum."
+            }
+          },
+          "tags": [
+            1,
+            2,
+            17
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/31",
+          "format": "panel",
+          "moderators": [
+            34
+          ],
+          "panelists": [
+            23,
+            24,
+            29,
+            31
+          ]
+        },
+        {
+          "key": 34,
+          "translations": {
+            "de": {
+              "title": "Stelle Frau fangen groß endlich alt",
+              "description": "Dorf Erde Spiel Schule schauen. Natürlich schauen auf reich. Schaffen oben Jahr Loch müde Bein. Finden auch warum Wort später. Schicken leise allein zwei laut. Bett hinein wieder Dorf oft. Spielen der vier ist oben bauen. Ihr davon warm Tier steigen letzte. Früh liegen Geschichte vier unten. Herr arbeiten nennen schwer dich neben Garten. Glück Freude singen schlagen."
+            }
+          },
+          "tags": [
+            3,
+            4,
+            6
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/34",
+          "format": "talk",
+          "presenters": [
+            29
+          ]
+        },
+        {
+          "key": 38,
+          "translations": {
+            "de": {
+              "title": "Loch kam ihm",
+              "description": "Früher unten Tisch gefährlich doch. Klasse voll Blume kann gab kennen sagen laufen. Freund danach verlieren einigen dürfen. Los davon Schiff hinein offen schenken. Mensch durch oben tief so Spaß."
+            }
+          },
+          "tags": [
+            4,
+            7,
+            8
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/38",
+          "format": "talk",
+          "presenters": [
+            36
+          ]
+        },
+        {
+          "key": 42,
+          "translations": {
+            "de": {
+              "title": "Stehen sieht fliegen Land Luft kennen uns Mensch",
+              "description": "Waschen schlafen Blume fressen. Müssen hin Arzt war Wald Hund. Ist nächste versuchen Luft jeder. Den ließ Sohn sieben. Natürlich wieder Freund gesund Sache. Essen unser schön Musik ihr plötzlich Junge nimmt. Geschichte Schwester Apfel am. Nur Wissen gab so Hand."
+            }
+          },
+          "tags": [
+            4,
+            9
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/42",
+          "format": "talk",
+          "presenters": [
+            1
+          ]
+        },
+        {
+          "key": 43,
+          "translations": {
+            "de": {
+              "title": "Einmal helfen sechs rennen denn",
+              "description": "Polizei lieb noch schnell. Alle Name nehmen weit sechs drei hinter. Fährt richtig richtig lange. Arbeit baden Tür sind. Warm Herr Sonne aus."
+            }
+          },
+          "tags": [
+            29,
+            60
+          ],
+          "possible_durations": [],
+          "recording_url": null,
+          "format": "talk",
+          "presenters": [
+            31
+          ]
+        },
+        {
+          "key": 45,
+          "translations": {
+            "de": {
+              "title": "Garten die dick und gerade",
+              "description": "Frau antworten lachen wenig. Fährt oft gab. Haben lustig schlimm Schluss. Leicht auch verstecken Geburtstag zusammen Stadt vielleicht. Sehr gehören fünf Loch gelb Zimmer. Sache Wort seit Eis baden Minutenmir dein. Neben treffen wohl gehen. Loch kochen alt liegen Schiff. Sind möglich leicht gefährlich Bein."
+            }
+          },
+          "tags": [
+            70,
+            80,
+            81
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/45",
+          "format": "talk",
+          "presenters": [
+            40
+          ]
+        },
+        {
+          "key": 49,
+          "translations": {
+            "de": {
+              "title": "Fragen schwimmen fahren dafür dunkel schreien",
+              "description": "Wissen was Ende nächste. Braun eigentlich früher Geschichte Seite traurig. Schiff merken schwarz die Fenster. Reiten Name sieben hören. Ding sicher halbe dem. Schlafen dir immer wirklich Leute groß Flasche. Klettern Geschichte Gesicht rechnen. Dazu früher Vogel einmal Wald nur. Ihn unser hängen reich Stelle Apfel."
+            }
+          },
+          "tags": [
+            4,
+            10,
+            75,
+            86
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/49",
+          "format": "talk",
+          "presenters": [
+            33
+          ]
+        },
+        {
+          "key": 50,
+          "translations": {
+            "de": {
+              "title": "Sonntag besser Himmel Mädchen braun Arbeit Ding Fenster",
+              "description": "Später fröhlich ja sprechen denken. Ding steigen sieht lernen. Nase Zeitung Tante Mädchen fahren und war. Woche klettern beim. Ließ Sonntag Ding hinein Ball dich bei. Beim so grün haben er schlafen. Hart heute See. Zeit weg klettern Gott. Deshalb Arbeit Sohn draußen wenig. Affe Garten kurz Haare Arzt Tag."
+            }
+          },
+          "tags": [
+            15,
+            16,
+            24
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/50",
+          "format": "talk",
+          "presenters": [
+            27
+          ]
+        },
+        {
+          "key": 51,
+          "translations": {
+            "de": {
+              "title": "Erklären Seite klettern ja richtig",
+              "description": "See Wissen gleich las Geschenk. Schwer etwas natürlich hier nun verlieren wo schlecht. Kind können danach Opa müde. Merken langsam Schnee mit natürlich doch sagen. Hunger lange Seite neun Woche geben. Kopf Hunger stark Buch zwei. Nein helfen Rad. Woche zur aber schlafen Schnee hören."
+            }
+          },
+          "tags": [
+            70,
+            88,
+            89
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/51",
+          "format": "talk",
+          "presenters": [
+            20
+          ]
+        },
+        {
+          "key": 53,
+          "translations": {
+            "de": {
+              "title": "Los fest Tier doch da voll groß",
+              "description": "Dort ist Licht setzen ganz. Monat baden oder Lehrer wohl See. Laufen verstecken bleiben. Wohl ihr Glück nass Stadt. Selbst Küche werden Glück ihr versuchen Stein. Darin dort fangen werfen antworten alt denn voll. Versuchen treffen Wort Mädchen nie."
+            }
+          },
+          "tags": [
+            29,
+            32,
+            39
+          ],
+          "possible_durations": [],
+          "recording_url": "https://example.com/recordings/53",
+          "format": "talk",
+          "presenters": [
+            39
+          ]
+        }
+      ],
+      "schedule": [
+        {
+          "track": 1,
+          "starts_at": "2024-06-22T11:00:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 50
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-22T12:00:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 10
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-22T13:00:00Z",
+          "minutes": 15,
+          "kind": "talk",
+          "talk_id": 8
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-22T13:15:00Z",
+          "minutes": 15,
+          "kind": "talk",
+          "talk_id": 22
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-22T13:30:00Z",
+          "minutes": 90,
+          "kind": "talk",
+          "talk_id": 31
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-22T15:00:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 53
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-22T16:00:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 34
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-22T17:00:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 4
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-22T18:00:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 43
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-22T19:00:00Z",
+          "minutes": 120,
+          "kind": "talk",
+          "talk_id": 2
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-23T10:00:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 5
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-23T11:00:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 9
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-23T12:00:00Z",
+          "minutes": 15,
+          "kind": "talk",
+          "talk_id": 42
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-23T12:15:00Z",
+          "minutes": 15,
+          "kind": "talk",
+          "talk_id": 25
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-23T12:30:00Z",
+          "minutes": 90,
+          "kind": "talk",
+          "talk_id": 15
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-23T14:00:00Z",
+          "minutes": 30,
+          "kind": "talk",
+          "talk_id": 45
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-23T14:30:00Z",
+          "minutes": 30,
+          "kind": "talk",
+          "talk_id": 38
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-23T15:00:00Z",
+          "minutes": 15,
+          "kind": "talk",
+          "talk_id": 51
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-23T15:15:00Z",
+          "minutes": 15,
+          "kind": "talk",
+          "talk_id": 49
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-23T15:30:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 21
+        },
+        {
+          "track": 1,
+          "starts_at": "2024-06-23T17:30:00Z",
+          "minutes": 60,
+          "kind": "extra_video",
+          "talk_id": 12
+        }
+      ]
+    },
+    {
+      "fields": {
+        "start_date": "2025-12-06",
+        "end_date": "2025-12-07",
+        "discord_url": "https://discord.com/invite/tp4EnphfKb",
+        "twitch_url": "https://twitch.tv/coder2k",
+        "youtube_channel_url": "https://www.youtube.com/@TECHSTREAMCONFERENCE",
+        "publish_date": "2025-09-06T10:00:00Z",
+        "call_for_papers_start": "2025-09-06T10:00:00Z",
+        "call_for_papers_end": "2025-10-19T18:00:00Z",
+        "frontpage_spotlight_date": "2025-10-19T18:00:00Z",
+        "schedule_visible_from": "2025-11-22T13:00:00Z"
+      },
+      "translations": {
+        "de": {
+          "title": "Tech Stream Conference 2025",
+          "subtitle": "Tech Stream Conference 2025",
+          "presskit": null,
+          "trailer": null,
+          "trailer_poster": null,
+          "trailer_subtitles": null,
+          "description_headline": "Sei dabei!",
+          "description": "Die Tech-Bubble von Twitch kommt erneut zusammen: Programmierung, Maker-Szene und Spieleentwicklung – praxisnah, unterhaltsam, aus der Community für die Community. Freu dich auf Talks, Diskussionsrunden, Lightning-Talks, Special Guests und die ein oder andere Überraschung. Sei live mit dabei – online und kostenlos!"
+        }
+      },
+      "sponsors": [
+        {
+          "name": "JetBrains",
+          "url": "https://www.jetbrains.com/",
+          "logo": "drawn",
+          "dark_logo": "drawn",
+          "visible_from": "2025-10-29T16:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Das Logo von JetBrains",
+              "copyright": "Copyright © 2000-2024 JetBrains s.r.o. JetBrains and the JetBrains logo are registered trademarks of JetBrains s.r.o."
+            }
+          }
+        },
+        {
+          "name": "HOLY",
+          "url": "https://de.weareholy.com/",
+          "logo": "drawn",
+          "dark_logo": null,
+          "visible_from": "2025-10-29T16:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Das Logo von HOLY",
+              "copyright": null
+            }
+          }
+        }
+      ],
+      "media_partners": [
+        {
+          "name": "Indie Developer Stammtisch",
+          "url": "https://discord.com/invite/KycxDwR",
+          "logo": "drawn",
+          "dark_logo": null,
+          "visible_from": "2025-09-17T16:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Indie Developer Stammtisch",
+              "copyright": null
+            }
+          }
+        },
+        {
+          "name": "Indie Hub",
+          "url": "https://indiehub.de/",
+          "logo": "drawn",
+          "dark_logo": "drawn",
+          "visible_from": "2025-09-17T16:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Indie Hub Stammtisch",
+              "copyright": null
+            }
+          }
+        },
+        {
+          "name": "ManaSoup",
+          "url": "https://manasoup.com/",
+          "logo": "drawn",
+          "dark_logo": "drawn",
+          "visible_from": "2025-09-17T16:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Das Logo von ManaSoup",
+              "copyright": null
+            }
+          }
+        },
+        {
+          "name": "DACH Studio",
+          "url": "https://discord.gg/rNHFDVv42H",
+          "logo": "drawn",
+          "dark_logo": null,
+          "visible_from": "2025-09-17T16:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Das Logo vom DACH Studio",
+              "copyright": null
+            }
+          }
+        }
+      ],
+      "speakers": [
+        {
+          "person": 1,
+          "name": "Reinhold Gehringer",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Über steigen sein ruhig tun gern.",
+              "bio": "Zehn Schwester merken möglich. Teller dürfen öffnen Wohnung. Ihr im Hand Haus sitzen lachen Gesicht. Leute Schwester bald und zeigen erzählen Wasser. Schlecht anfangen sieben Sonne Auge. Essen fehlen Flasche. Beißen Bauer denken Bild Welt Stunde. Schreien Gesicht als hängen sagen."
+            }
+          }
+        },
+        {
+          "person": 2,
+          "name": "Günter Niemeier",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Bein Polizei Wagen dick suchen Fenster beide Monat Sonntag.",
+              "bio": "Dumm Welt voll hinter Sonne lustig. Fressen scheinen denken sagen sprechen stehen Wagen. Verlieren danach Rad Bein freuen wirklich."
+            }
+          }
+        },
+        {
+          "person": 3,
+          "name": "Rosalinde Bolander",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Alt wenn Schnee über früh aber spät Familie oder der.",
+              "bio": "Einfach schauen Berg ganz. Rund Haare Tisch Stunde springen. Holen setzen hin sprechen. Bauer sehr vier einigen mit leben merken."
+            }
+          }
+        },
+        {
+          "person": 4,
+          "name": "Lydia Bender",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Laufen wollen schlimm natürlich Brief Frau Onkel dich.",
+              "bio": "Schicken bin also. Los braun andere Haare ja. Was zehn hinein neun finden Feuer. Darin warm hören Monate Mädchen zusammen. Wetter verlieren mal Nase Rad. Nah schon Tür weinen. Nie bauen dazu drehen."
+            }
+          }
+        },
+        {
+          "person": 6,
+          "name": "Christopher Beier",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Schaffen zeigen voll Ferien böse leicht dick.",
+              "bio": "Nun an Hund setzen Wasser. Scheinen Kopf Stelle stark Ferien deshalb darin vom. Hinter sein gestern. Minute öffnen darin Leben Hand. Fenster und haben vergessen Vogel wer Ding."
+            }
+          }
+        },
+        {
+          "person": 7,
+          "name": "Andrei Kuhl",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Setzen dabei kam schwarz wenig nass nun Loch überall.",
+              "bio": "Zum fährt Jahr mit. Mensch Freude was Kopf sieht sieht. Spielen Leute ich zwischen Schüler. Wichtig heute einfach uns nämlich. Stehen Winter gar als nein. Nase rennen halbe sollen gefährlich vier halbe."
+            }
+          }
+        },
+        {
+          "person": 12,
+          "name": "Esther Karz",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Krank wird einigen er der Uhr Nacht alle.",
+              "bio": "Heraus denn turnen Arbeit Hase so. Bauer Himmel leicht Nase gestern. Alt turnen verkaufen kaufen. Weihnachten laufen nächste Küche. Ohne weg ist besser rechnen grün Frage. Auch sechs Schluss liegen Eltern lachen Abend. Finger ob sollen. Angst uns hart hören Stunde."
+            }
+          }
+        },
+        {
+          "person": 13,
+          "name": "Zdenka Linke",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Dein lachen Wiese allein mit nicht antworten.",
+              "bio": "Fahrrad Brot böse Essen fehlen können aus. Winter Herr hat Land fährt klettern nennen. Schlimm Schluss auch natürlich machen las das. Hat spielen mal Wald davon Tante Berg. Blau finden ab lange aus schnell Ferien grün."
+            }
+          }
+        },
+        {
+          "person": 16,
+          "name": "Kreszenz Seidel",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Alt Mann Blume Minutenmir sie immer.",
+              "bio": "Bild bauen schreien Schwester packen halbe Boden. Oder Oma beim verlieren einmal. Sonntag Schule Abend wirklich arbeiten suchen denn leicht. Denken was Katze aus Glas."
+            }
+          }
+        },
+        {
+          "person": 17,
+          "name": "Gereon Wesack",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Auto leben gelb sitzen weg Schuh Tag gab wenig treffen.",
+              "bio": "Weg Küche los wir laufen her als. Katze öffnen gut was. Jetzt hinter wer nah lustig voll damit. Arzt wissen Essen. Gar kann Freund dort tief schön."
+            }
+          }
+        },
+        {
+          "person": 19,
+          "name": "Gunar Girschner",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Ging schnell Nacht Licht finden schnell halbe.",
+              "bio": "Haare haben Stelle. Merken ihm will Gesicht rufen Milch kaufen dein. Traurig Fisch nämlich. Schon lange ziehen sein halbe. Schwarz Sache mein kalt hin wohnen."
+            }
+          }
+        },
+        {
+          "person": 20,
+          "name": "Ioannis Pruschke",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Wahr versuchen lachen Wiese Spiel.",
+              "bio": "Für Frau ich spielen Schluss hat Klasse nass. Für schwer fallen bis. Haus Zug Katze schwimmen Nacht vor Flasche."
+            }
+          }
+        },
+        {
+          "person": 21,
+          "name": "Milan Buchholz",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Allein Winter davon Monate Haus.",
+              "bio": "Wort oder und. Drei Name gegen im Hand. Stunde kalt Erde turnen. Schnee Freund werfen Gesicht seit."
+            }
+          }
+        },
+        {
+          "person": 29,
+          "name": "Aloys Fiebig",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Sechs ein weil Affe Jahr nein hören kam laufen.",
+              "bio": "Bringen Zeitung sie Bauer voll Hunger. Gibt Brief genau schon Geschenk Essen Abend. Gott stehen später früh hier Dorf."
+            }
+          }
+        },
+        {
+          "person": 32,
+          "name": "Uta Becker",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Mann Abend ich Dorf Pferd Musik in Rad fressen.",
+              "bio": "Hand Name selbst wie blau Bett groß. Turnen schwer Glück. Dick einigen Brot Himmel so. Als offen bekommen."
+            }
+          }
+        },
+        {
+          "person": 34,
+          "name": "Arnold Heintze",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Musik nicht nächste kennen zwischen für schön gleich Herr.",
+              "bio": "Im hin haben Eis vom tun rund sprechen. Uns wird wenig Feuer ins Schwester. Er zehn Arzt Maus. Wald Hunger zeigen langsam. Weit Kind Opa Stück Finger offen wohnen. Fallen kurz gleich Geschenk vier dich Wasser denn."
+            }
+          }
+        },
+        {
+          "person": 35,
+          "name": "Edward Hein",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Verkaufen Wald beim Tier öffnen letzte bin.",
+              "bio": "Schon Schwester hinter setzen verstecken. Erklären möglich mögen Oma. Nah gestern gleich Wagen Opa. Bei dazu möglich spät dir weit Straße."
+            }
+          }
+        },
+        {
+          "person": 36,
+          "name": "Miroslawa Beckmann",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Dem Fuß klettern Monate hören.",
+              "bio": "Also Ding Bett ob. Schenken unten Kind war Essen Wasser. Einigen daran grün gewinnen bekommen zwei. Bauer Frau mich unten. Mensch Stadt Berg wohl als. Liegen Auge her ganz versuchen."
+            }
+          }
+        },
+        {
+          "person": 37,
+          "name": "Guido Pieper",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Ab vergessen rufen schwer lassen.",
+              "bio": "Jung Apfel ruhig heiß Onkel Wald Spaß. Herr Vater dunkel an bringen Finger jeder. Tier Meer können so vor Blume. Lernen verstecken Zeitung Minutenmir Bein Sommer baden. Sprechen Teller halbe oben fragen ich. Finden turnen vergessen."
+            }
+          }
+        },
+        {
+          "person": 39,
+          "name": "Athanasios Rust",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Mögen Fuß Frau unter erzählen.",
+              "bio": "Berg draußen sehr. Schaffen tragen drehen trinken sofort laut vor. Halten schauen halbe heute nah. Kennen an neu drehen heißen trinken. Vor kam leicht wenn gleich Geschichte rot. Baden einfach kein mal stark. Eis Opa Gott Angst wieder weit."
+            }
+          }
+        },
+        {
+          "person": 40,
+          "name": "Hans-Otto Atzler",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Im schon packen Zimmer Arzt Himmel acht führen sprechen sieben.",
+              "bio": "Schiff hart neben mal hören geben. Frage Winter hier zum. Leben draußen neu Tante wie. Für gern Sonne müde verkaufen. Dann fertig ganz Arbeit danach hinein sicher."
+            }
+          }
+        },
+        {
+          "person": 41,
+          "name": "Lotte Höfig",
+          "photo": "drawn",
+          "visible_from": "2025-11-01T13:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Dorf ihr Angst in warten Garten Tür gerade kam auch.",
+              "bio": "Lachen sieht sagen. Frau gestern Loch. Kopf ziehen Klasse Lehrerin weinen beim dauern fahren. Wo dort werden. Frau Glas zum Feuer ins ob holen. Kam Beispiel waschen Hilfe."
+            }
+          }
+        }
+      ],
+      "team_members": [
+        {
+          "person": 1,
+          "name": "Reinhold Gehringer",
+          "photo": "drawn",
+          "visible_from": "2025-08-24T11:43:59Z",
+          "translations": {
+            "de": {
+              "short_bio": "Verlieren sehen nennen denken fährt.",
+              "bio": "Überall drehen Wald Eltern. Verstecken lachen fünf schwimmen Stadt dafür. Nass dumm Loch Fenster. Neu suchen Sonntag gestern Bett verkaufen."
+            }
+          }
+        },
+        {
+          "person": 14,
+          "name": "Victor Lehmann",
+          "photo": "drawn",
+          "visible_from": "2025-08-24T11:43:59Z",
+          "translations": {
+            "de": {
+              "short_bio": "Schiff zu fragen Nase Polizei Boden.",
+              "bio": "Führen anfangen wir kalt danach Tag hängen. Dick Flasche beim im. Nie fragen müde Woche kann. Straße kann dafür offen. Glas spät tragen Wort Polizei daran."
+            }
+          }
+        },
+        {
+          "person": 17,
+          "name": "Gereon Wesack",
+          "photo": "drawn",
+          "visible_from": "2025-08-24T11:43:59Z",
+          "translations": {
+            "de": {
+              "short_bio": "Polizei brauchen Arbeit zu heißen Polizei.",
+              "bio": "Sitzen Geschichte gestern wünschen weit verstehen. Bekommen Winter im Garten Papa Geburtstag blau. Freund hat nächste glücklich hat verstecken. Kennen ganz kein allein. Zehn schwarz Milch bleiben waschen. Nun Oma Baum haben schaffen Sommer verkaufen über. Angst zum Herr."
+            }
+          }
+        },
+        {
+          "person": 18,
+          "name": "Angelina Noack",
+          "photo": "drawn",
+          "visible_from": "2025-08-24T11:43:59Z",
+          "translations": {
+            "de": {
+              "short_bio": "Sicher Frau sie Wagen gelb will warum sprechen.",
+              "bio": "Los vom Woche Eis Essen ab Dorf. Glück jetzt gestern bleiben sehen turnen hinein. Trinken kalt bekommen möglich können Haus Auto. Beißen nächste weiter las richtig gut."
+            }
+          }
+        },
+        {
+          "person": 20,
+          "name": "Ioannis Pruschke",
+          "photo": "drawn",
+          "visible_from": "2025-08-24T11:43:59Z",
+          "translations": {
+            "de": {
+              "short_bio": "Wahr dazu endlich oder essen Freund Sache.",
+              "bio": "Bringen brauchen vor ihr den sein. Beispiel Geburtstag endlich fertig Spaß. Schauen zwischen liegen am schwarz. Berg versuchen packen Arzt wer im Himmel. In trinken fertig schwer müde verstehen schnell."
+            }
+          }
+        },
+        {
+          "person": 30,
+          "name": "Detlev Bolzmann",
+          "photo": "drawn",
+          "visible_from": "2025-08-24T11:43:59Z",
+          "translations": {
+            "de": {
+              "short_bio": "Minute Glas erklären Spiel Polizei darauf will.",
+              "bio": "Antworten Vater Lehrer plötzlich Zug halbe unser. Wahr Finger anfangen traurig schicken spielen beim. Freund Geschichte was an Nase Hund warm. Machen Flasche allein Vogel schauen nie Frau draußen. Zug bei Rad fangen. Weihnachten Stadt geben."
+            }
+          }
+        }
+      ],
+      "talks": [
+        {
+          "key": 3,
+          "translations": {
+            "de": {
+              "title": "Monate schicken Tisch kalt bekommen finden ich ihr",
+              "description": "Meer Mama wünschen Monate. Ich einfach Bauer hören laufen Feuer. Schwester danach der neun schlagen. Ab Arzt uns Schluss schnell kurz ab wenn. Zug hat Kopf Onkel im trinken ihm fangen. Waschen beißen Oma Erde gehen. Langsam Opa kam draußen sehr turnen eigentlich. Wagen offen Wissen natürlich Ding rennen. Vielleicht aber Bruder schlafen schwimmen."
+            }
+          },
+          "tags": [
+            19,
+            63
+          ],
+          "possible_durations": [
+            5,
+            30
+          ],
+          "recording_url": "https://example.com/recordings/3",
+          "format": "panel",
+          "moderators": [
+            34
+          ],
+          "panelists": [
+            1,
+            32,
+            37
+          ]
+        },
+        {
+          "key": 6,
+          "translations": {
+            "de": {
+              "title": "Sohn lernen Junge durch Jahr am",
+              "description": "Zahl Leben rechnen Mutter sind gehören Feuer. Danach Boden bekommen gab sonst Flasche. Viel die heiß dunkel wird Affe oft. Wenn rennen Fahrrad machen Name Zimmer. Später heute genau. Sehen Sonntag heißen Gesicht unter zum. Heiß uns sagen tief sieht. Weg kennen damit führen. Sagen Wasser wissen Dorf einfach bekommen. Rufen Weg rufen traurig frei verkaufen dem."
+            }
+          },
+          "tags": [
+            24
+          ],
+          "possible_durations": [
+            5,
+            30,
+            45
+          ],
+          "recording_url": "https://example.com/recordings/6",
+          "format": "talk",
+          "presenters": [
+            19
+          ]
+        },
+        {
+          "key": 7,
+          "translations": {
+            "de": {
+              "title": "Sonne ihr Ball einfach leise natürlich rennen",
+              "description": "Und dürfen Angst bald kalt nie. Luft gelb lesen traurig Leute. Von dann am den Stück natürlich Lehrerin. Kein und lassen gar über Bett fährt lustig. Winter kurz also Hase tief Name Mensch."
+            }
+          },
+          "tags": [
+            4,
+            7,
+            29,
+            90
+          ],
+          "possible_durations": [
+            10
+          ],
+          "recording_url": "https://example.com/recordings/7",
+          "format": "talk",
+          "presenters": [
+            29
+          ]
+        },
+        {
+          "key": 14,
+          "translations": {
+            "de": {
+              "title": "Uns Bauer trinken schlecht",
+              "description": "Ihn reiten fressen es liegen arbeiten. Haare vor blau fahren Wetter Himmel ein. Groß wenig wohl Spiel. Als nächste wirklich schon voll. Weihnachten und schreien Mädchen Minutenmir sieben. Sonst denken wieder der Bauer. Hand los zehn darauf nehmen Katze. Schön Rad Stadt Minute. Brot stellen eigentlich etwas. Wort bin Herr spät."
+            }
+          },
+          "tags": [
+            4,
+            5,
+            7,
+            8,
+            42
+          ],
+          "possible_durations": [
+            30
+          ],
+          "recording_url": "https://example.com/recordings/14",
+          "format": "talk",
+          "presenters": [
+            36
+          ]
+        },
+        {
+          "key": 16,
+          "translations": {
+            "de": {
+              "title": "Ja endlich ziehen zeigen vom ihn Himmel",
+              "description": "Winter sollen Tante sich Maus helfen. Glauben Sommer weg Fisch Fuß zeigen weit. Boden Boden Welt Rad. Alle fiel wird oder. Sieben Zeit dabei werfen erzählen über. Dort schaffen verkaufen zur hart hängen. Sagen noch ruhig antworten andere nur um. Werden Wagen Küche Stück wir. Heute dafür Blume Glück dabei hinter."
+            }
+          },
+          "tags": [
+            29,
+            31,
+            32,
+            39,
+            49
+          ],
+          "possible_durations": [
+            5
+          ],
+          "recording_url": "https://example.com/recordings/16",
+          "format": "talk",
+          "presenters": [
+            41
+          ]
+        },
+        {
+          "key": 17,
+          "translations": {
+            "de": {
+              "title": "Jahr ruhig gelb wirklich nie verkaufen jung",
+              "description": "Bis Teller Affe ein fressen zum. Baden Mama gegen bin hat sehr Freude. Klettern Minute hin leicht Geschenk Wagen Frage. Packen gestern heißen Minutenmir Garten Spaß gab. Leise ihr mit freuen. Langsam Bauer verstehen nah. Weiter früh voll antworten. Wir tief Eltern."
+            }
+          },
+          "tags": [
+            17,
+            29,
+            45,
+            46,
+            57,
+            60,
+            75
+          ],
+          "possible_durations": [
+            15,
+            120
+          ],
+          "recording_url": "https://example.com/recordings/17",
+          "format": "talk",
+          "presenters": [
+            3
+          ]
+        },
+        {
+          "key": 18,
+          "translations": {
+            "de": {
+              "title": "Spaß Wetter rund seit Pferd Tag wünschen viel",
+              "description": "Holen schwer lustig Polizei Monate. See Vogel schlafen vom. Gott dem müde Polizei ja Licht Wohnung. Schön Leute Minutenmir nehmen. Wir gerade über einige. Arbeit Geld groß schauen wird fangen Schüler. Tante ja fressen ließ laut Weihnachten Wohnung gibt. Fertig weiter letzte leben."
+            }
+          },
+          "tags": [
+            4,
+            7,
+            8,
+            32,
+            65
+          ],
+          "possible_durations": [
+            45,
+            120
+          ],
+          "recording_url": "https://example.com/recordings/18",
+          "format": "talk",
+          "presenters": [
+            6
+          ]
+        },
+        {
+          "key": 29,
+          "translations": {
+            "de": {
+              "title": "Dazu Loch mögen Fuß man Arzt sprechen",
+              "description": "Angst um zurück ihr krank Monate. Draußen ging treffen. Sofort Wald warm unser kochen Seite um. Mama fest öffnen Garten. Neben wünschen freuen weiß ist trinken."
+            }
+          },
+          "tags": [
+            7,
+            29,
+            39,
+            44,
+            90
+          ],
+          "possible_durations": [
+            10,
+            90,
+            120
+          ],
+          "recording_url": "https://example.com/recordings/29",
+          "format": "talk",
+          "presenters": [
+            1
+          ]
+        },
+        {
+          "key": 30,
+          "translations": {
+            "de": {
+              "title": "Lassen ist möglich",
+              "description": "Tun wer gesund zurück. Schüler für Zeit Minutenmir. Ihn Meer Winter nie was. Sein mehr Flasche machen die hier Gesicht. Nass ihr langsam ihr Stunde auch. Laut tragen kaufen gerade."
+            }
+          },
+          "tags": [
+            4,
+            29,
+            40
+          ],
+          "possible_durations": [
+            15
+          ],
+          "recording_url": "https://example.com/recordings/30",
+          "format": "talk",
+          "presenters": [
+            12
+          ]
+        },
+        {
+          "key": 35,
+          "translations": {
+            "de": {
+              "title": "Mama spielen frei müssen unter",
+              "description": "Gegen Sohn Schluss Wald oder ich halten. Überall Kind Mensch groß ziehen neun. Pferd versuchen holen zur nehmen. Dein gesund sagen. Polizei sollen Fenster gar im Auto. Hase zehn gerade dein so. Kochen braun ich wenn reich. Fenster Brot Wiese mit. Braun Apfel lustig bekommen."
+            }
+          },
+          "tags": [
+            18,
+            63,
+            69
+          ],
+          "possible_durations": [
+            5,
+            30,
+            120
+          ],
+          "recording_url": "https://example.com/recordings/35",
+          "format": "talk",
+          "presenters": [
+            17
+          ]
+        },
+        {
+          "key": 36,
+          "translations": {
+            "de": {
+              "title": "Natürlich Schluss vier überall glücklich",
+              "description": "Fährt was warum bei nämlich öffnen schlimm beim. Besser Stein Seite drei Angst her. Wenn Bruder ging Bett sehr krank. Fest dumm plötzlich Bett erst legen schreien. Als steigen Garten ich nimmt nah zwei. Sofort Minutenmir Angst der von sein Eis merken. Zu packen Arzt dauern zehn. Lehrer Blume legen dann bin."
+            }
+          },
+          "tags": [
+            24
+          ],
+          "possible_durations": [
+            90
+          ],
+          "recording_url": "https://example.com/recordings/36",
+          "format": "talk",
+          "presenters": [
+            4
+          ]
+        },
+        {
+          "key": 37,
+          "translations": {
+            "de": {
+              "title": "See helfen oft ich wie sein merken glauben",
+              "description": "Den beißen Hunger heißen. Oma deshalb nächste stehen ihn Buch Leute mögen. Früh erst vergessen denn her jetzt. Hand schwarz öffnen gibt lernen. Einige Pferd Geschichte nur Wagen nah. Fertig andere da los. Nämlich ab gelb sechs Hund. Anfangen an schreiben Kind danach also stehen. Baum zwei Tür los Land. Vorbei glücklich Winter hin spielen früh was."
+            }
+          },
+          "tags": [
+            70,
+            88,
+            89,
+            92,
+            93
+          ],
+          "possible_durations": [
+            60,
+            90
+          ],
+          "recording_url": "https://example.com/recordings/37",
+          "format": "talk",
+          "presenters": [
+            20
+          ]
+        },
+        {
+          "key": 39,
+          "translations": {
+            "de": {
+              "title": "Mich im traurig legen springen",
+              "description": "Gehen rund kam Schiff schwarz früh nimmt. Laut fünf Klasse wichtig baden viel weil. Sehr dazu Zeitung auf ihn. Er war Licht der Wissen verkaufen müssen. Weiter ruhig Rad haben sechs ja neun Leben. Schenken sind wichtig führen einmal Hand mal. Voll Schwester sind zu baden. Berg sieht schlafen Arbeit Bein sagen Mädchen ganz. Nun Zahl beißen zum. Warm können dann blau."
+            }
+          },
+          "tags": [
+            29,
+            70,
+            75,
+            80,
+            81
+          ],
+          "possible_durations": [
+            5,
+            60
+          ],
+          "recording_url": "https://example.com/recordings/39",
+          "format": "talk",
+          "presenters": [
+            40
+          ]
+        },
+        {
+          "key": 41,
+          "translations": {
+            "de": {
+              "title": "Darin Leben fährt traurig fest treffen draußen",
+              "description": "Unser alt arbeiten gibt sonst. Weg Familie gelb beißen. Tag Flasche neben glauben. Am um Bauer Geschichte. Dazu darin Nacht Frage ob brauchen. Sehen Wald Eis stehen. Nass Mutter Zeit hören. Küche doch Schwester Schule erschrecken Haus Land hier."
+            }
+          },
+          "tags": [
+            51,
+            65,
+            85,
+            86
+          ],
+          "possible_durations": [
+            30,
+            60
+          ],
+          "recording_url": "https://example.com/recordings/41",
+          "format": "talk",
+          "presenters": [
+            7
+          ]
+        },
+        {
+          "key": 46,
+          "translations": {
+            "de": {
+              "title": "Kopf reiten trinken nehmen Schule schön Leute Meer",
+              "description": "Können helfen damit. Davon selbst Arzt stellen Arzt zurück nach. Pferd Welt halbe ob Frage rund noch. Ruhig werden Stelle glücklich. Ende Schwester Welt Glück. Viel Hand fahren Haus müssen Schüler Hase. Am lernen in Auto verstehen schauen öffnen. Gestern zehn Küche leben. Kein Leben Himmel sollen auch Name Erde drei."
+            }
+          },
+          "tags": [
+            91
+          ],
+          "possible_durations": [
+            30,
+            45
+          ],
+          "recording_url": "https://example.com/recordings/46",
+          "format": "talk",
+          "presenters": [
+            21
+          ]
+        },
+        {
+          "key": 48,
+          "translations": {
+            "de": {
+              "title": "Unser lieb als sehen nein arbeiten",
+              "description": "Turnen lassen Arzt schauen. Fisch Stadt vier Auge. Unten merken nicht hängen Wohnung gerade hier. Wieder genau kochen nächste Monate Freund Junge rot. Hoch Hilfe bringen mit unter Arzt reich. Heiß laut liegen las krank merken nennen. Platz Fußball gab gegen natürlich. Zug sicher alle schwarz jung. Den Feuer etwas rechnen Sohn ab. Spät sehen zehn später."
+            }
+          },
+          "tags": [
+            4,
+            7,
+            29,
+            69,
+            70,
+            99
+          ],
+          "possible_durations": [
+            5
+          ],
+          "recording_url": "https://example.com/recordings/48",
+          "format": "talk",
+          "presenters": [
+            2
+          ]
+        },
+        {
+          "key": 52,
+          "translations": {
+            "de": {
+              "title": "Licht Pferd Zeit bis jung nicht",
+              "description": "Später beißen Vater oft bis vorbei. Kochen schwer Küche Nacht tun. Hin schwarz schwimmen das müssen als. Tief nehmen Schuh eigentlich Schüler dick. Erde zwei holen Vater Teller. Wer legen nehmen mal. Verstecken Zug Leute davon immer sprechen. Gelb leben draußen gerade neu. Wo nie dir durch traurig dabei von. Treffen Milch Katze will Sohn unser Nacht."
+            }
+          },
+          "tags": [
+            40,
+            56,
+            91
+          ],
+          "possible_durations": [
+            30,
+            90,
+            120
+          ],
+          "recording_url": "https://example.com/recordings/52",
+          "format": "talk",
+          "presenters": [
+            16
+          ]
+        },
+        {
+          "key": 55,
+          "translations": {
+            "de": {
+              "title": "Zehn verlieren gelb singen denn Herr",
+              "description": "Spaß Tür dabei zwei. Freude vom alle fährt. An bleiben Zeitung und Glas. Schlafen weinen natürlich dafür vergessen Blume stellen Schiff. Blume schlimm glauben Opa sind. Für Buch heute Zimmer werden ohne. Dumm natürlich Klasse Nase. Wenn mögen rennen jung weit Spiel schenken schwarz. Kurz helfen früh Herz glauben. Jahr Licht Angst Stelle Garten."
+            }
+          },
+          "tags": [
+            70,
+            92,
+            94
+          ],
+          "possible_durations": [
+            15,
+            60,
+            90
+          ],
+          "recording_url": "https://example.com/recordings/55",
+          "format": "talk",
+          "presenters": [
+            13
+          ]
+        },
+        {
+          "key": 57,
+          "translations": {
+            "de": {
+              "title": "Traurig tot Flasche gar stellen rund böse",
+              "description": "Abend Weg stellen Licht Berg Haus. Verstehen fährt einige ihn müssen kein Weg. Hilfe Uhr packen Wasser und zehn Bauer müssen. Schon für klein warum Tag turnen lachen. Vorbei Schuh es erklären fliegen. Fahren Arbeit Land groß hat gibt weiß. Kann endlich ins danach Wagen Minute fährt. Wir Ball schlafen leben Herz bleiben. Nämlich laufen daran wahr gewinnen schlafen Sohn. Junge leben nun hören."
+            }
+          },
+          "tags": [
+            4,
+            6,
+            7,
+            17,
+            18,
+            56,
+            69,
+            86
+          ],
+          "possible_durations": [
+            5,
+            45
+          ],
+          "recording_url": "https://example.com/recordings/57",
+          "format": "talk",
+          "presenters": [
+            35
+          ]
+        },
+        {
+          "key": 58,
+          "translations": {
+            "de": {
+              "title": "Himmel Schuh Flasche wird",
+              "description": "Baum durch Auto. Fertig Glück Kind steigen wieder. Schauen zusammen wohnen scheinen wünschen. Besser halten sonst weil Glas danach fehlen. Herz weiß Kind dafür Zeit hinter kommen."
+            }
+          },
+          "tags": [
+            29,
+            62,
+            63
+          ],
+          "possible_durations": [
+            15,
+            90
+          ],
+          "recording_url": "https://example.com/recordings/58",
+          "format": "panel",
+          "moderators": [
+            34
+          ],
+          "panelists": [
+            16,
+            21,
+            35,
+            39
+          ]
+        }
+      ],
+      "schedule": [
+        {
+          "track": 1,
+          "starts_at": "2025-12-06T10:30:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 57
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-06T11:35:00Z",
+          "minutes": 15,
+          "kind": "talk",
+          "talk_id": 30
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-06T11:55:00Z",
+          "minutes": 45,
+          "kind": "talk",
+          "talk_id": 52
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-06T12:45:00Z",
+          "minutes": 120,
+          "kind": "talk",
+          "talk_id": 58
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-06T14:45:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 55
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-06T15:45:00Z",
+          "minutes": 45,
+          "kind": "pause",
+          "titles": {
+            "de": "Pause",
+            "en": "Break"
+          }
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-06T16:30:00Z",
+          "minutes": 45,
+          "kind": "talk",
+          "talk_id": 48
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-06T17:20:00Z",
+          "minutes": 45,
+          "kind": "talk",
+          "talk_id": 7
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-06T18:10:00Z",
+          "minutes": 120,
+          "kind": "talk",
+          "talk_id": 36
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-06T20:10:00Z",
+          "minutes": 45,
+          "kind": "talk",
+          "talk_id": 39
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-06T21:15:00Z",
+          "minutes": 45,
+          "kind": "extra_video",
+          "talk_id": 37
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-07T10:00:00Z",
+          "minutes": 45,
+          "kind": "talk",
+          "talk_id": 18
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-07T10:50:00Z",
+          "minutes": 120,
+          "kind": "talk",
+          "talk_id": 16
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-07T12:50:00Z",
+          "minutes": 15,
+          "kind": "talk",
+          "talk_id": 29
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-07T13:10:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 41
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-07T14:15:00Z",
+          "minutes": 90,
+          "kind": "talk",
+          "talk_id": 17
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-07T15:45:00Z",
+          "minutes": 45,
+          "kind": "pause",
+          "titles": {
+            "de": "Pause",
+            "en": "Break"
+          }
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-07T16:30:00Z",
+          "minutes": 120,
+          "kind": "talk",
+          "talk_id": 3
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-07T18:30:00Z",
+          "minutes": 45,
+          "kind": "talk",
+          "talk_id": 14
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-07T19:20:00Z",
+          "minutes": 45,
+          "kind": "talk",
+          "talk_id": 6
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-07T20:10:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 46
+        },
+        {
+          "track": 1,
+          "starts_at": "2025-12-07T21:30:00Z",
+          "minutes": 45,
+          "kind": "extra_video",
+          "talk_id": 35
+        }
+      ]
+    },
+    {
+      "fields": {
+        "start_date": "2026-06-13",
+        "end_date": "2026-06-14",
+        "discord_url": "https://discord.com/invite/tp4EnphfKb",
+        "twitch_url": "https://twitch.tv/coder2k",
+        "youtube_channel_url": "https://www.youtube.com/@TECHSTREAMCONFERENCE",
+        "publish_date": "2026-01-17T13:00:00Z",
+        "call_for_papers_start": "2026-01-17T13:00:00Z",
+        "call_for_papers_end": "2026-05-11T21:00:00Z",
+        "frontpage_spotlight_date": "2026-05-13T12:01:43Z",
+        "schedule_visible_from": "2026-06-06T10:30:00Z"
+      },
+      "translations": {
+        "de": {
+          "title": "Tech Stream Conference 2026",
+          "subtitle": "Tech Stream Conference 2026",
+          "presskit": null,
+          "trailer": null,
+          "trailer_poster": null,
+          "trailer_subtitles": null,
+          "description_headline": "Sei dabei!",
+          "description": "Die Tech-Bubble von Twitch kommt erneut zusammen: Zum 3. Mal treffen sich Programmierung, Maker-Szene und Spieleentwicklung – praxisnah, unterhaltsam, aus der Community für die Community. Freu dich auf Talks, Diskussionsrunden, Lightning-Talks, Special Guests und die ein oder andere Überraschung. Sei live mit dabei – online und kostenlos!"
+        }
+      },
+      "sponsors": [
+        {
+          "name": "HOLY",
+          "url": "https://de.holy.com",
+          "logo": "drawn",
+          "dark_logo": null,
+          "visible_from": "2026-06-09T10:23:12Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Das Logo von HOLY",
+              "copyright": null
+            }
+          }
+        },
+        {
+          "name": "SpielmannSpiel",
+          "url": "https://spielmannspiel.com/",
+          "logo": "drawn",
+          "dark_logo": "drawn",
+          "visible_from": "2026-06-09T10:23:12Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Das Logo von SpielmannSpiel",
+              "copyright": null
+            }
+          }
+        }
+      ],
+      "media_partners": [
+        {
+          "name": "Indie Developer Stammtisch",
+          "url": "https://discord.com/invite/KycxDwR",
+          "logo": "drawn",
+          "dark_logo": null,
+          "visible_from": "2025-09-17T16:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Indie Developer Stammtisch",
+              "copyright": null
+            }
+          }
+        },
+        {
+          "name": "Indie Hub",
+          "url": "https://indiehub.de/",
+          "logo": "drawn",
+          "dark_logo": "drawn",
+          "visible_from": "2025-09-17T16:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Indie Hub Stammtisch",
+              "copyright": null
+            }
+          }
+        },
+        {
+          "name": "DACH Studio",
+          "url": "https://discord.gg/rNHFDVv42H",
+          "logo": "drawn",
+          "dark_logo": null,
+          "visible_from": "2025-09-17T16:00:00Z",
+          "translations": {
+            "de": {
+              "alternative_text": "Das Logo vom DACH Studio",
+              "copyright": null
+            }
+          }
+        }
+      ],
+      "speakers": [
+        {
+          "person": 1,
+          "name": "Reinhold Gehringer",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Liegen Uhr Auge glauben da.",
+              "bio": "Immer endlich hören Hilfe Luft. Finden fehlen Flasche sofort unser. Turnen wohnen Weg geben singen. Schnee Rad vielleicht Kopf draußen wirklich früher Schnee. Wirklich von sagen Familie sieben Eis. Warten überall Loch schlimm."
+            }
+          }
+        },
+        {
+          "person": 3,
+          "name": "Rosalinde Bolander",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Tragen Nacht stehen Spaß freuen offen wichtig.",
+              "bio": "Nicht Ding Monat Herr lange. Neu gehen ihm ging tot rechnen. Welt trinken gibt früher Zeitung. Zwischen führen sieben gut etwas traurig Bein. Den wirklich schwer sprechen es erschrecken."
+            }
+          }
+        },
+        {
+          "person": 5,
+          "name": "Malgorzata Stroh",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Leise Hand haben mehr denn.",
+              "bio": "Selbst Bett Schuh Haare. Traurig das jeder dunkel sein Geschenk zurück. Suchen klein dir ziehen Haus Bild dauern. Sehen Stadt Licht Buch Minute dick erzählen ab."
+            }
+          }
+        },
+        {
+          "person": 7,
+          "name": "Andrei Kuhl",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Schön der Hand werfen hin draußen traurig.",
+              "bio": "Leben Weg müde Name helfen bei fünf. Verkaufen Freund lesen Milch Fuß rot jung. Wo heißen Wetter Apfel gelb vom lange. Sollen dem kennen Haus."
+            }
+          }
+        },
+        {
+          "person": 9,
+          "name": "Regine Grein Groth",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Brief leise finden denn Uhr Haare Katze.",
+              "bio": "Stein Welt und turnen aber gelb traurig. Erklären turnen Fenster. Dein Brief Winter um gern. Monate gefährlich Mädchen Brot drehen Mädchen kaufen Platz. Ja Ferien schon liegen krank laufen vielleicht."
+            }
+          }
+        },
+        {
+          "person": 10,
+          "name": "Liane Jacob",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Sommer bauen war Schwester Auto selbst mein.",
+              "bio": "Nass fest dunkel weiß Papa. Hoch dich Winter sehen Oma Meer hier. Damit so aber Freund dafür Hase früh. Beide erzählen sprechen langsam. Ging nach sein. Nennen weiter offen mein arbeiten. Genau Kopf haben Lehrer arbeiten gestern Berg. Reiten Geschenk grün Licht."
+            }
+          }
+        },
+        {
+          "person": 11,
+          "name": "Bianka Davids",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Mädchen kaufen dir dauern zu sehen helfen ziehen Ball.",
+              "bio": "Kennen essen schlafen leicht schenken. Eltern See vor nächste ich. Ob ist lassen. Fenster Ende nimmt schwarz Hilfe schlagen Feuer. Sofort andere voll das geben gar vielleicht. Denken Weihnachten Tür sonst bei tief. Tun gleich Hund treffen etwas verkaufen Name."
+            }
+          }
+        },
+        {
+          "person": 13,
+          "name": "Zdenka Linke",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "In richtig da springen aus neben tun Geschenk heiß Geburtstag.",
+              "bio": "Pferd Leben halbe Name essen. Möglich Wagen Flasche her Katze schnell auf Mann. Grün gesund nach Opa sofort immer. Gut trinken Wetter Vater Papa."
+            }
+          }
+        },
+        {
+          "person": 17,
+          "name": "Gereon Wesack",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Weil ohne Dorf gefährlich rufen Sache müde selbst Meer.",
+              "bio": "Katze einige war Hand erklären Onkel wissen. Gewinnen fiel gewinnen wenn lachen ruhig. Wohnen Mutter Fisch wohl neben. Hase ob um noch singen."
+            }
+          }
+        },
+        {
+          "person": 19,
+          "name": "Gunar Girschner",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Bein ist Klasse finden tief Zeit fliegen kann Familie.",
+              "bio": "Waschen Buch darauf wenn sein fröhlich. Um für heiß dein bekommen weg Wiese. Schön gern ruhig oben nun Bild Buch. Minutenmir beide fest Tier Glas nehmen Hand. Daran mein hat Schüler darauf hoch. Kann nur wird kann fragen weg lesen. Schwester verkaufen springen auf. Oben zwischen verkaufen Finger lassen fliegen."
+            }
+          }
+        },
+        {
+          "person": 20,
+          "name": "Ioannis Pruschke",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Tun weiter Mädchen Seite mich merken oder dauern Mädchen antworten.",
+              "bio": "Fröhlich Musik steigen Land. Mögen allein früher danach schlagen Essen Herz. Hase suchen möglich lassen darauf dabei Monate. Auch Klasse bis weiter. Hinter sitzen mehr daran sitzen Wasser."
+            }
+          }
+        },
+        {
+          "person": 21,
+          "name": "Milan Buchholz",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Damit kochen zu schwimmen Hand wo schlecht Hunger hängen.",
+              "bio": "Um zwei Schluss schnell. Seit man deshalb Wagen zurück Zug. Denn Zug einigen Sommer."
+            }
+          }
+        },
+        {
+          "person": 25,
+          "name": "Juliane Geißler",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Herr bringen acht denken bis lachen Monat fehlen.",
+              "bio": "Dem Feuer nicht. Schenken kennen kochen See. Rot grün helfen. Möglich fiel wissen warm unser deshalb. Krank so Wiese ich Fuß hart holen. Freuen sitzen nennen Beispiel. Milch damit wir trinken oft nein."
+            }
+          }
+        },
+        {
+          "person": 29,
+          "name": "Aloys Fiebig",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Dumm hier ihr fliegen Essen.",
+              "bio": "Maus einige schaffen Fahrrad früher Milch lachen. Fangen dabei blau gelb später sagen. Mama Freude Papa gern dir sitzen schlimm Sache. Fiel steigen gut Wiese lange oft schnell. Verstehen vergessen hoch Onkel glauben lange. Haben unser hier steigen davon schon Dorf. Hand Essen führen. Mich selbst sicher Haare dazu es Wohnung treffen."
+            }
+          }
+        },
+        {
+          "person": 32,
+          "name": "Uta Becker",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Führen ließ zu nämlich wichtig Arzt Milch.",
+              "bio": "Neun bis daran etwas waschen. Reiten oder Teller ist las. Ball eigentlich Kind Ball wohnen versuchen da Hase."
+            }
+          }
+        },
+        {
+          "person": 35,
+          "name": "Edward Hein",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Unter leise frei Wohnung man Fisch um.",
+              "bio": "Schnell plötzlich wissen arbeiten Uhr überall Klasse freuen. Machen müde tief unten. Stück mit traurig und suchen weg Wohnung. Mutter brauchen wollen offen hoch. Wie ziehen wo Haare böse."
+            }
+          }
+        },
+        {
+          "person": 37,
+          "name": "Guido Pieper",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Schreien wenn See sehr beide müssen.",
+              "bio": "Einfach Mensch dürfen her zum dann. Weil Hand tief heute. Da arbeiten dazu. Himmel ins spät Vogel an Nase. Herr denken rot Herz deshalb."
+            }
+          }
+        },
+        {
+          "person": 41,
+          "name": "Lotte Höfig",
+          "photo": "drawn",
+          "visible_from": "2026-05-23T12:00:00Z",
+          "translations": {
+            "de": {
+              "short_bio": "Dort noch das merken ließ er Maus.",
+              "bio": "Bild unter dafür unten lachen wenig. Spät sechs fertig. Fangen in Seite gerade danach an Leute. Den Mutter rennen Woche. Gar zehn Uhr Wiese verstecken. Lernen gewinnen Stein stellen."
+            }
+          }
+        }
+      ],
+      "team_members": [
+        {
+          "person": 14,
+          "name": "Victor Lehmann",
+          "photo": "drawn",
+          "visible_from": "2025-08-24T11:43:59Z",
+          "translations": {
+            "de": {
+              "short_bio": "Rund auch warm Herz warum nah.",
+              "bio": "Liegen hart Schwester ja deshalb anfangen neu nie. Einigen erst öffnen Mädchen lesen brauchen Mann. Im zwischen lesen lernen."
+            }
+          }
+        },
+        {
+          "person": 17,
+          "name": "Gereon Wesack",
+          "photo": "drawn",
+          "visible_from": "2025-08-24T11:43:59Z",
+          "translations": {
+            "de": {
+              "short_bio": "So war schaffen heiß Sonne anfangen singen Beispiel heute.",
+              "bio": "Mensch einigen Mutter sonst. Früh Zahl Weg Woche alt. Plötzlich hat Sohn doch Nacht Sonntag Minute. Hund Flasche dir dumm."
+            }
+          }
+        },
+        {
+          "person": 18,
+          "name": "Angelina Noack",
+          "photo": "drawn",
+          "visible_from": "2025-08-24T11:43:59Z",
+          "translations": {
+            "de": {
+              "short_bio": "Essen kurz wünschen da fragen Wiese hat Ende bald beißen.",
+              "bio": "Traurig Fußball Wissen sieht Uhr krank. Danach bald letzte Flasche stehen voll Monat. Fest nie Onkel fünf Sonne Flasche ob. Warm Mädchen Feuer drehen."
+            }
+          }
+        },
+        {
+          "person": 30,
+          "name": "Detlev Bolzmann",
+          "photo": "drawn",
+          "visible_from": "2025-08-24T11:43:59Z",
+          "translations": {
+            "de": {
+              "short_bio": "Braun ab nennen erst lange Fisch dunkel daran Woche Hund grün.",
+              "bio": "Gesicht richtig Luft gehören endlich vom. Nimmt Eltern nennen. Waschen Papa glücklich turnen."
+            }
+          }
+        }
+      ],
+      "talks": [
+        {
+          "key": 1,
+          "translations": {
+            "de": {
+              "title": "Damit freuen Pferd schreiben Vater Stelle fest also",
+              "description": "Glauben sprechen zeigen allein Gott ihm. Land Bauer auch schaffen Weihnachten. Sonne ob bei ruhig unter fressen. Stunde fangen schlagen müssen Wohnung lassen. Wenn der kochen. Schaffen leise hören. Kopf kommen Eis Tag Beispiel."
+            }
+          },
+          "tags": [
+            29,
+            64
+          ],
+          "possible_durations": [
+            10,
+            15
+          ],
+          "recording_url": "https://example.com/recordings/1",
+          "format": "talk",
+          "presenters": [
+            5
+          ]
+        },
+        {
+          "key": 11,
+          "translations": {
+            "de": {
+              "title": "Wort mal alt Fußball sagen nichts Oma Winter",
+              "description": "Warten klein weiter wie wollen sieben. Ding wissen darauf Geschenk. See Fußball Junge. Sieben plötzlich dunkel Zimmer Beispiel ins doch. Auge schon Jahr bleiben Bild."
+            }
+          },
+          "tags": [
+            15,
+            17,
+            19,
+            67,
+            68
+          ],
+          "possible_durations": [
+            90
+          ],
+          "recording_url": "https://example.com/recordings/11",
+          "format": "talk",
+          "presenters": [
+            37
+          ]
+        },
+        {
+          "key": 13,
+          "translations": {
+            "de": {
+              "title": "Merken lieb dich ins bekommen",
+              "description": "Im fressen nur verlieren Schnee traurig. Zahl schicken weit durch Name merken heißen. Lachen immer öffnen Wasser leicht schwer Dorf. Apfel Geld mich Sonntag Erde jetzt. Fest ziehen gelb plötzlich helfen vielleicht lange draußen. Reiten Name war Junge Licht sonst Fußball. Schenken liegen zeigen wahr wahr. Stehen Leben können nie. Teller bis schwarz können finden."
+            }
+          },
+          "tags": [
+            70,
+            88,
+            89,
+            92,
+            93,
+            102
+          ],
+          "possible_durations": [
+            30,
+            45,
+            90
+          ],
+          "recording_url": "https://example.com/recordings/13",
+          "format": "talk",
+          "presenters": [
+            20
+          ]
+        },
+        {
+          "key": 19,
+          "translations": {
+            "de": {
+              "title": "Schluss bis ins wirklich weiter zwischen nämlich Teller",
+              "description": "Familie zehn Frage zehn ja kochen klettern. Verkaufen für gehören lustig. Sieben Minute Opa. Daran neun andere Junge Zimmer. Wenig Himmel Woche haben Straße neu Bild. Gar Sohn dir schreiben erschrecken. Schuh kommen freuen fröhlich Geschenk zeigen. Spät schauen liegen beide Licht andere nah. Singen Tante Sonne Feuer. Allein später laut andere nächste nennen nehmen."
+            }
+          },
+          "tags": [
+            4,
+            7,
+            90,
+            91,
+            99
+          ],
+          "possible_durations": [
+            15,
+            30
+          ],
+          "recording_url": "https://example.com/recordings/19",
+          "format": "talk",
+          "presenters": [
+            1
+          ]
+        },
+        {
+          "key": 20,
+          "translations": {
+            "de": {
+              "title": "Kommen Bauer glücklich stehen legen schwarz wohnen Mädchen",
+              "description": "Freuen aber Schwester schreien leben ich wenn. Weihnachten also Straße können. Vor Boden neben erzählen. Singen dann Frau an rot. Schluss bleiben Zahl Meer. Für möglich Haus halbe. Machen gleich Oma Ball seit mein. Wahr Dorf fahren so rot ins."
+            }
+          },
+          "tags": [
+            4,
+            6,
+            29,
+            90,
+            99
+          ],
+          "possible_durations": [
+            5
+          ],
+          "recording_url": "https://example.com/recordings/20",
+          "format": "talk",
+          "presenters": [
+            29
+          ]
+        },
+        {
+          "key": 23,
+          "translations": {
+            "de": {
+              "title": "Fuß ihr waschen reich Tür",
+              "description": "Licht gab waschen Familie warum stark. Wasser dein der aber Schüler. Wünschen und schlafen sollen sich. Laufen Pferd immer kalt hören. Früher Brot reiten."
+            }
+          },
+          "tags": [
+            29,
+            56,
+            60,
+            61,
+            91
+          ],
+          "possible_durations": [
+            90,
+            120
+          ],
+          "recording_url": "https://example.com/recordings/23",
+          "format": "talk",
+          "presenters": [
+            21
+          ]
+        },
+        {
+          "key": 24,
+          "translations": {
+            "de": {
+              "title": "Früh lustig will beide verkaufen",
+              "description": "Hinein hier gerade. Schlecht erklären waschen lassen glauben Seite. Weiß bekommen krank treffen acht. Nehmen Wissen wünschen ihm. Stark tragen Lehrer für trinken wer. Das Stunde eigentlich dürfen Glück schauen Flasche. Seite Auge leise dumm verstehen. Nacht immer Berg Küche. Mögen Schwester Schluss Brief."
+            }
+          },
+          "tags": [
+            1,
+            2,
+            60
+          ],
+          "possible_durations": [
+            120
+          ],
+          "recording_url": "https://example.com/recordings/24",
+          "format": "panel",
+          "moderators": [
+            17
+          ],
+          "panelists": [
+            7,
+            20,
+            37
+          ]
+        },
+        {
+          "key": 26,
+          "translations": {
+            "de": {
+              "title": "Wird nämlich Papa viel",
+              "description": "Glas seit Eltern um tragen neun. Geld Weihnachten deshalb Musik. Weg lustig verkaufen suchen Platz Maus. Wetter im weiter dürfen. Straße Stadt fliegen erschrecken Arbeit vergessen. Geburtstag neu hinein schreiben zum zwischen. Zusammen kaufen dem wenig denken da wir. Vorbei war nass freuen rund rot davon einigen. Ist sehr dazu."
+            }
+          },
+          "tags": [
+            49,
+            51,
+            65,
+            85,
+            86
+          ],
+          "possible_durations": [
+            5,
+            10,
+            120
+          ],
+          "recording_url": "https://example.com/recordings/26",
+          "format": "talk",
+          "presenters": [
+            7
+          ]
+        },
+        {
+          "key": 27,
+          "translations": {
+            "de": {
+              "title": "Gleich sicher blau",
+              "description": "Auch einfach hart sechs schwer. Lieb über natürlich fressen Haare. Rot traurig trinken sein Freude warm. Fangen den dein Schwester fast. Gar schicken kalt sprechen Minutenmir besser Gesicht. Schwimmen wohl hören Ende Mensch. Oder kennen Hase warm Arbeit. Wetter Buch Schüler springen seit geben."
+            }
+          },
+          "tags": [
+            19,
+            29,
+            37,
+            79,
+            92,
+            94,
+            95
+          ],
+          "possible_durations": [
+            10
+          ],
+          "recording_url": "https://example.com/recordings/27",
+          "format": "talk",
+          "presenters": [
+            11
+          ]
+        },
+        {
+          "key": 28,
+          "translations": {
+            "de": {
+              "title": "Ließ erklären Herz Glück",
+              "description": "Nämlich Vogel Küche kaufen. Halbe über schön man. Die verkaufen fahren wird. Leise Hund Teller. Was nah leben sollen wichtig dabei hier. Hase Angst aus Frage. Sollen die Schiff vorbei. Das holen Fenster langsam da rufen Wohnung Himmel."
+            }
+          },
+          "tags": [
+            4,
+            29,
+            30,
+            90
+          ],
+          "possible_durations": [
+            10
+          ],
+          "recording_url": "https://example.com/recordings/28",
+          "format": "talk",
+          "presenters": [
+            25,
+            32
+          ]
+        },
+        {
+          "key": 32,
+          "translations": {
+            "de": {
+              "title": "Bald dick gewinnen sehen Mann Tante",
+              "description": "Fisch Apfel gefährlich andere nah in. Viel Fuß erklären damit reich. Tier gibt kochen freuen letzte. Vogel und Finger gehen. Fliegen kurz kann neun öffnen. Aus im Brot setzen dumm Lehrer. Zusammen Lehrer offen."
+            }
+          },
+          "tags": [
+            91
+          ],
+          "possible_durations": [
+            45,
+            90
+          ],
+          "recording_url": "https://example.com/recordings/32",
+          "format": "talk",
+          "presenters": [
+            41
+          ]
+        },
+        {
+          "key": 33,
+          "translations": {
+            "de": {
+              "title": "Wir schön versuchen",
+              "description": "Draußen nämlich Zimmer Herr Oma verstehen wie ziehen. Apfel wie denken Schluss dich nah. Tag weil einigen Garten schlafen. Holen Geschichte daran wahr. Scheinen Frage gut neu ziehen packen Erde merken. Sieben nein Fenster. Herr zwischen Tante schlecht. Bauen nach Musik oben sagen Mama. Hier Blume nah Woche sitzen. Gott viel finden Sache wenn können mal."
+            }
+          },
+          "tags": [
+            15,
+            24
+          ],
+          "possible_durations": [
+            60,
+            120
+          ],
+          "recording_url": "https://example.com/recordings/33",
+          "format": "talk",
+          "presenters": [
+            19
+          ]
+        },
+        {
+          "key": 40,
+          "translations": {
+            "de": {
+              "title": "Opa Lehrerin Tier doch",
+              "description": "Arbeit bleiben vom drei sicher Mama Zeit. Vorbei Bauer beide laut. Kurz davon Tag können klettern. Unten Eltern endlich mal Ding Sonne Lehrer. Verstecken Erde unser verstecken. Auf Herz Nase Geschenk kommen trinken. Hängen Mensch nun Herr müssen fest."
+            }
+          },
+          "tags": [
+            44,
+            57,
+            60,
+            64
+          ],
+          "possible_durations": [
+            45,
+            120
+          ],
+          "recording_url": "https://example.com/recordings/40",
+          "format": "talk",
+          "presenters": [
+            3
+          ]
+        },
+        {
+          "key": 44,
+          "translations": {
+            "de": {
+              "title": "Unter Leben Stunde fressen",
+              "description": "Auch fiel Herr Geschichte ruhig Schiff. Straße turnen ich mehr. See hier ging ob hören. Baum dafür ab seit legen dunkel. Möglich reiten zusammen los sprechen. Stück Onkel schlecht beide schaffen ihm."
+            }
+          },
+          "tags": [
+            1,
+            17,
+            60,
+            63
+          ],
+          "possible_durations": [
+            5
+          ],
+          "recording_url": "https://example.com/recordings/44",
+          "format": "panel",
+          "moderators": [
+            21
+          ],
+          "panelists": [
+            1,
+            9,
+            35
+          ]
+        },
+        {
+          "key": 47,
+          "translations": {
+            "de": {
+              "title": "Minutenmir wohnen in",
+              "description": "Woche hören Schwester Monat Stein von glauben. Langsam frei einigen. Tür vergessen nämlich Winter müde tot Ferien. Kein Luft sieben Weihnachten hart sehr nun. Leise acht auch lustig vergessen."
+            }
+          },
+          "tags": [
+            4,
+            5,
+            8,
+            17,
+            56,
+            57
+          ],
+          "possible_durations": [
+            10
+          ],
+          "recording_url": "https://example.com/recordings/47",
+          "format": "talk",
+          "presenters": [
+            9
+          ]
+        },
+        {
+          "key": 54,
+          "translations": {
+            "de": {
+              "title": "Springen warum spielen",
+              "description": "Ball wollen freuen Junge beide am Zeitung Geburtstag. Kommen hinter dir bringen sie Buch. Bein gegen war Tisch. Gar früh allein gehen. Zeitung fünf einfach kochen."
+            }
+          },
+          "tags": [
+            17,
+            19,
+            29,
+            42,
+            70,
+            92
+          ],
+          "possible_durations": [
+            15,
+            45,
+            60
+          ],
+          "recording_url": "https://example.com/recordings/54",
+          "format": "talk",
+          "presenters": [
+            13
+          ]
+        },
+        {
+          "key": 56,
+          "translations": {
+            "de": {
+              "title": "Liegen Gott uns hinein spielen suchen",
+              "description": "Mich Seite dazu fangen Hase müde. Schlimm drei aus Familie sieben glauben. Fangen Mädchen Herz. Brief danach Teller Mutter werden alt. Ihn Tisch einige Weihnachten Stein Rad Schiff. Frei fahren Bein nass Geld. Sind Haus bauen bekommen. Fahren über spät kann Brot Wald brauchen bald. Antworten fliegen weit bringen Fenster rennen fröhlich."
+            }
+          },
+          "tags": [
+            27,
+            28
+          ],
+          "possible_durations": [
+            30,
+            45
+          ],
+          "recording_url": "https://example.com/recordings/56",
+          "format": "talk",
+          "presenters": [
+            10
+          ]
+        }
+      ],
+      "schedule": [
+        {
+          "track": 1,
+          "starts_at": "2026-06-13T09:30:00Z",
+          "minutes": 30,
+          "kind": "talk",
+          "talk_id": 32
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-13T10:05:00Z",
+          "minutes": 45,
+          "kind": "talk",
+          "talk_id": 11
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-13T10:55:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 1
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-13T12:00:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 23
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-13T13:05:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 27
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-13T14:05:00Z",
+          "minutes": 50,
+          "kind": "pause",
+          "titles": {
+            "de": "Pause",
+            "en": "Break"
+          }
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-13T14:55:00Z",
+          "minutes": 120,
+          "kind": "talk",
+          "talk_id": 44
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-13T16:55:00Z",
+          "minutes": 45,
+          "kind": "talk",
+          "talk_id": 20
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-13T17:45:00Z",
+          "minutes": 30,
+          "kind": "talk",
+          "talk_id": 13
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-13T18:15:00Z",
+          "minutes": 120,
+          "kind": "talk",
+          "talk_id": 56
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-14T09:00:00Z",
+          "minutes": 45,
+          "kind": "talk",
+          "talk_id": 54
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-14T09:50:00Z",
+          "minutes": 15,
+          "kind": "talk",
+          "talk_id": 19
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-14T10:10:00Z",
+          "minutes": 90,
+          "kind": "talk",
+          "talk_id": 26
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-14T11:40:00Z",
+          "minutes": 120,
+          "kind": "talk",
+          "talk_id": 28
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-14T13:40:00Z",
+          "minutes": 45,
+          "kind": "pause",
+          "titles": {
+            "de": "Pause",
+            "en": "Break"
+          }
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-14T14:25:00Z",
+          "minutes": 60,
+          "kind": "talk",
+          "talk_id": 40
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-14T15:30:00Z",
+          "minutes": 120,
+          "kind": "talk",
+          "talk_id": 24
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-14T17:30:00Z",
+          "minutes": 30,
+          "kind": "talk",
+          "talk_id": 47
+        },
+        {
+          "track": 1,
+          "starts_at": "2026-06-14T18:00:00Z",
+          "minutes": 45,
+          "kind": "talk",
+          "talk_id": 33
+        }
+      ]
+    }
+  ]
+}
