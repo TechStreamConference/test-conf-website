@@ -36,6 +36,7 @@ from backend.models.tables import EventTranslationFields
 from backend.models.tables import GlobalKey
 from backend.models.tables import GlobalValueFields
 from backend.models.tables import GlobalValueTranslationFields
+from backend.models.tables import ScheduleEntryKind
 from backend.models.tables import SocialLinkFields
 from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
@@ -49,6 +50,10 @@ from backend.models.tables import User
 from backend.revisions import RevisionContent
 from backend.revisions import add_identity
 from backend.revisions import add_revision
+from backend.schedules import PauseBlock
+from backend.schedules import ScheduleEntry
+from backend.schedules import TalkEntry
+from backend.schedules import add_schedule_revision
 from backend.seed.content import seed_translated_content
 from backend.seed.content import static_page_translations
 from backend.seed.files import MADE_UP_TRAILER
@@ -125,6 +130,10 @@ _TALK_DURATIONS = (15, 30, 45, 60, 90)
 
 _MIN_SPEAKERS_FOR_TALKS = 2
 
+# In UTC, as the time since midnight.
+_FIRST_TALK_TIME = timedelta(hours=8)
+_SHORT_BREAK = timedelta(minutes=10)
+
 
 async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
     rng: Final = random.Random(seed)
@@ -138,7 +147,7 @@ async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
     link_type_ids: Final = await seed_social_link_types(session)
     people: Final = await _seed_people(session, num_users, link_type_ids, rng=rng, faker=fakers_by_language["de"])
     tag_ids: Final = await _seed_tags(session)
-    duration_ids: Final = await _seed_talk_durations(session)
+    durations: Final = await _seed_talk_durations(session)
     events: Final = await _seed_events_data(
         session,
         rng=rng,
@@ -156,15 +165,16 @@ async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
             rng=rng,
             fakers_by_language=event_fakers,
         )
-        await _seed_talks(
+        talks = await _seed_talks(
             session,
             event_id,
             speaker_ids,
             tag_ids,
-            duration_ids,
+            durations,
             rng=rng,
             fakers_by_language=event_fakers,
         )
+        await _seed_schedule(session, event_id, start_date, talks)
 
     await session.commit()
 
@@ -185,12 +195,12 @@ async def _seed_tags(session: AsyncSession) -> list[int]:
     return tag_ids
 
 
-async def _seed_talk_durations(session: AsyncSession) -> list[int]:
-    """Returns the IDs of the durations."""
-    duration_ids: Final[list[int]] = []
+async def _seed_talk_durations(session: AsyncSession) -> dict[int, int]:
+    """Returns the minutes of the durations by their ID."""
+    durations: Final[dict[int, int]] = {}
     for minutes in _TALK_DURATIONS:
         duration_id = await add_identity(session, TALK_DURATION, minutes=minutes)
-        duration_ids.append(duration_id)
+        durations[duration_id] = minutes
         _ = await add_revision(
             session,
             TALK_DURATION,
@@ -200,7 +210,14 @@ async def _seed_talk_durations(session: AsyncSession) -> list[int]:
             created_by=None,
             content=RevisionContent(fields=TalkDurationFields()),
         )
-    return duration_ids
+    return durations
+
+
+@final
+class _SeededTalk(NamedTuple):
+    talk_id: int
+    # One of the possible durations.
+    minutes: int
 
 
 async def _seed_talks(
@@ -208,14 +225,17 @@ async def _seed_talks(
     event_id: int,
     speaker_ids: list[int],
     tag_ids: list[int],
-    duration_ids: list[int],
+    durations: dict[int, int],
     *,
     rng: random.Random,
     fakers_by_language: dict[ContentLanguageTag, Faker],
-) -> None:
-    """Adds a talk for each speaker, one talk with two presenters, one that waits for approval, and a panel."""
+) -> list[_SeededTalk]:
+    """Adds a talk for each speaker, one talk with two presenters, one that waits for approval, and a panel. Returns the
+    approved ones.
+    """
+    talks: Final[list[_SeededTalk]] = []
     if len(speaker_ids) < _MIN_SPEAKERS_FOR_TALKS:
-        return
+        return talks
 
     def texts() -> dict[ContentLanguageTag, TalkTranslationFields]:
         return {
@@ -230,33 +250,76 @@ async def _seed_talks(
         return frozenset(rng.sample(ids, rng.randint(1, 3)))
 
     for index, presenters in enumerate([*([speaker_id] for speaker_id in speaker_ids), speaker_ids[:2]]):
-        _ = await add_talk(
+        duration_ids = random_ids(list(durations))
+        is_waiting = index == 1
+        talk_id = await add_talk(
             session,
             event_id,
             Talk(
                 translations=texts(),
                 notes=fakers_by_language["de"].sentence() if index % 2 == 0 else None,
                 tag_ids=random_ids(tag_ids),
-                duration_ids=random_ids(duration_ids),
+                duration_ids=duration_ids,
                 presenters=presenters,
             ),
-            state=RevisionState.PENDING if index == 1 else RevisionState.APPROVED,
+            state=RevisionState.PENDING if is_waiting else RevisionState.APPROVED,
             created_by=None,
         )
-    _ = await add_talk(
+        if not is_waiting:
+            talks.append(_SeededTalk(talk_id, durations[min(duration_ids)]))
+    panel_duration_ids: Final = random_ids(list(durations))
+    panel_id: Final = await add_talk(
         session,
         event_id,
         Panel(
             translations=texts(),
             notes=None,
             tag_ids=random_ids(tag_ids),
-            duration_ids=random_ids(duration_ids),
+            duration_ids=panel_duration_ids,
             moderators=speaker_ids[:1],
             panelists=speaker_ids[1:],
         ),
         state=RevisionState.APPROVED,
         created_by=None,
     )
+    talks.append(_SeededTalk(panel_id, durations[min(panel_duration_ids)]))
+    return talks
+
+
+async def _seed_schedule(session: AsyncSession, event_id: int, start_date: date, talks: list[_SeededTalk]) -> None:
+    """Publishes a schedule with a pause after the second talk, and with the last talk as an extra video. Then adds a
+    draft without any entries.
+    """
+    if not talks:
+        return
+    entries: Final[list[ScheduleEntry]] = []
+    starts_at = _date_to_datetime(start_date) + _FIRST_TALK_TIME
+    for index, talk in enumerate(talks):
+        entries.append(
+            TalkEntry(
+                kind=ScheduleEntryKind.EXTRA_VIDEO if index == len(talks) - 1 else ScheduleEntryKind.TALK,
+                talk_id=talk.talk_id,
+                track=1,
+                starts_at=starts_at,
+                minutes=talk.minutes,
+            ),
+        )
+        starts_at = entries[-1].ends_at + _SHORT_BREAK
+        if index == 1:
+            entries.append(
+                PauseBlock(
+                    track=1,
+                    starts_at=starts_at,
+                    minutes=60,
+                    titles={"de": "Mittagspause", "en": "Lunch Break"},
+                ),
+            )
+            starts_at = entries[-1].ends_at
+    for state, action, content in [
+        (RevisionState.PUBLISHED, RevisionAction.CREATED, entries),
+        (RevisionState.DRAFT, RevisionAction.EDITED, []),
+    ]:
+        _ = await add_schedule_revision(session, event_id, content, state=state, action=action, created_by=None)
 
 
 @final

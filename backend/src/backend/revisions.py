@@ -168,7 +168,10 @@ def _require_complete(entity: VersionedEntity, snapshot: _Snapshot) -> None:
     _require_values(None, entity.required_fields, snapshot.values)
     for name, child in entity.children.items():
         rows = snapshot.children[name]
-        missing_keys = child.required_keys - rows.keys()
+        required_keys = child.required_keys
+        if child.find_required_keys is not None:
+            required_keys |= child.find_required_keys(snapshot.children)
+        missing_keys = required_keys - rows.keys()
         if missing_keys or (child.requires_rows and not rows):
             raise MissingChildRowsError(name, missing_keys)
         for values in rows.values():

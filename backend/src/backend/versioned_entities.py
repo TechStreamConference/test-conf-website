@@ -5,7 +5,9 @@ trigger that keeps revisions append-only, the default view, the history view and
 import re
 import types
 import typing
+from collections.abc import Callable
 from collections.abc import Iterable
+from collections.abc import Mapping
 from collections.abc import Sequence
 from datetime import date
 from enum import Enum
@@ -103,6 +105,10 @@ class EnumIdentity(NamedTuple):
 type _Identity = GeneratedIdentity | ExternalIdentity | EnumIdentity
 
 
+# The values of all columns of the rows of a child table, by the values of their `key` columns.
+type ChildRows = Mapping[tuple[object, ...], Mapping[str, object]]
+
+
 @final
 class ChildTable(NamedTuple):
     """A table `<entity name>_<name>_revisions` whose rows belong to one revision, such as translations. Its primary key
@@ -123,6 +129,9 @@ class ChildTable(NamedTuple):
     required_fields: frozenset[str] = frozenset()
     # Whether every public revision needs at least one row.
     requires_rows: bool = False
+    # Further rows that a public revision must have, if they depend on the other content of the revision. Gets the rows
+    # of all child tables by the name of the table, and returns the values of the `key` columns.
+    find_required_keys: Callable[[Mapping[str, ChildRows]], frozenset[tuple[object, ...]]] | None = None
 
 
 # A generated identity table without a natural key.

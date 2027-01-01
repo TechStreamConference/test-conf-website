@@ -199,7 +199,7 @@ Shared code (`backend.revisions.add_revision`) writes the revisions of every ent
 Besides the fields and the workflow, a definition can:
 
 - use an existing table or an enum as the identity (section 2), or set the natural key and the fixed columns of the generated identity table,
-- define child tables, such as translations, and the rows that they must have in a public revision (`required_keys`),
+- define child tables, such as translations, and the rows that they must have in a public revision (`required_keys`). Rows can also be required only for certain content, such as the titles of pause blocks (`find_required_keys`),
 - name the fields that must not be empty in a public revision (`required_fields`), for the entity itself and for its child tables,
 - add constraints and columns that only this entity needs, such as `change_id` (section 7).
 
