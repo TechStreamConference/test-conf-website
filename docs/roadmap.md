@@ -105,7 +105,7 @@ No integration branch needed.
 Simple forms to edit all data, so that nobody has to change the database directly.
 
 - [ ] 3.1 Forms generated from the entity definitions (L)
-- [ ] 3.2 Same validation and permission checks as the rest of the backend (M)
+- [ ] 3.2 Same validation and permission checks as the rest of the backend (L)
 - [ ] 3.3 Forms for other data, such as users (M)
 - [ ] 3.4 File upload (M)
 - [ ] 3.5 CI check: every table is editable or excluded on purpose (S)
