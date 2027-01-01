@@ -160,6 +160,26 @@ async def fetch_public_contributors(
     return responses
 
 
+async def fetch_withdrawn_speaker_ids(session: AsyncSession, event_id: int) -> frozenset[int]:
+    """The IDs of the speakers of an event who were removed from it or banned. Their talks don't wait for them, in
+    contrast to speakers who are not public yet.
+    """
+    is_banned: Final = _IDENTITIES.c.user_id.in_(sa.select(PARTICIPATION_BAN.default_view.c.user_id))
+    was_removed: Final = _IDENTITIES.c.id.in_(
+        sa.select(_HISTORY.c.event_contributor_id).where(_HISTORY.c.state == RevisionState.REMOVED),
+    )
+    # Someone who was removed can be approved again.
+    is_current: Final = _IDENTITIES.c.id.in_(sa.select(_CURRENT_ENTRIES.c.event_contributor_id))
+    contributor_ids: Final = await session.scalars(
+        sa.select(_IDENTITIES.c.id).where(
+            _IDENTITIES.c.event_id == event_id,
+            _IDENTITIES.c.kind == ContributorKind.SPEAKER,
+            sa.or_(is_banned, sa.and_(was_removed, ~is_current)),
+        ),
+    )
+    return frozenset(contributor_ids)
+
+
 async def _fetch_social_links(
     session: AsyncSession,
     contributor_ids: sa.Select[tuple[int]],

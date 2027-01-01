@@ -47,6 +47,7 @@ from backend.models.tables import TagTranslationFields
 from backend.models.tables import TalkDurationFields
 from backend.models.tables import TalkTranslationFields
 from backend.models.tables import User
+from backend.recordings import set_recording
 from backend.revisions import RevisionContent
 from backend.revisions import add_identity
 from backend.revisions import add_revision
@@ -66,6 +67,7 @@ from backend.seed.social_link_types import seed_social_link_types
 from backend.talks import Panel
 from backend.talks import Talk
 from backend.talks import add_talk
+from backend.utils import utc_now
 from backend.versioned_entities import VersionedEntity
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
@@ -175,6 +177,8 @@ async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
             fakers_by_language=event_fakers,
         )
         await _seed_schedule(session, event_id, start_date, talks)
+        if start_date < utc_now().date():
+            await _seed_recordings(session, talks)
 
     await session.commit()
 
@@ -284,6 +288,18 @@ async def _seed_talks(
     )
     talks.append(_SeededTalk(panel_id, durations[min(panel_duration_ids)]))
     return talks
+
+
+async def _seed_recordings(session: AsyncSession, talks: list[_SeededTalk]) -> None:
+    """Adds recordings to all talks except for the first one."""
+    for talk in talks[1:]:
+        _ = await set_recording(
+            session,
+            talk.talk_id,
+            f"https://example.com/recordings/{talk.talk_id}",
+            action=RevisionAction.CREATED,
+            created_by=None,
+        )
 
 
 async def _seed_schedule(session: AsyncSession, event_id: int, start_date: date, talks: list[_SeededTalk]) -> None:

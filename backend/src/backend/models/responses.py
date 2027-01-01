@@ -1,5 +1,6 @@
 from datetime import date
 from datetime import datetime
+from typing import Annotated
 from typing import Literal
 from typing import Optional
 from typing import final
@@ -14,6 +15,8 @@ from pydantic.alias_generators import to_camel
 from backend.locales import Bcp47Locale
 from backend.models.content_language_types import ContentLanguageTag
 from backend.models.dependency_status import DependencyStatus
+from backend.models.tables import ScheduleEntryKind
+from backend.models.tables import TalkFormat
 from backend.timezones import IanaTimezone
 
 # class name should include the api version since the typescript generator uses the same name.
@@ -170,7 +173,9 @@ class PrivacyPolicyNotFoundResponseV1(ApiResponseModel):
 
 @final
 class ImageVariantV1(ApiResponseModel):
-    url: str
+    """An image in one size."""
+
+    url: str = Field(description="The address of the WebP file. Its content never changes.")
     width: int = Field(description="The width in pixels.")
     height: int = Field(description="The height in pixels.")
 
@@ -195,9 +200,9 @@ class SupporterV1(ApiResponseModel):
     language_details: LanguageDetailsV1 = Field(
         description="The language of the alternative text and the copyright notice.",
     )
-    name: str
-    url: str
-    logo: ImageV1
+    name: str = Field(description="The name of the company or group.")
+    url: str = Field(description="The address of its website.")
+    logo: ImageV1 = Field(description="The logo for the light theme.")
     dark_logo: Optional[ImageV1] = Field(
         description="The logo for the dark theme. Without it, `logo` fits both themes.",
     )
@@ -207,11 +212,15 @@ class SupporterV1(ApiResponseModel):
 
 @final
 class SponsorsResponseV1(ApiResponseModel):
+    """The sponsors of an event."""
+
     sponsors: list[SupporterV1] = Field(description="The public sponsors in the order in which they are shown.")
 
 
 @final
 class MediaPartnersResponseV1(ApiResponseModel):
+    """The media partners of an event."""
+
     media_partners: list[SupporterV1] = Field(
         description="The public media partners in the order in which they are shown."
     )
@@ -241,10 +250,10 @@ class ContributorV1(ApiResponseModel):
 
     id: int = Field(description="Identifies this person at this event. The same person has another ID at other events.")
     language_details: LanguageDetailsV1 = Field(description="The language of the short bio and the bio.")
-    name: str
-    photo: ImageV1
-    short_bio: str
-    bio: str
+    name: str = Field(description="The name that the person chose for this event.")
+    photo: ImageV1 = Field(description="The photo that the person chose for this event.")
+    short_bio: str = Field(description="A short text about the person.")
+    bio: str = Field(description="A long text about the person.")
     social_links: list[SocialLinkV1] = Field(
         description=(
             "Sorted by the name of the type. They are the same at all events. There can be several links of the same "
@@ -255,11 +264,15 @@ class ContributorV1(ApiResponseModel):
 
 @final
 class SpeakersResponseV1(ApiResponseModel):
+    """The speakers of an event."""
+
     speakers: list[ContributorV1] = Field(description="The speakers who are public already, sorted by name.")
 
 
 @final
 class TeamMembersResponseV1(ApiResponseModel):
+    """The team members of an event."""
+
     team_members: list[ContributorV1] = Field(description="The team members who are public already, sorted by name.")
 
 
@@ -271,6 +284,100 @@ class SpeakerNotFoundResponseV1(ApiResponseModel):
 @final
 class TeamMemberNotFoundResponseV1(ApiResponseModel):
     detail: Literal["Team member not found."] = "Team member not found."
+
+
+@final
+class SpeakerSummaryV1(ApiResponseModel):
+    """The data of a speaker that belongs next to a talk."""
+
+    id: int = Field(description="The ID of the speaker, as in the list of the speakers of the event.")
+    name: str = Field(description="The name of the speaker.")
+    photo: ImageV1 = Field(description="The photo of the speaker.")
+
+
+@final
+class TagV1(ApiResponseModel):
+    """A topic of a talk."""
+
+    id: int = Field(description="The ID of the tag. It is the same in all languages.")
+    text: str = Field(description="The name of the topic.")
+    language_tag: ContentLanguageTag = Field(
+        description="The language of the text. It can differ from the language of the talk.",
+    )
+    light_color: str = Field(description="The color for the light theme, such as `#1d4ed8`.")
+    dark_color: str = Field(description="The color for the dark theme.")
+
+
+class _TalkBaseV1(ApiResponseModel):
+    id: int = Field(description="The ID of the talk.")
+    language_details: LanguageDetailsV1 = Field(description="The language of the title and the description.")
+    title: str = Field(description="The title of the talk.")
+    description: str = Field(description="The description of the talk.")
+    tags: list[TagV1] = Field(description="The topics of the talk in alphabetical order.")
+    recording_url: Optional[str] = Field(
+        description=(
+            "The video of the talk, if there is one. The link is public as soon as the talk is public and the link is "
+            + "entered, even before the talk or the premiere starts."
+        ),
+    )
+
+
+@final
+class TalkV1(_TalkBaseV1):
+    """A talk by one or more presenters."""
+
+    format: Literal[TalkFormat.TALK]
+    presenters: list[SpeakerSummaryV1] = Field(
+        description="Presenters who were removed from the event or banned are left out, so the list can be empty.",
+    )
+
+
+@final
+class PanelV1(_TalkBaseV1):
+    """A panel discussion."""
+
+    format: Literal[TalkFormat.PANEL]
+    moderators: list[SpeakerSummaryV1] = Field(description="Only those who are public already.")
+    panelists: list[SpeakerSummaryV1] = Field(description="Only those who are public already.")
+
+
+class _ScheduleEntryBaseV1(ApiResponseModel):
+    track: int = Field(description="Counts from 1. Entries on the same track never overlap.")
+    starts_at: datetime = Field(description="The time when the entry starts.")
+    minutes: int = Field(description="The length of the entry.")
+
+
+@final
+class ScheduledTalkV1(_ScheduleEntryBaseV1):
+    """A talk or a panel with its time."""
+
+    kind: Literal[ScheduleEntryKind.TALK, ScheduleEntryKind.EXTRA_VIDEO] = Field(
+        description="An extra video is not part of the live stream. It starts with its premiere.",
+    )
+    talk: Annotated[TalkV1 | PanelV1, Field(discriminator="format")]
+
+
+@final
+class PauseBlockV1(_ScheduleEntryBaseV1):
+    """A longer break. Short breaks between two entries are only gaps."""
+
+    kind: Literal[ScheduleEntryKind.PAUSE]
+    title: str = Field(description='The name of the break, such as "Lunch Break".')
+    language_tag: ContentLanguageTag = Field(description="The language of the title.")
+
+
+@final
+class ScheduleResponseV1(ApiResponseModel):
+    """The program of an event."""
+
+    entries: list[Annotated[ScheduledTalkV1 | PauseBlockV1, Field(discriminator="kind")]] = Field(
+        description="Sorted by their start and their track. Empty before the schedule of the event is public.",
+    )
+
+
+@final
+class TalkNotFoundResponseV1(ApiResponseModel):
+    detail: Literal["Talk not found."] = "Talk not found."
 
 
 @final
