@@ -174,6 +174,10 @@ backend-seed-prod:
 backend-seed-dev num-users="10" seed="12345":
     uv run --directory {{ backend_dir }} -m backend.seed.cli dev --num-users {{ num-users }} --seed {{ seed }}
 
+# Imports the exported data of the old website from the given directory into a database without any events. Only for development: on a server, the import has to run in the container, see `ops/deployment-setup.md`.
+backend-import-old-website directory:
+    uv run --directory {{ backend_dir }} -m backend.old_website.import_cli {{ quote(absolute_path(directory)) }}
+
 # Resets the database, runs migrations, and seeds the database with development data.
 backend-db-reset-dev num-users="10" seed="12345": db-reset backend-migrate (backend-seed-dev num-users seed)
 

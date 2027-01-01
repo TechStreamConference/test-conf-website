@@ -272,3 +272,24 @@ visibility setting.
       with every dependency listed as `"up"`
 - [ ] Merging a PR into `main` (while there is no integration branch) triggers the workflow and the running containers
       are updated automatically
+
+---
+
+## 8. Import of the old website's data
+
+The import runs once, by hand, after the migrations and the production seeder. The
+database must not have any events yet.
+
+Run it in the container of the backend. Only there, `FILES_DIRECTORY` points to the
+volume with the public files. If the command runs on the server itself, it fills the
+database, but the website doesn't find the images.
+
+```bash
+docker cp <export directory> backend-<env>:/tmp/old-website
+docker exec backend-<env> python -m backend.old_website.import_cli /tmp/old-website
+docker exec backend-<env> rm -r /tmp/old-website
+```
+
+Before it writes anything, the command prints the database and the directory for the
+files. The directory has to be `/var/lib/test-conf/files`. Production refuses
+anonymized data.

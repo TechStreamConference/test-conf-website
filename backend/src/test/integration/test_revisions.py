@@ -3,6 +3,8 @@
 import asyncio
 from collections.abc import AsyncGenerator
 from collections.abc import Generator
+from contextlib import AbstractContextManager
+from contextlib import nullcontext
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -461,6 +463,36 @@ async def test_only_public_revisions_have_to_be_complete(
     assert (await _add(engine, talk_id, _REMOVED)).added
     with pytest.raises(error, match=match):
         _ = await _add(engine, talk_id, _APPROVED)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("translation", "error"),
+    [
+        pytest.param(_translation("de", "Titel"), nullcontext(), id="allowed gap"),
+        pytest.param(_translation("en", "Title"), pytest.raises(MissingChildRowsError), id="other missing language"),
+        pytest.param(_translation("de", ""), pytest.raises(MissingValuesError), id="blank text"),
+    ],
+)
+async def test_only_the_allowed_rows_may_be_missing(
+    engine: AsyncEngine,
+    translation: ChildRow,
+    error: AbstractContextManager[object],
+) -> None:
+    talk_id: Final = await _new_talk(engine)
+
+    async with AsyncSession(engine) as session, session.begin():
+        with error:
+            _ = await add_revision(
+                session,
+                _TALK,
+                talk_id,
+                state=_APPROVED,
+                action=RevisionAction.CREATED,
+                created_by=None,
+                content=_content(translations=(translation,)),
+                allowed_gaps={"translation": frozenset({("en",)})},
+            )
 
 
 @pytest.mark.asyncio

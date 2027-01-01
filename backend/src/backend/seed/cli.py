@@ -10,6 +10,7 @@ from typing import final
 import typer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.config import DEVELOPMENT_DATA_ENVIRONMENTS
 from backend.config import SETTINGS
 from backend.database import ASYNC_SESSION_FACTORY
 from backend.seed.administrators import AdministratorLists
@@ -21,9 +22,6 @@ from backend.seed.dev import seed_dev
 from backend.seed.prod import seed_prod
 
 app: Final = typer.Typer(no_args_is_help=True)
-
-# The environments whose database may contain development data.
-_DEVELOPMENT_DATA_ENVIRONMENTS = frozenset({"dev", "staging"})
 
 
 @final
@@ -38,9 +36,9 @@ def run(
     num_users: int = 10,
     seed: int = 12345,
 ) -> None:
-    if environment is Environment.DEV and SETTINGS.environment not in _DEVELOPMENT_DATA_ENVIRONMENTS:
+    if environment is Environment.DEV and SETTINGS.environment not in DEVELOPMENT_DATA_ENVIRONMENTS:
         message: Final = (
-            f"The development data can only be added if `ENVIRONMENT` is {sorted(_DEVELOPMENT_DATA_ENVIRONMENTS)}, "
+            f"The development data can only be added if `ENVIRONMENT` is {sorted(DEVELOPMENT_DATA_ENVIRONMENTS)}, "
             + f"but it is `{SETTINGS.environment}`."
         )
         raise typer.BadParameter(message)

@@ -13,6 +13,8 @@ from backend.models.content_language_types import ContentLanguageTag
 from backend.models.tables import GLOBAL_VALUE
 from backend.models.tables import GlobalKey
 from backend.models.tables import StaticPageTranslationFields
+from backend.revisions import NO_GAPS
+from backend.revisions import AllowedGaps
 from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
 from backend.revisions import add_revision
@@ -48,6 +50,7 @@ async def seed_translated_content(
     translations: Mapping[ContentLanguageTag, BaseModel],
     columns: Mapping[str, object] = MappingProxyType({}),
     state: RevisionState = RevisionState.PUBLISHED,
+    allowed_gaps: AllowedGaps = NO_GAPS,
 ) -> None:
     """Adds the first revision of an entity whose only child table is `translation`. Raises a `RuntimeError` if
     the entity already has a revision, so that existing content is never overwritten.
@@ -62,6 +65,7 @@ async def seed_translated_content(
         state=state,
         action=RevisionAction.CREATED,
         created_by=None,
+        allowed_gaps=allowed_gaps,
         content=RevisionContent(
             fields=fields,
             columns=columns,
