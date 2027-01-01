@@ -56,7 +56,7 @@ The targets are calculated from the deadline. They are not estimates.
 - Speakers can copy an old profile. It needs no approval if nothing was changed.
 - Users get notifications on the website and by email. They can turn off the emails. Each email links to this setting.
 - Applicants are notified when we receive, accept or reject their application. Panel guests are notified too.
-- Admins can remove or block speakers, and change or cancel accepted talks.
+- Admins can remove or ban speakers, and change or cancel accepted talks.
 - Users can delete their account. Their talks stay online without personal data.
 - There is a privacy policy page.
 - Admins can upload all files, such as trailers, press kits and logos.
@@ -65,13 +65,13 @@ The targets are calculated from the deadline. They are not estimates.
 
 - We import accounts into ZITADEL.
 - We import only the current public data, not the history.
-- AI translates the old event texts, and we check them. Old profiles and talks stay in German.
+- AI translates the old event texts, and we check them. Old profiles and talks go live in German only. After that, admins translate them with the help of AI.
 - Old URLs do not have to work.
 - Staging only gets anonymized data.
 
 **Existing designs to update**
 
-- Roles document: add a public date per speaker. Copied profiles with changes need approval.
+- Roles document: add a public date per speaker and team member. Copied profiles with changes need approval.
 - Epic #477: new profiles and talks need both languages.
 
 ## Blocks
@@ -160,16 +160,18 @@ Normal pull request to `main`. Can start at any time, must be approved before bl
 ### 7. Administrator dashboard
 
 - [ ] 7.1 Create and edit events (M)
-- [ ] 7.2 Set the public date of each speaker (S)
+- [ ] 7.2 Set the public dates of speakers and team members (S)
 - [ ] 7.3 Plan time slots (L)
 - [ ] 7.4 Change, move or cancel accepted talks (M)
 - [ ] 7.5 Panel discussions and guests (M)
 - [ ] 7.6 Add team members and people without an account (M)
 - [ ] 7.7 Invite people without an account to register (M)
-- [ ] 7.8 Remove or block users, manage admins (M)
+- [ ] 7.8 Remove or ban users, manage admins (M)
 - [ ] 7.9 Edit global values, such as the footer text (S)
+- [ ] 7.10 Translate old profiles and talks into English, with the help of AI (M)
+- [ ] 7.11 Manage sponsors and media partners, with their public dates and order (M)
 
-Everything else, such as sponsors and tags, stays in the low-level administration for now.
+Everything else, such as tags, stays in the low-level administration for now.
 
 ### 8. Production deployment
 
