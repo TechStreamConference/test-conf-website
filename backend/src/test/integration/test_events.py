@@ -238,17 +238,25 @@ async def test_event_route_keeps_events_starting_on_the_same_day_apart(session: 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("publish_date", [None, datetime.now(UTC) + timedelta(days=1)], ids=["no date", "future date"])
-async def test_unpublished_events_are_hidden_everywhere(session: AsyncSession, publish_date: datetime | None) -> None:
+@pytest.mark.parametrize("hidden_month", [5, 7], ids=["before the public event", "after the public event"])
+async def test_unpublished_events_are_hidden_everywhere(
+    session: AsyncSession,
+    publish_date: datetime | None,
+    hidden_month: int,
+) -> None:
     hidden_id: Final = await add_identity(session, EVENT)
     public_id: Final = await add_identity(session, EVENT)
-    for event_id, month, date_ in [(hidden_id, 5, publish_date), (public_id, 6, datetime.now(UTC))]:
+    for event_id, month, date_, spotlight_age in [
+        (hidden_id, hidden_month, publish_date, timedelta(hours=1)),
+        (public_id, 6, datetime.now(UTC), timedelta(hours=2)),
+    ]:
         await insert_revision(
             session,
             EVENT,
             event_id,
             event_fields(date(_SAME_DAY_EVENTS_YEAR, month, 1), publish_date=date_).model_copy(
                 # The hidden event would win if the spotlight date were enough.
-                update={"frontpage_spotlight_date": datetime.now(UTC) - timedelta(hours=month)},
+                update={"frontpage_spotlight_date": datetime.now(UTC) - spotlight_age},
             ),
             {tag: event_translation(f"Event {event_id} ({tag})") for tag in ["de", "en"]},
         )
@@ -257,6 +265,7 @@ async def test_unpublished_events_are_hidden_everywhere(session: AsyncSession, p
     current: Final = httpx.get(f"{SETTINGS.backend_root_uri}/v1/event").raise_for_status()
     first: Final = httpx.get(f"{SETTINGS.backend_root_uri}/v1/event/{_SAME_DAY_EVENTS_YEAR}/1").raise_for_status()
     second: Final = httpx.get(f"{SETTINGS.backend_root_uri}/v1/event/{_SAME_DAY_EVENTS_YEAR}/2")
+    latest: Final = httpx.get(f"{SETTINGS.backend_root_uri}/v1/event/{_SAME_DAY_EVENTS_YEAR}/latest").raise_for_status()
     globals_: Final = GlobalsResponseV1.model_validate(
         httpx.get(f"{SETTINGS.backend_root_uri}/v1/globals", params={"language": "de"}).raise_for_status().json(),
     )
@@ -265,6 +274,7 @@ async def test_unpublished_events_are_hidden_everywhere(session: AsyncSession, p
     # A hidden event doesn't count for the numbers of the public ones.
     assert EventResponseV1.model_validate(first.json()).id == public_id
     assert second.status_code == 404
+    assert EventResponseV1.model_validate(latest.json()).id == public_id
     assert hidden_id not in {event.id for event in globals_.events}
     assert globals_.events[-1].id == public_id
     assert globals_.events[-1].title == f"Event {public_id} (de)"

@@ -200,22 +200,6 @@ export type EventResponseV1 = {
      * Call For Papers End
      */
     callForPapersEnd: string | null;
-    /**
-     * Sponsors Visible From
-     */
-    sponsorsVisibleFrom: string | null;
-    /**
-     * Media Partners Visible From
-     */
-    mediaPartnersVisibleFrom: string | null;
-    /**
-     * Team Members Visible From
-     */
-    teamMembersVisibleFrom: string | null;
-    /**
-     * Schedule Visible From
-     */
-    scheduleVisibleFrom: string | null;
 };
 
 /**

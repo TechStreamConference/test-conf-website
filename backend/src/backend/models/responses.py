@@ -176,10 +176,6 @@ class EventResponseV1(ApiResponseModel):
     youtube_channel_url: Optional[str]
     call_for_papers_start: Optional[datetime]
     call_for_papers_end: Optional[datetime]
-    sponsors_visible_from: Optional[datetime]
-    media_partners_visible_from: Optional[datetime]
-    team_members_visible_from: Optional[datetime]
-    schedule_visible_from: Optional[datetime]
 
 
 @final

@@ -30,9 +30,6 @@ def event_fields(start_date: date, *, publish_date: datetime | None = _PAST) -> 
         call_for_papers_start=None,
         call_for_papers_end=None,
         frontpage_spotlight_date=None,
-        sponsors_visible_from=None,
-        media_partners_visible_from=None,
-        team_members_visible_from=None,
         schedule_visible_from=None,
     )
 

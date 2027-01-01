@@ -121,8 +121,4 @@ def _event_response_v1(
         youtube_channel_url=fields.youtube_channel_url,
         call_for_papers_start=fields.call_for_papers_start,
         call_for_papers_end=fields.call_for_papers_end,
-        sponsors_visible_from=fields.sponsors_visible_from,
-        media_partners_visible_from=fields.media_partners_visible_from,
-        team_members_visible_from=fields.team_members_visible_from,
-        schedule_visible_from=fields.schedule_visible_from,
     )

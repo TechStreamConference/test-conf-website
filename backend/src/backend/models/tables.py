@@ -250,9 +250,6 @@ class EventFields(BaseModel):
     call_for_papers_start: AwareDatetime | None
     call_for_papers_end: AwareDatetime | None
     frontpage_spotlight_date: AwareDatetime | None
-    sponsors_visible_from: AwareDatetime | None
-    media_partners_visible_from: AwareDatetime | None
-    team_members_visible_from: AwareDatetime | None
     schedule_visible_from: AwareDatetime | None
 
 

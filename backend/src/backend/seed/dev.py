@@ -248,30 +248,6 @@ async def _seed_events_data(
             prefer_min_days=14,
             prefer_max_days=30,
         )
-        sponsors_visible = _optional_datetime_before(
-            rng,
-            start_date,
-            window_start=prev_end_date,
-            condition=rng.random() > 0.3,
-            prefer_min_days=60,
-            prefer_max_days=90,
-        )
-        media_partners_visible = _optional_datetime_before(
-            rng,
-            start_date,
-            window_start=prev_end_date,
-            condition=rng.random() > 0.5,
-            prefer_min_days=60,
-            prefer_max_days=90,
-        )
-        team_members_visible = _optional_datetime_before(
-            rng,
-            start_date,
-            window_start=prev_end_date,
-            condition=rng.random() > 0.5,
-            prefer_min_days=30,
-            prefer_max_days=60,
-        )
         schedule_visible = _optional_datetime_before(
             rng,
             start_date,
@@ -291,9 +267,6 @@ async def _seed_events_data(
             call_for_papers_start=call_for_papers_start_datetime,
             call_for_papers_end=call_for_papers_end_datetime,
             frontpage_spotlight_date=spotlight,
-            sponsors_visible_from=sponsors_visible,
-            media_partners_visible_from=media_partners_visible,
-            team_members_visible_from=team_members_visible,
             schedule_visible_from=schedule_visible,
         )
         translations: dict[ContentLanguageTag, EventTranslationFields] = {}

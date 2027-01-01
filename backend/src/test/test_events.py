@@ -43,9 +43,6 @@ def _event(
             call_for_papers_start=None,
             call_for_papers_end=None,
             frontpage_spotlight_date=frontpage_spotlight_date,
-            sponsors_visible_from=None,
-            media_partners_visible_from=None,
-            team_members_visible_from=None,
             schedule_visible_from=None,
         ).model_dump(),
     }
@@ -157,7 +154,7 @@ async def test_event_returns_requested_numbered_event_and_translation() -> None:
 
 
 @pytest.mark.asyncio
-async def test_event_returns_before_processing_later_events() -> None:
+async def test_event_returns_first_of_several_events_in_a_year() -> None:
     first_event: Final = _event(1, date(2024, 5, 1))
     second_event: Final = _event(2, date(2024, 9, 1))
     session: Final = _session_with_rows([
