@@ -127,7 +127,7 @@ Three operations are kept apart:
 | Operation | Who | Effect |
 | --- | --- | --- |
 | Withdraw a pending change | The applicant | A new revision with the state `Draft` and the action `withdrawn`. A current entry stays as it is. |
-| Remove someone from an event | An admin | A new revision with the state `Removed`. The person loses that entry. They lose the role only if they have no other current entry of that kind. The same transaction also removes the public date. If they are approved again later, an admin has to set a new one. |
+| Remove someone from an event | An admin | A new revision with the state `Removed`. The person loses that entry. They lose the role only if they have no other current entry of that kind. Another entry of the same person, such as the one as a team member, stays. The same transaction also removes the public date of the entry. If they are approved again later, an admin has to set a new one. |
 | Ban someone from participating | An admin | A new participation ban revision (see below). It applies to all events and both kinds. |
 
 The other changes:
@@ -139,12 +139,14 @@ The other changes:
 | Edit | The applicant adds a new `Pending` revision with the changed content. This also replaces an earlier pending revision. It is allowed outside the call-for-papers window. A banned user can't edit. |
 | Approve | An admin adds an `Approved` revision that copies the pending one. Admins may approve their own entries. |
 | Reject | An admin adds a `Rejected` revision that copies the pending one. The applicant may apply again. |
-| Admin edit | An admin chooses for each change whether it is added as `Approved` or as `Pending`. |
-| Copy to another event | A speaker copies their current entry to another event. The new contributor gets an `Approved` revision 1 with `copied_from` set. Only possible while the call for papers of the target event is open, while the user is not banned, and if the target has neither a pending change nor a current entry. Team members cannot do this. An admin does it for them. |
+| Admin edit | An admin changes a current entry. The change is added as `Approved`, so it is public immediately if the entry is public. |
+| Copy to another event | A speaker copies their current entry to another event. If nothing was changed, the new contributor gets an `Approved` revision 1 with `copied_from` set. If the speaker changed something, revision 1 is `Pending`, and an admin has to approve it. Only possible while the call for papers of the target event is open, while the user is not banned, and if the target has neither a pending change nor a current entry. Team members cannot do this. An admin does it for them. |
 
 A call for papers is open only if its start and end are set and the current time lies between them. A missing date counts as closed.
 
-There is no separate restore. An admin brings an entry back by adding a new `Approved` revision. The content is checked like new content. So an imported profile or talk that exists only in German needs English texts before it can come back.
+There is no separate restore. An admin brings an entry back by adding a new `Approved` revision.
+
+Imported profiles and talks may exist only in German. Before somebody edits, copies or restores one of them, it needs English texts, like all new content. A copied profile with added English texts counts as changed, so it needs approval.
 
 ### Participation bans
 
@@ -168,7 +170,7 @@ Talks are the versioned entity `talk` with the workflow `REVIEW_AND_APPROVE`. A 
 
 - Only speakers can submit talks. A talk needs a current speaker entry for its event, and the submitter must not be banned.
 - Speakers can only submit talks of the format `talk`. Panels are created and edited only by admins, who may add them directly as `Approved`.
-- A talk is not public before all its presenters are public. Removed and banned presenters don't count, so removing or banning someone does not hide their talks. The talks are shown without the name of this person. If a removed or banned person comes back and their public date is not reached or not set, their talks are hidden again until that date.
+- A talk is not public before all its presenters are public. Removed and banned presenters don't count, so removing or banning someone does not hide their talks. The talks are shown without the name of this person. A person counts as removed until an admin approves them again. A new application alone changes nothing. If a removed or banned person comes back and their public date is not reached or not set, their talks are hidden again until that date.
 - An admin cancels a talk explicitly with a `Removed` revision. The talk disappears from the public schedule immediately.
 
 ### Formats and speaker roles
@@ -223,7 +225,7 @@ The talks module has one function that turns a revision and its speaker rows int
 
 ### Public visibility
 
-A current entry is not automatically public. Each speaker and team member has their own public date per event. Without a date, the entry is hidden. Entries of banned users are never public (section 4).
+A current entry is not automatically public. Each entry has its own public date. So somebody who is both a speaker and a team member at the same event has two dates. An entry is hidden without a date, before its date, and while the event itself is not public. Entries of banned users are never public (section 4).
 
 ## 5. Permissions
 

@@ -57,7 +57,7 @@ An admin can end the ban at any time. Then the person is visible again.
 
 Admins and owners can't be banned. Otherwise, they could end their own ban. An owner has to remove their admin rights first. A banned user can't become an admin.
 
-Removing a person is different: it affects only one event, and the person can apply again. The person is hidden only at this event. Their talks stay there, too, but without their name.
+Removing a person is different: it affects only one event, and the person can apply again. It removes the person either as a speaker or as a team member, and hides them only there. Their talks stay, but without their name.
 
 ### Admin data is stored separately
 
@@ -70,7 +70,7 @@ Sponsors and media partners don't need this, because their changes don't wait fo
 ### Languages
 
 - Translated: short bio, bio, talk texts, tags, titles of pause blocks, and the alternative text and copyright of sponsors and media partners. Names are not translated.
-- Everything new needs German and English. Imported data may have only German. Admins add the missing English texts of old profiles and talks after go-live, in the administrator dashboard (block 7). An old profile or talk that was removed can only be restored with English texts.
+- Everything new needs German and English. Imported data may have only German. Admins add the missing English texts of old profiles and talks after go-live, in the administrator dashboard (block 7). Before somebody edits, copies or restores an old profile or talk, it needs English texts, too.
 
 ### Tags and durations of talks
 
@@ -78,11 +78,11 @@ Every talk and panel needs at least one tag and one possible duration before it 
 
 An admin can always remove a tag or a possible duration. Talks that already use it keep it, and the public still sees a removed tag there. Nobody can choose it anymore for other talks.
 
-Two tags can't have the same text in the same language.
+Two tags can't have the same text in the same language. Upper and lower case don't matter. Removed tags don't count, but this is checked again when a removed tag is restored.
 
 ### Social links
 
-They belong to the person and are the same for all events. Their types are stored in the database, so that admins can manage them later. The name of a type is not translated. Its icon is stored as the path data of an SVG, so that it can follow the light and the dark theme.
+They belong to the person and are the same for all events. Their types are stored in the database, so that admins can manage them later. The name of a type is not translated. Its icon is stored as the path data of an SVG, so that it can follow the light and the dark theme. The known hosts are only used for a warning: admins see it during the review if a link doesn't fit its type. If a type is removed, all links of this type are hidden.
 
 Every server starts with the 11 types of the old website, and Bluesky, Codeberg, Mastodon, Threads, TikTok and Xing.
 
@@ -97,16 +97,18 @@ The old website has none, so we need a new text. AI writes it in German and Engl
 | What | Public when |
 | --- | --- |
 | Event | its `publish_date` is reached |
-| Speaker or team member | the profile is approved, the **own date of the person** for this event is reached, and the person is not removed or banned |
+| Speaker or team member | the profile is approved, the **own date of this entry** is reached, and the person is not removed or banned |
 | Sponsor or media partner | its **own date** is reached |
 | Talk | all of this is true: it is approved, it is in the published schedule, `schedule_visible_from` of the event is reached, and all presenters are public. Removed and banned presenters don't count. |
 | Panel | like a talk, but it does not wait for its people. People who are not public yet are left out. |
 | Pause block | it is in the published schedule, and `schedule_visible_from` of the event is reached |
 
+- Nothing of an event is public before the event itself is public.
 - No date means hidden.
+- Somebody who is both a speaker and a team member at the same event has two entries, each with its own date.
 - The own dates replace `speakers_visible_from`, `team_members_visible_from`, `sponsors_visible_from` and `media_partners_visible_from` of the event. This lets us announce speakers in groups, as we did in 2025 and 2026. Only `schedule_visible_from` stays, because the schedule is published as a whole.
 - The backend checks these rules. The API never returns hidden data, so the frontend can't show it by mistake.
-- If a person is removed from an event or banned, their talks stay in the schedule without their name. If the person comes back and their public date is not reached or not set, their talks are hidden again until that date.
+- If a person is removed from an event or banned, their talks stay in the schedule without their name. A person counts as removed until an admin approves them again. A new application alone changes nothing. If the person comes back and their public date is not reached or not set, their talks are hidden again until that date.
 - An admin can cancel a talk. It disappears from the public schedule immediately. Its time stays empty until the next version of the schedule is published.
 - The link to a recording is public as soon as it is entered and the talk is public, even before the talk starts.
 
@@ -132,8 +134,9 @@ As described in the roles document. Block 2 contains:
 
 - Files are stored on the server in a Docker volume (a folder that is kept when the containers are replaced). The database stores name, type, size and uploader.
 - File names are random, so nobody can guess the address of a file. A file never changes. A new version is a new file.
-- The backend only serves an image while it is part of something public. So photos of banned or removed people, replaced photos, and photos that are not public yet can't be opened, even with the address. Admins and speakers can see such images when they are logged in. This comes with the dashboards.
-- Browsers keep images for one hour and then ask if they are still valid. They can keep trailers, captions and press kits forever.
+- The backend only serves an image while it is part of something public. So photos of banned or removed people, replaced photos, and photos that are not public yet can't be opened, even with the address. Logged-in admins can see all images. Other logged-in users can also see the images that they uploaded or that belong to their own profiles. This comes with the dashboards.
+- Browsers keep images for one hour and then ask if they are still valid.
+- Everyone who knows the address can open trailers, captions and press kits, even if they are not public yet or were replaced. Browsers can keep them forever.
 - Images are converted to WebP (an image format with small files) in several sizes, for short loading times. The old files include JPEG, PNG, GIF and WebP.
 - An event has a press kit, a trailer, a preview image for the trailer, and captions, separately for each language. All of them are optional. They are always stored files, so a trailer on YouTube is not possible.
 - Trailers, captions and press kits are stored unchanged.
@@ -155,7 +158,7 @@ Internal data is never returned, such as notes for the organizers or email addre
 
 ## Data import
 
-1. **Export:** reads a backup of the old website (database and images) and writes files. For staging, it replaces everything about people with made-up data: names, bios, photos, social links, talk titles, descriptions, possible durations and recording links. Events, sponsors, media partners, tags and times stay real. All speakers of an event get the same public date, and so do all team members, because the real dates could show who is behind a made-up name.
+1. **Export:** reads a backup of the old website (database and images) and writes files. For staging, it replaces everything about people with made-up data: names, bios, photos, social links, talk titles, descriptions, possible durations and recording links. Events, sponsors, media partners, tags and times stay real. All speakers of an event get the same public date, and so do all team members, because the real dates could show who is behind a made-up name. The real times of the talks can still show this. We accept it, because the old schedule is public, and everything else about the person is made up.
 2. **Import:** writes these files into an empty database, with the same checks as the rest of the backend.
 
 - Exported data is never committed, because the repository is public. The only exception is the anonymized data for staging, after we have checked it. It contains no logos of sponsors.

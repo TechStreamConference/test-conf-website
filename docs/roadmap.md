@@ -71,7 +71,7 @@ The targets are calculated from the deadline. They are not estimates.
 
 **Existing designs to update**
 
-- Roles document: add a public date per speaker. Copied profiles with changes need approval.
+- Roles document: add a public date per speaker and team member. Copied profiles with changes need approval.
 - Epic #477: new profiles and talks need both languages.
 
 ## Blocks
@@ -160,7 +160,7 @@ Normal pull request to `main`. Can start at any time, must be approved before bl
 ### 7. Administrator dashboard
 
 - [ ] 7.1 Create and edit events (M)
-- [ ] 7.2 Set the public date of each speaker (S)
+- [ ] 7.2 Set the public dates of speakers and team members (S)
 - [ ] 7.3 Plan time slots (L)
 - [ ] 7.4 Change, move or cancel accepted talks (M)
 - [ ] 7.5 Panel discussions and guests (M)
@@ -169,8 +169,9 @@ Normal pull request to `main`. Can start at any time, must be approved before bl
 - [ ] 7.8 Remove or ban users, manage admins (M)
 - [ ] 7.9 Edit global values, such as the footer text (S)
 - [ ] 7.10 Translate old profiles and talks into English, with the help of AI (M)
+- [ ] 7.11 Manage sponsors and media partners, with their public dates and order (M)
 
-Everything else, such as sponsors and tags, stays in the low-level administration for now.
+Everything else, such as tags, stays in the low-level administration for now.
 
 ### 8. Production deployment
 
