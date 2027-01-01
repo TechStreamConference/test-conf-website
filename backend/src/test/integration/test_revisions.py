@@ -48,6 +48,7 @@ _DRAFT = RevisionState.DRAFT
 _PENDING = RevisionState.PENDING
 _APPROVED = RevisionState.APPROVED
 _REJECTED = RevisionState.REJECTED
+_REMOVED = RevisionState.REMOVED
 _EDITED = RevisionAction.EDITED
 
 _STARTS_AT = datetime(2030, 5, 1, 10, 0, tzinfo=UTC)
@@ -457,6 +458,9 @@ async def test_only_public_revisions_have_to_be_complete(
         _ = await _add(engine, talk_id, _APPROVED, content)
 
     assert (await _add(engine, talk_id, _REJECTED)).added
+    assert (await _add(engine, talk_id, _REMOVED)).added
+    with pytest.raises(error, match=match):
+        _ = await _add(engine, talk_id, _APPROVED)
 
 
 @pytest.mark.asyncio

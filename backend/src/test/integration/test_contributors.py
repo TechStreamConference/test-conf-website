@@ -54,9 +54,11 @@ async def _roles(db: AsyncSession, user_id: int) -> frozenset[Role]:
     [
         pytest.param([_DRAFT], False, id="draft"),
         pytest.param([_PENDING], False, id="waiting"),
+        pytest.param([_PENDING, _DRAFT], False, id="withdrawn"),
         pytest.param([_PENDING, _REJECTED], False, id="rejected"),
         pytest.param([_APPROVED], True, id="approved"),
         pytest.param([_APPROVED, _PENDING], True, id="approved with a waiting change"),
+        pytest.param([_APPROVED, _PENDING, _DRAFT], True, id="approved with a withdrawn change"),
         pytest.param([_APPROVED, _PENDING, _REJECTED], True, id="approved with a rejected change"),
         pytest.param([_APPROVED, _REMOVED], False, id="removed"),
         pytest.param([_APPROVED, _REMOVED, _PENDING], False, id="applied again after removal"),
