@@ -1,5 +1,6 @@
 import time
 from collections.abc import AsyncGenerator
+from pathlib import Path
 from typing import Final
 
 import httpx
@@ -14,6 +15,8 @@ from testcontainers.community.postgres import PostgresContainer
 
 from alembic import command
 from backend.config import SETTINGS
+from backend.database import get_session
+from backend.main import app
 from backend.models.tables import PermissionLevel
 from backend.seed.administrators import SeededAdministrator
 from backend.seed.cli import Environment
@@ -56,7 +59,10 @@ def backend_is_reachable() -> bool:
 
 
 @pytest_asyncio.fixture(scope="package")
-async def migrate_and_seed_database(backend_is_reachable: bool) -> AsyncGenerator[str]:
+async def migrate_and_seed_database(
+    backend_is_reachable: bool,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> AsyncGenerator[str]:
     if not backend_is_reachable:
         pytest.skip("The remaining integration tests require a reachable backend.")
 
@@ -79,13 +85,15 @@ async def migrate_and_seed_database(backend_is_reachable: bool) -> AsyncGenerato
             expire_on_commit=False,
         )
 
-        await _run(
-            environment=Environment.DEV,
-            administrators=[SeededAdministrator(SEEDED_OWNER_ZITADEL_ID, PermissionLevel.OWNER)],
-            num_users=10,
-            seed=12345,
-            session_factory_override=factory,
-        )
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            monkeypatch.setattr(SETTINGS, "files_directory", tmp_path_factory.mktemp("files"))
+            await _run(
+                environment=Environment.DEV,
+                administrators=[SeededAdministrator(SEEDED_OWNER_ZITADEL_ID, PermissionLevel.OWNER)],
+                num_users=10,
+                seed=12345,
+                session_factory_override=factory,
+            )
 
         await engine.dispose()
         yield database_url
@@ -119,3 +127,24 @@ async def db(db_engine: AsyncEngine) -> AsyncGenerator[AsyncSession]:
                 yield session
         finally:
             await transaction.rollback()
+
+
+@pytest_asyncio.fixture
+async def api(db: AsyncSession) -> AsyncGenerator[httpx.AsyncClient]:
+    """A client for the API that uses the session of the test, so it also sees changes that are not committed."""
+    app.dependency_overrides[get_session] = lambda: db
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app),
+            base_url="http://testserver/v1/",
+        ) as client:
+            yield client
+    finally:
+        _ = app.dependency_overrides.pop(get_session)
+
+
+@pytest.fixture
+def files_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The directory where the test stores files."""
+    monkeypatch.setattr(SETTINGS, "files_directory", tmp_path)
+    return tmp_path

@@ -1,4 +1,5 @@
 # ruff: noqa: S311  # `random` is used for reproducible fake data, not cryptography.
+import io
 import random
 from datetime import UTC
 from datetime import date
@@ -7,10 +8,14 @@ from datetime import timedelta
 from typing import Final
 from typing import NamedTuple
 from typing import final
+from uuid import UUID
 
 from faker import Faker
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.events import add_event_revision
+from backend.files import store_file
+from backend.files import store_image
 from backend.models.content_language_types import ContentLanguageTag
 from backend.models.tables import EVENT
 from backend.models.tables import GLOBAL_VALUE
@@ -26,6 +31,12 @@ from backend.models.tables import User
 from backend.revisions import add_identity
 from backend.seed.content import seed_translated_content
 from backend.seed.content import static_page_translations
+from backend.seed.files import MADE_UP_TRAILER
+from backend.seed.files import create_captions
+from backend.seed.files import create_presskit
+from backend.seed.files import draw_poster
+from backend.workflows import RevisionAction
+from backend.workflows import RevisionState
 
 _CONFERENCE_NAME = "Tech Stream Conference"
 
@@ -263,29 +274,40 @@ async def _seed_events_data(
         for language in event_spec.languages:
             faker = fakers_by_language[language]
 
+            title = f"{_CONFERENCE_NAME} {year}"
             has_trailer = rng.random() > 0.5
             has_subtitles = has_trailer and rng.random() > 0.5
             translations[language] = EventTranslationFields(
-                title=f"{_CONFERENCE_NAME} {year}",
+                title=title,
                 subtitle=faker.sentence(nb_words=6).rstrip("."),
                 description_headline=faker.sentence(nb_words=4).rstrip("."),
                 description=faker.paragraph(nb_sentences=5),
-                presskit_url=f"https://example.com/presskit/{year}/{language}" if rng.random() > 0.5 else None,
-                trailer_url=f"https://youtube.com/watch?v=techstream{year}{language}" if has_trailer else None,
-                trailer_poster_url=(
-                    f"https://example.com/trailer/{year}/{language}/poster.jpg" if has_trailer else None
+                presskit_id=(
+                    await _store(session, "presskit.zip", create_presskit(title)) if rng.random() > 0.5 else None
                 ),
-                trailer_subtitles_url=(
-                    f"https://example.com/trailer/{year}/{language}/subtitles.vtt" if has_subtitles else None
+                trailer_id=await _store(session, "trailer.mp4", MADE_UP_TRAILER) if has_trailer else None,
+                trailer_poster_id=(
+                    await store_image(session, draw_poster(title), name="poster.png", uploaded_by=None)
+                    if has_trailer
+                    else None
+                ),
+                trailer_subtitles_id=(
+                    await _store(session, "captions.vtt", create_captions(title)) if has_subtitles else None
                 ),
             )
 
-        await seed_translated_content(
+        _ = await add_event_revision(
             session,
-            EVENT,
             await add_identity(session, EVENT),
-            fields=fields,
-            translations=translations,
+            fields,
+            translations,
+            state=RevisionState.PUBLISHED,
+            action=RevisionAction.CREATED,
+            created_by=None,
         )
 
         prev_end_date = end_date
+
+
+async def _store(session: AsyncSession, name: str, content: bytes) -> UUID:
+    return await store_file(session, io.BytesIO(content), name=name, uploaded_by=None)

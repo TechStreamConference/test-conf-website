@@ -4,6 +4,7 @@ when the content is written.
 
 from collections.abc import Awaitable
 from collections.abc import Callable
+from pathlib import Path
 from typing import Final
 from unittest.mock import AsyncMock
 from unittest.mock import Mock
@@ -12,6 +13,8 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend import events
+from backend.config import SETTINGS
 from backend.content_languages import SUPPORTED_DISPLAY_LANGUAGES
 from backend.models.tables import EVENT
 from backend.models.tables import GLOBAL_VALUE
@@ -20,6 +23,7 @@ from backend.models.tables import GlobalKey
 from backend.models.tables import GlobalValueFields
 from backend.models.tables import GlobalValueTranslationFields
 from backend.models.tables import StaticPageKind
+from backend.models.tables import StoredImage
 from backend.revisions import ChildRow
 from backend.revisions import MissingChildRowsError
 from backend.seed import content
@@ -36,6 +40,11 @@ _SEEDERS: dict[str, _Seeder] = {
 }
 
 
+@pytest.fixture(autouse=True)
+def files_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(SETTINGS, "files_directory", tmp_path)
+
+
 def _session(latest_revision: int | None = None) -> Mock:
     session: Final = Mock(spec=AsyncSession)
     session.execute = AsyncMock(return_value=Mock(mappings=Mock(return_value=Mock(first=Mock(return_value=None)))))
@@ -46,12 +55,23 @@ def _session(latest_revision: int | None = None) -> Mock:
         return next(event_ids) if getattr(statement, "is_insert", False) else latest_revision
 
     session.scalar = AsyncMock(side_effect=scalar)
+    added: Final[list[object]] = []
+    session.add = Mock(side_effect=added.append)
+
+    async def get(model: type, identity: object) -> object | None:
+        key: Final = "file_id" if model is StoredImage else "id"
+        return next((row for row in added if isinstance(row, model) and getattr(row, key) == identity), None)
+
+    session.get = AsyncMock(side_effect=get)
     return session
 
 
 async def _seeded_languages(seeder: _Seeder) -> dict[tuple[str, object], set[object]]:
     """Runs the seeder and returns the languages of each entity that it adds, by entity name and identity."""
-    with patch.object(content, "add_revision", wraps=content.add_revision) as add_revision:
+    with (
+        patch.object(content, "add_revision", wraps=content.add_revision) as add_revision,
+        patch.object(events, "add_revision", new=add_revision),
+    ):
         await seeder(_session())
     languages: Final[dict[tuple[str, object], set[object]]] = {}
     for call in add_revision.await_args_list:

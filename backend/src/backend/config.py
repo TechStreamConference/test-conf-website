@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     database_password: SecretStr = Field(min_length=1)
     database_echo: bool
 
+    # Where uploaded files are stored. Has to survive a restart of the backend.
+    files_directory: Path = _REPO_ROOT / ".files"
+
     zitadel_issuer: str = Field(min_length=1)
     zitadel_client_id: str = Field(min_length=1)
     zitadel_client_secret: SecretStr = Field(min_length=1)

@@ -169,6 +169,25 @@ class PrivacyPolicyNotFoundResponseV1(ApiResponseModel):
 
 
 @final
+class ImageVariantV1(ApiResponseModel):
+    url: str
+    width: int = Field(description="The width in pixels.")
+    height: int = Field(description="The height in pixels.")
+
+
+@final
+class ImageV1(ApiResponseModel):
+    """An image in several sizes, so that clients can load the one that fits."""
+
+    variants: list[ImageVariantV1] = Field(description="The sizes of the image as WebP, from small to large.")
+
+
+@final
+class FileNotFoundResponseV1(ApiResponseModel):
+    detail: Literal["File not found."] = "File not found."
+
+
+@final
 class EventResponseV1(ApiResponseModel):
     id: int
     year: int = Field(description="The year in which the event starts.")
@@ -176,10 +195,10 @@ class EventResponseV1(ApiResponseModel):
     language_details: LanguageDetailsV1
     title: str
     subtitle: str
-    presskit_url: Optional[str]
-    trailer_url: Optional[str]
-    trailer_poster_url: Optional[str]
-    trailer_subtitles_url: Optional[str]
+    presskit_url: Optional[str] = Field(description="The address of a ZIP file.")
+    trailer_url: Optional[str] = Field(description="The address of an MP4 video.")
+    trailer_poster: Optional[ImageV1] = Field(description="The image to show before the trailer starts.")
+    trailer_subtitles_url: Optional[str] = Field(description="The address of the captions of the trailer as WebVTT.")
     description_headline: str
     description: str
     start_date: date

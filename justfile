@@ -210,9 +210,11 @@ backend-init:
 # Database
 #
 
-# Resets the database by stopping the postgres service, removing its volume, and starting it again.
+# Resets the database by stopping the postgres service, removing its volume, and starting it again. Also deletes the
+# uploaded files, since only the deleted database refers to them.
 db-reset:
     docker compose down -v postgres
+    rm -rf .files
     docker compose up -d --wait postgres
 
 #

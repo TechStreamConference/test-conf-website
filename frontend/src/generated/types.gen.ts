@@ -150,18 +150,26 @@ export type EventResponseV1 = {
     subtitle: string;
     /**
      * Presskit Url
+     *
+     * The address of a ZIP file.
      */
     presskitUrl: string | null;
     /**
      * Trailer Url
+     *
+     * The address of an MP4 video.
      */
     trailerUrl: string | null;
     /**
-     * Trailer Poster Url
+     * Trailer Poster
+     *
+     * The image to show before the trailer starts.
      */
-    trailerPosterUrl: string | null;
+    trailerPoster: ImageV1 | null;
     /**
      * Trailer Subtitles Url
+     *
+     * The address of the captions of the trailer as WebVTT.
      */
     trailerSubtitlesUrl: string | null;
     /**
@@ -245,6 +253,16 @@ export type EventSummaryV1 = {
 };
 
 /**
+ * FileNotFoundResponseV1
+ */
+export type FileNotFoundResponseV1 = {
+    /**
+     * Detail
+     */
+    detail?: 'File not found.';
+};
+
+/**
  * GlobalsNotFoundResponseV1
  */
 export type GlobalsNotFoundResponseV1 = {
@@ -308,6 +326,42 @@ export type IdentityProviderErrorResponseV1 = {
      * Detail
      */
     detail?: 'The identity provider did not authenticate the user.';
+};
+
+/**
+ * ImageV1
+ *
+ * An image in several sizes, so that clients can load the one that fits.
+ */
+export type ImageV1 = {
+    /**
+     * Variants
+     *
+     * The sizes of the image as WebP, from small to large.
+     */
+    variants: Array<ImageVariantV1>;
+};
+
+/**
+ * ImageVariantV1
+ */
+export type ImageVariantV1 = {
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Width
+     *
+     * The width in pixels.
+     */
+    width: number;
+    /**
+     * Height
+     *
+     * The height in pixels.
+     */
+    height: number;
 };
 
 /**
@@ -894,6 +948,42 @@ export type GetEventByYearAndSequenceNumberV1Responses = {
 };
 
 export type GetEventByYearAndSequenceNumberV1Response = GetEventByYearAndSequenceNumberV1Responses[keyof GetEventByYearAndSequenceNumberV1Responses];
+
+export type GetFileV1Data = {
+    body?: never;
+    path: {
+        /**
+         * Name
+         */
+        name: string;
+    };
+    query?: never;
+    url: '/v1/files/{name}';
+};
+
+export type GetFileV1Errors = {
+    /**
+     * Not Found
+     */
+    404: FileNotFoundResponseV1;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorResponseV1;
+};
+
+export type GetFileV1Error = GetFileV1Errors[keyof GetFileV1Errors];
+
+export type GetFileV1Responses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
 
 export type GetGlobalsV1Data = {
     body?: never;

@@ -20,6 +20,7 @@ from backend.versioned_entities import ChildTable
 from backend.versioned_entities import EnumIdentity
 from backend.versioned_entities import ExternalIdentity
 from backend.versioned_entities import VersionedEntity
+from backend.versioned_entities import make_append_only
 from backend.workflows import Workflow
 
 
@@ -169,7 +170,50 @@ class ContentLanguage(SQLModel, table=True):
     name: str  # Name of the language in the language itself, as spelled by CLDR.
 
 
-def _translation_table(fields: type[BaseModel]) -> ChildTable:
+@final
+class StoredFile(SQLModel, table=True):
+    """An uploaded file. Its content is in the file system. The ID is random and part of the address of the file."""
+
+    __tablename__ = "files"  # type: ignore[reportAssignmentType]
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    name: str  # The name on the computer of the user who uploaded the file.
+    media_type: str
+    size: int = Field(sa_type=sa.BigInteger)  # In bytes.
+    # `None` if an automatic process stored the file.
+    uploaded_by: Optional[int] = Field(default=None, foreign_key="users.id", nullable=True, ondelete="RESTRICT")
+    created_at: datetime = Field(default_factory=utc_now, nullable=False)
+
+
+@final
+class StoredImage(SQLModel, table=True):
+    """A stored file that is an image, with its original size in pixels."""
+
+    __tablename__ = "images"  # type: ignore[reportAssignmentType]
+
+    file_id: UUID = Field(foreign_key="files.id", primary_key=True, ondelete="RESTRICT")
+    width: int
+    height: int
+
+
+@final
+class ImageVariant(SQLModel, table=True):
+    """A WebP version of an image with a certain size in pixels."""
+
+    __tablename__ = "image_variants"  # type: ignore[reportAssignmentType]
+
+    file_id: UUID = Field(foreign_key="images.file_id", primary_key=True, ondelete="RESTRICT")
+    width: int = Field(primary_key=True)
+    height: int
+    size: int  # In bytes.
+
+
+# A file never changes.
+for _table_name in ("files", "images", "image_variants"):
+    make_append_only(SQLModel.metadata.tables[_table_name])
+
+
+def _translation_table(fields: type[BaseModel], *, constraints: tuple[sa.Constraint, ...] = ()) -> ChildTable:
     """The definition of a child table with one translation per language. Every new content needs one for each
     supported display language.
     """
@@ -184,6 +228,7 @@ def _translation_table(fields: type[BaseModel]) -> ChildTable:
                 nullable=False,
             ),
         ),
+        constraints=constraints,
         required_keys=frozenset((language_tag,) for language_tag in SUPPORTED_DISPLAY_LANGUAGES),
     )
 
@@ -259,10 +304,11 @@ class EventFields(BaseModel):
 class EventTranslationFields(BaseModel):
     title: str
     subtitle: str
-    presskit_url: str | None
-    trailer_url: str | None
-    trailer_poster_url: str | None
-    trailer_subtitles_url: str | None
+    # Stored files: a `.zip`, an `.mp4`, an image that is shown before the trailer starts, and a `.vtt`.
+    presskit_id: UUID | None
+    trailer_id: UUID | None
+    trailer_poster_id: UUID | None
+    trailer_subtitles_id: UUID | None
     description_headline: str
     description: str
 
@@ -271,7 +317,17 @@ EVENT = VersionedEntity(
     name="event",
     workflow=Workflow.AUTO_PUBLISH,
     fields=EventFields,
-    children=[_translation_table(EventTranslationFields)],
+    children=[
+        _translation_table(
+            EventTranslationFields,
+            constraints=(
+                sa.ForeignKeyConstraint(["presskit_id"], ["files.id"], ondelete="RESTRICT"),
+                sa.ForeignKeyConstraint(["trailer_id"], ["files.id"], ondelete="RESTRICT"),
+                sa.ForeignKeyConstraint(["trailer_poster_id"], ["images.file_id"], ondelete="RESTRICT"),
+                sa.ForeignKeyConstraint(["trailer_subtitles_id"], ["files.id"], ondelete="RESTRICT"),
+            ),
+        ),
+    ],
 )
 
 
