@@ -117,6 +117,7 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint("format IN ('talk', 'panel')", name="ck_talk_speaker_revisions_format"),
         sa.CheckConstraint("role IN ('presenter', 'moderator', 'panelist')", name="ck_talk_speaker_revisions_role"),
+        sa.CheckConstraint("position >= 0", name="ck_talk_speaker_revisions_position"),
         sa.ForeignKeyConstraint(["event_contributor_id"], ["event_contributor_identities.id"], ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(
             ["talk_id", "revision", "format"],
@@ -131,6 +132,7 @@ def upgrade() -> None:
             ondelete="RESTRICT",
         ),
         sa.PrimaryKeyConstraint("talk_id", "revision", "event_contributor_id", name="pk_talk_speaker_revisions"),
+        sa.UniqueConstraint("talk_id", "revision", "position", name="uq_talk_speaker_revisions_position"),
         info={"is_revision_table": True},
     )
     op.create_table(

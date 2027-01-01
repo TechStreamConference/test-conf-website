@@ -706,6 +706,8 @@ TALK = VersionedEntity(
                     + "OR (format = 'panel' AND role IN ('moderator', 'panelist'))",
                     name="ck_talk_speaker_revisions_role_fits_format",
                 ),
+                sa.UniqueConstraint("talk_id", "revision", "position", name="uq_talk_speaker_revisions_position"),
+                sa.CheckConstraint("position >= 0", name="ck_talk_speaker_revisions_position"),
             ),
         ),
         ChildTable(

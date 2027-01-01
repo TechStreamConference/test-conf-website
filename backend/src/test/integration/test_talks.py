@@ -18,6 +18,7 @@ from backend.models.tables import TalkSpeakerRole
 from backend.models.tables import TalkTranslationFields
 from backend.revisions import MissingChildRowsError
 from backend.revisions import MissingValuesError
+from backend.revisions import WrittenRevision
 from backend.revisions import add_identity
 from backend.revisions import add_revision
 from backend.talks import InvalidSpeakersError
@@ -212,21 +213,91 @@ def test_a_talk_needs_a_presenter(presenters: list[int] | None) -> None:
         })
 
 
+@pytest.mark.parametrize(
+    ("content_type", "people"),
+    [
+        pytest.param(Talk, {"presenters": [1, 2, 1]}, id="presenters"),
+        pytest.param(Panel, {"moderators": [1, 1], "panelists": []}, id="moderators"),
+        pytest.param(Panel, {"moderators": [], "panelists": [1, 1]}, id="panelists"),
+        pytest.param(Panel, {"moderators": [1], "panelists": [2, 1]}, id="two roles"),
+    ],
+)
+def test_a_person_is_part_of_a_talk_only_once(content_type: type[Talk | Panel], people: dict[str, list[int]]) -> None:
+    with pytest.raises(ValidationError, match="twice"):
+        _ = content_type.model_validate({
+            "translations": _texts(),
+            "notes": None,
+            "tag_ids": [],
+            "duration_ids": [],
+            **people,
+        })
+
+
 @pytest.mark.asyncio
-async def test_a_person_has_only_one_role_in_a_panel(db: AsyncSession) -> None:
+@pytest.mark.parametrize("state", [_PENDING, _APPROVED])
+async def test_invalid_people_are_refused_when_a_revision_is_written(db: AsyncSession, state: RevisionState) -> None:
     event_id: Final = await _add_event(db)
     speakers: Final = await _add_speakers(db, event_id, 1)
-    panel: Final = Panel(
-        translations=_texts(),
-        notes=None,
-        tag_ids=frozenset(),
-        duration_ids=frozenset(),
-        moderators=speakers,
-        panelists=speakers,
-    )
+    talk: Final = await _talk(db, speakers)
+    talk_id: Final = await add_talk(db, event_id, talk, state=state, created_by=None)
 
-    with pytest.raises(ValueError, match="more than one row"):
-        _ = await add_talk(db, event_id, panel, state=_PENDING, created_by=None)
+    # `model_copy` doesn't validate.
+    for presenters in ([], speakers * 2):
+        with pytest.raises(ValidationError, match=r"presenters|twice"):
+            _ = await add_talk_revision(
+                db,
+                talk_id,
+                talk.model_copy(update={"presenters": presenters}),
+                state=state,
+                action=RevisionAction.EDITED,
+                created_by=None,
+            )
+
+
+@pytest.mark.asyncio
+async def test_a_talk_can_become_a_panel_and_a_talk_again(db: AsyncSession) -> None:
+    event_id: Final = await _add_event(db)
+    first, second = await _add_speakers(db, event_id, 2)
+    talk: Final = await _talk(db, [first, second])
+    panel: Final = Panel(
+        **talk.model_dump(include={"translations", "notes", "tag_ids", "duration_ids"}),
+        moderators=[second],
+        panelists=[first],
+    )
+    talk_id: Final = await add_talk(db, event_id, talk, state=_APPROVED, created_by=None)
+
+    for content in (panel, talk):
+        _ = await add_talk_revision(
+            db,
+            talk_id,
+            content,
+            state=_APPROVED,
+            action=RevisionAction.EDITED,
+            created_by=None,
+        )
+        assert await _contents(db, event_id) == [content]
+
+
+@pytest.mark.asyncio
+async def test_only_a_different_order_of_the_people_adds_a_revision(db: AsyncSession) -> None:
+    event_id: Final = await _add_event(db)
+    first, second = await _add_speakers(db, event_id, 2)
+    talk: Final = await _talk(db, [first, second])
+    talk_id: Final = await add_talk(db, event_id, talk, state=_APPROVED, created_by=None)
+
+    for presenters, expected in [
+        ([first, second], WrittenRevision(revision=1, added=False)),
+        ([second, first], WrittenRevision(revision=2, added=True)),
+    ]:
+        written = await add_talk_revision(
+            db,
+            talk_id,
+            talk.model_copy(update={"presenters": presenters}),
+            state=_APPROVED,
+            action=RevisionAction.EDITED,
+            created_by=None,
+        )
+        assert written == expected
 
 
 @pytest.mark.asyncio
@@ -322,6 +393,30 @@ async def test_the_database_rejects_roles_that_do_not_fit_the_format(
 ) -> None:
     with pytest.raises(IntegrityError):
         _ = await _insert_talk_with_role(db, talk_format, speaker_format, role)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("positions", [(0, 0), (-1, 0)], ids=["twice the same", "negative"])
+async def test_the_database_rejects_invalid_positions(db: AsyncSession, positions: tuple[int, int]) -> None:
+    event_id: Final = await _add_event(db)
+    speakers: Final = await _add_speakers(db, event_id, 2)
+    talk_id: Final = await add_identity(db, TALK, event_id=event_id)
+    await _insert_approved_revision(db, talk_id, TalkFormat.TALK)
+
+    with pytest.raises(IntegrityError, match="position"):
+        _ = await db.execute(
+            sa.insert(TALK.child_tables["speaker"]).values([
+                {
+                    "talk_id": talk_id,
+                    "revision": 1,
+                    "event_contributor_id": speaker_id,
+                    "format": TalkFormat.TALK,
+                    "role": TalkSpeakerRole.PRESENTER,
+                    "position": position,
+                }
+                for speaker_id, position in zip(speakers, positions, strict=True)
+            ]),
+        )
 
 
 @pytest.mark.asyncio

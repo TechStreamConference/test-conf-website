@@ -11,11 +11,13 @@ from typing import Annotated
 from typing import Final
 from typing import Literal
 from typing import NamedTuple
+from typing import Self
 from typing import final
 
 import sqlalchemy as sa
 from pydantic import BaseModel
 from pydantic import Field
+from pydantic import model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models.content_language_types import ContentLanguageTag
@@ -50,11 +52,21 @@ class _TalkBase(BaseModel):
     duration_ids: frozenset[int]
 
 
+def _require_different_people(contributor_ids: Sequence[int]) -> None:
+    if len(set(contributor_ids)) < len(contributor_ids):
+        raise ValueError("The same person can't be part of a talk twice.")
+
+
 @final
 class Talk(_TalkBase):
     format: Literal[TalkFormat.TALK] = TalkFormat.TALK
     # The IDs of the contributors in their display order.
     presenters: Annotated[Sequence[int], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def _has_different_people(self) -> Self:
+        _require_different_people(self.presenters)
+        return self
 
 
 @final
@@ -63,6 +75,11 @@ class Panel(_TalkBase):
     # The IDs of the contributors in their display order. A panel in planning may have no people yet.
     moderators: Sequence[int]
     panelists: Sequence[int]
+
+    @model_validator(mode="after")
+    def _has_different_people(self) -> Self:
+        _require_different_people([*self.moderators, *self.panelists])
+        return self
 
 
 type TalkContent = Annotated[Talk | Panel, Field(discriminator="format")]
@@ -115,8 +132,11 @@ async def add_talk_revision(
     created_by: int | None,
 ) -> WrittenRevision:
     """Changes the content of a talk or a panel. Raises `InvalidSpeakersError` if somebody is not a speaker of its
-    event, and otherwise the same errors as `add_revision`.
+    event, `ValidationError` if the content is not valid, such as a talk without a presenter, and otherwise the same
+    errors as `add_revision`.
     """
+    # `model_copy` doesn't validate, so the content could be invalid until here.
+    _ = type(content).model_validate(content.model_dump())
     speakers: Final = _speaker_rows(content)
     await _require_speakers(session, talk_id, frozenset(_contributor_ids(content)))
     return await add_revision(
