@@ -25,6 +25,8 @@ from backend.models.tables import MEDIA_PARTNER
 from backend.models.tables import SOCIAL_LINK
 from backend.models.tables import SPONSOR
 from backend.models.tables import STATIC_PAGE
+from backend.models.tables import TAG
+from backend.models.tables import TALK_DURATION
 from backend.models.tables import ContributorKind
 from backend.models.tables import ContributorReleaseFields
 from backend.models.tables import EventContributorFields
@@ -39,6 +41,9 @@ from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
 from backend.models.tables import SupporterFields
 from backend.models.tables import SupporterTranslationFields
+from backend.models.tables import TagFields
+from backend.models.tables import TagTranslationFields
+from backend.models.tables import TalkDurationFields
 from backend.models.tables import User
 from backend.revisions import RevisionContent
 from backend.revisions import add_identity
@@ -95,6 +100,26 @@ _EVENTS: list[EventSpec] = [
 ]
 
 
+@final
+class _TagSpec(NamedTuple):
+    light_color: str
+    dark_color: str
+    texts: dict[ContentLanguageTag, str]
+
+
+_TAGS = [
+    _TagSpec("#6a45c9", "#7956b7", {"de": "Spieleentwicklung", "en": "Game Development", "es": "Videojuegos"}),
+    _TagSpec("#167f7f", "#20b2aa", {"de": "Sicherheit", "en": "Security", "es": "Seguridad"}),
+    _TagSpec("#8b3a8b", "#dda0dd", {"de": "Künstliche Intelligenz", "en": "Artificial Intelligence"}),
+    _TagSpec("#3cb371", "#90ee90", {"de": "Maker-Szene", "en": "Maker Scene"}),
+    _TagSpec("#595959", "#a9a9a9", {"de": "Programmierung", "en": "Programming", "es": "Programación"}),
+    _TagSpec("#1c0c9a", "#8f7cff", {"de": "Webentwicklung", "en": "Web Development"}),
+    _TagSpec("#943aad", "#ba55d3", {"de": "Streaming", "en": "Streaming"}),
+]
+
+_TALK_DURATIONS = (15, 30, 45, 60, 90)
+
+
 async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
     rng: Final = random.Random(seed)
     Faker.seed(seed)
@@ -106,6 +131,8 @@ async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
     await _seed_static_pages(session)
     link_type_ids: Final = await seed_social_link_types(session)
     people: Final = await _seed_people(session, num_users, link_type_ids, rng=rng, faker=fakers_by_language["de"])
+    await _seed_tags(session)
+    await _seed_talk_durations(session)
     events: Final = await _seed_events_data(
         session,
         rng=rng,
@@ -118,6 +145,30 @@ async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
         await _seed_contributors(session, event_id, start_date, people, rng=rng, fakers_by_language=event_fakers)
 
     await session.commit()
+
+
+async def _seed_tags(session: AsyncSession) -> None:
+    for tag in _TAGS:
+        await seed_translated_content(
+            session,
+            TAG,
+            await add_identity(session, TAG),
+            fields=TagFields(light_color=tag.light_color, dark_color=tag.dark_color),
+            translations={language: TagTranslationFields(text=text) for language, text in tag.texts.items()},
+        )
+
+
+async def _seed_talk_durations(session: AsyncSession) -> None:
+    for minutes in _TALK_DURATIONS:
+        _ = await add_revision(
+            session,
+            TALK_DURATION,
+            await add_identity(session, TALK_DURATION, minutes=minutes),
+            state=RevisionState.PUBLISHED,
+            action=RevisionAction.CREATED,
+            created_by=None,
+            content=RevisionContent(fields=TalkDurationFields()),
+        )
 
 
 @final
