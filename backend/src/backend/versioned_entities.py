@@ -121,6 +121,8 @@ class ChildTable(NamedTuple):
     required_keys: frozenset[tuple[object, ...]] = frozenset()
     # The names of the fields that must not be empty in a public revision.
     required_fields: frozenset[str] = frozenset()
+    # Whether every public revision needs at least one row.
+    requires_rows: bool = False
 
 
 # A generated identity table without a natural key.

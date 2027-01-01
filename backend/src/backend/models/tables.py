@@ -626,3 +626,101 @@ TALK_DURATION = VersionedEntity(
     ),
     fields=TalkDurationFields,
 )
+
+
+# WARNING: Changing the `TalkFormat` enum requires also creating a database
+#          migration to update the check constraints in the database.
+@final
+class TalkFormat(StrEnum):
+    TALK = auto()
+    PANEL = auto()
+
+
+# WARNING: Changing the `TalkSpeakerRole` enum requires also creating a database
+#          migration to update the check constraints in the database.
+@final
+class TalkSpeakerRole(StrEnum):
+    """What a person does in a talk. A talk has presenters, and a panel has moderators and panelists."""
+
+    PRESENTER = auto()
+    MODERATOR = auto()
+    PANELIST = auto()
+
+
+@final
+class TalkFields(BaseModel):
+    format: TalkFormat
+    notes: str | None  # For the organizers. Never public.
+
+
+@final
+class TalkTranslationFields(BaseModel):
+    title: str
+    description: str
+
+
+@final
+class TalkSpeakerFields(BaseModel):
+    format: TalkFormat  # Always the format of the talk, so that a check constraint can compare it with the role.
+    role: TalkSpeakerRole
+    position: int  # The display order, from 0.
+
+
+@final
+class TalkTagFields(BaseModel):
+    """A tag of a talk has no data besides its key."""
+
+
+@final
+class TalkPossibleDurationFields(BaseModel):
+    """A possible duration of a talk has no data besides its key."""
+
+
+def _reference_column(name: str, target: str) -> sa.Column[int]:
+    """The key column of a child table for a row of another table."""
+    return sa.Column(name, sa.Integer, sa.ForeignKey(target, ondelete="RESTRICT"), nullable=False)
+
+
+# A talk or a panel at one event. Read and write it with the functions of `backend.talks`.
+TALK = VersionedEntity(
+    name="talk",
+    workflow=Workflow.REVIEW_AND_APPROVE,
+    identity=GeneratedIdentity(columns=(_event_column(),)),
+    fields=TalkFields,
+    constraints=[sa.UniqueConstraint("talk_id", "revision", "format", name="uq_talk_revisions_format")],
+    children=[
+        _translation_table(TalkTranslationFields, required_fields=frozenset({"title", "description"})),
+        ChildTable(
+            name="speaker",
+            fields=TalkSpeakerFields,
+            key=(_reference_column("event_contributor_id", "event_contributor_identities.id"),),
+            constraints=(
+                sa.ForeignKeyConstraint(
+                    ["talk_id", "revision", "format"],
+                    ["talk_revisions.talk_id", "talk_revisions.revision", "talk_revisions.format"],
+                    name="fk_talk_speaker_revisions_format",
+                    ondelete="RESTRICT",
+                ),
+                sa.CheckConstraint(
+                    "(format = 'talk' AND role = 'presenter') "
+                    + "OR (format = 'panel' AND role IN ('moderator', 'panelist'))",
+                    name="ck_talk_speaker_revisions_role_fits_format",
+                ),
+                sa.UniqueConstraint("talk_id", "revision", "position", name="uq_talk_speaker_revisions_position"),
+                sa.CheckConstraint("position >= 0", name="ck_talk_speaker_revisions_position"),
+            ),
+        ),
+        ChildTable(
+            name="tag",
+            fields=TalkTagFields,
+            key=(_reference_column("tag_id", "tag_identities.id"),),
+            requires_rows=True,
+        ),
+        ChildTable(
+            name="possible_duration",
+            fields=TalkPossibleDurationFields,
+            key=(_reference_column("talk_duration_id", "talk_duration_identities.id"),),
+            requires_rows=True,
+        ),
+    ],
+)

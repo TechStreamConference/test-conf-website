@@ -75,10 +75,13 @@ class StateChangeNotAllowedError(Exception):
 
 @final
 class MissingChildRowsError(Exception):
-    """The content lacks rows that the child table requires. `missing_keys` are the keys of these rows."""
+    """The content lacks rows that the child table requires. `missing_keys` are the keys of these rows. It is empty if
+    any row would be enough.
+    """
 
     def __init__(self, child_name: str, missing_keys: frozenset[_Key]) -> None:
-        super().__init__(f"The child table `{child_name}` lacks rows with the keys {sorted(missing_keys, key=repr)}.")
+        rows: Final = f"rows with the keys {sorted(missing_keys, key=repr)}" if missing_keys else "a row"
+        super().__init__(f"The child table `{child_name}` lacks {rows}.")
         self.child_name: Final = child_name
         self.missing_keys: Final = missing_keys
 
@@ -166,7 +169,7 @@ def _require_complete(entity: VersionedEntity, snapshot: _Snapshot) -> None:
     for name, child in entity.children.items():
         rows = snapshot.children[name]
         missing_keys = child.required_keys - rows.keys()
-        if missing_keys:
+        if missing_keys or (child.requires_rows and not rows):
             raise MissingChildRowsError(name, missing_keys)
         for values in rows.values():
             _require_values(name, child.required_fields, values)
