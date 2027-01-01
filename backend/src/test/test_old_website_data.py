@@ -6,6 +6,9 @@ from typing import Final
 import pytest
 from pydantic import ValidationError
 
+from backend.old_website.data import DRAWN_IMAGE
+from backend.old_website.data import EVENT_FILES_DIRECTORY_NAME
+from backend.old_website.data import IMAGES_DIRECTORY_NAME
 from backend.old_website.data import OldContributor
 from backend.old_website.data import OldWebsiteData
 
@@ -17,6 +20,7 @@ def _profile(person: int) -> _Json:
         "person": person,
         "name": "Name",
         "photo": "photo.png",
+        "visible_from": "2098-01-01T00:00:00Z",
         "translations": {"de": {"short_bio": "", "bio": ""}},
     }
 
@@ -44,26 +48,23 @@ def _data() -> _Json:
                     "call_for_papers_start": None,
                     "call_for_papers_end": None,
                     "frontpage_spotlight_date": None,
-                    "sponsors_visible_from": None,
-                    "media_partners_visible_from": None,
-                    "team_members_visible_from": None,
                     "schedule_visible_from": None,
                 },
                 "translations": {
                     "de": {
                         "title": "Event",
                         "subtitle": "",
-                        "presskit_url": None,
-                        "trailer_url": None,
-                        "trailer_poster_url": None,
-                        "trailer_subtitles_url": None,
+                        "presskit": "presskit.zip",
+                        "trailer": "trailer.mp4",
+                        "trailer_poster": "poster.png",
+                        "trailer_subtitles": None,
                         "description_headline": "",
                         "description": "",
                     },
                 },
                 "sponsors": [],
                 "media_partners": [],
-                "speakers": [{"profile": _profile(1), "visible_from": "2098-01-01T00:00:00Z"}],
+                "speakers": [_profile(1)],
                 "team_members": [_profile(2)],
                 "talks": [
                     {
@@ -72,7 +73,7 @@ def _data() -> _Json:
                         "translations": {"de": {"title": "Talk", "description": ""}},
                         "tags": [1],
                         "possible_durations": [30],
-                        "recording_urls": [],
+                        "recording_url": None,
                         "presenters": [1],
                     },
                 ],
@@ -124,6 +125,23 @@ def _remove_translations(data: _Json) -> None:
     data["events"][0]["translations"] = {}
 
 
+def _remove_german_text(data: _Json) -> None:
+    translations: Final[_Json] = data["events"][0]["talks"][0]["translations"]
+    translations["en"] = translations.pop("de")
+
+
+def _remove_tags_of_talk(data: _Json) -> None:
+    data["events"][0]["talks"][0]["tags"] = []
+
+
+def _use_path_as_press_kit(data: _Json) -> None:
+    data["events"][0]["translations"]["de"]["presskit"] = "../presskit.zip"
+
+
+def _use_drawn_trailer_poster(data: _Json) -> None:
+    data["events"][0]["translations"]["de"]["trailer_poster"] = DRAWN_IMAGE
+
+
 def _add_unknown_field(data: _Json) -> None:
     data["people"][0]["email"] = "somebody@example.com"
 
@@ -138,7 +156,11 @@ def _add_unknown_field(data: _Json) -> None:
         (_use_unknown_tag, r"The talk 1 has the unknown tags \[2\]"),
         (_use_unknown_duration, r"The talk 1 has the unknown durations \[45\]"),
         (_schedule_unknown_talk, r"has the unknown talks \[2\]"),
-        (_remove_translations, "at least 1 item"),
+        (_remove_translations, "The texts in the language `de` are missing"),
+        (_remove_german_text, "The texts in the language `de` are missing"),
+        (_remove_tags_of_talk, "at least 1 item"),
+        (_use_path_as_press_kit, "String should match pattern"),
+        (_use_drawn_trailer_poster, "String should match pattern"),
         (_add_unknown_field, "Extra inputs are not permitted"),
     ],
 )
@@ -154,3 +176,16 @@ def test_invalid_data_is_rejected(change: Callable[[_Json], None], message: str)
 def test_image_names_cannot_leave_the_directory(name: str) -> None:
     with pytest.raises(ValidationError):
         _ = OldContributor.model_validate({**_profile(1), "photo": name})
+
+
+def test_missing_images_and_event_files_are_found(tmp_path: Path) -> None:
+    data: Final = OldWebsiteData.model_validate(_data())
+    for directory, name in [(IMAGES_DIRECTORY_NAME, "other.png"), (EVENT_FILES_DIRECTORY_NAME, "trailer.mp4")]:
+        (tmp_path / directory).mkdir()
+        (tmp_path / directory / name).touch()
+
+    assert data.missing_files(tmp_path) == [
+        Path(IMAGES_DIRECTORY_NAME, "photo.png"),
+        Path(EVENT_FILES_DIRECTORY_NAME, "poster.png"),
+        Path(EVENT_FILES_DIRECTORY_NAME, "presskit.zip"),
+    ]

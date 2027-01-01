@@ -31,6 +31,8 @@ from backend.models.tables import TalkSpeakerFields
 from backend.models.tables import TalkSpeakerRole
 from backend.models.tables import TalkTagFields
 from backend.models.tables import TalkTranslationFields
+from backend.revisions import NO_GAPS
+from backend.revisions import AllowedGaps
 from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
 from backend.revisions import WrittenRevision
@@ -108,7 +110,7 @@ async def add_talk(
     *,
     state: RevisionState,
     created_by: int | None,
-    allow_missing_rows: bool = False,
+    allowed_gaps: AllowedGaps = NO_GAPS,
 ) -> int:
     """Adds a talk or a panel to an event and returns its ID. The parameters and errors are the same as in
     `add_talk_revision`.
@@ -121,7 +123,7 @@ async def add_talk(
         state=state,
         action=RevisionAction.CREATED,
         created_by=created_by,
-        allow_missing_rows=allow_missing_rows,
+        allowed_gaps=allowed_gaps,
     )
     return talk_id
 
@@ -134,13 +136,13 @@ async def add_talk_revision(
     state: RevisionState,
     action: RevisionAction,
     created_by: int | None,
-    allow_missing_rows: bool = False,
+    allowed_gaps: AllowedGaps = NO_GAPS,
 ) -> WrittenRevision:
     """Changes the content of a talk or a panel. Raises `InvalidSpeakersError` if somebody is not a speaker of its
     event, `ValidationError` if the content is not valid, such as a talk without a presenter, and otherwise the same
     errors as `add_revision`.
 
-    @param allow_missing_rows: As in `add_revision`.
+    @param allowed_gaps: As in `add_revision`.
     """
     # `model_copy` doesn't validate, so the content could be invalid until here.
     _ = type(content).model_validate(content.model_dump())
@@ -153,7 +155,7 @@ async def add_talk_revision(
         state=state,
         action=action,
         created_by=created_by,
-        allow_missing_rows=allow_missing_rows,
+        allowed_gaps=allowed_gaps,
         content=RevisionContent(
             fields=TalkFields(format=content.format, notes=content.notes),
             children={

@@ -26,6 +26,8 @@ from backend.models.tables import EventFields
 from backend.models.tables import EventTranslationFields
 from backend.models.tables import StoredFile
 from backend.models.tables import StoredImage
+from backend.revisions import NO_GAPS
+from backend.revisions import AllowedGaps
 from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
 from backend.revisions import WrittenRevision
@@ -186,9 +188,12 @@ async def add_event_revision(
     state: RevisionState,
     action: RevisionAction,
     created_by: int | None,
+    allowed_gaps: AllowedGaps = NO_GAPS,
 ) -> WrittenRevision:
     """Changes the content of an event. Raises `InvalidEventFileError` if a file doesn't exist or is of the wrong kind,
     and otherwise the same errors as `add_revision`.
+
+    @param allowed_gaps: As in `add_revision`.
     """
     await _require_valid_files(session, translations.values())
     return await add_revision(
@@ -198,6 +203,7 @@ async def add_event_revision(
         state=state,
         action=action,
         created_by=created_by,
+        allowed_gaps=allowed_gaps,
         content=RevisionContent(
             fields=fields,
             children={

@@ -1,4 +1,5 @@
-"""The format of the exported data of the old website: one JSON file and a directory with images.
+"""The format of the exported data of the old website: one JSON file, a directory with images, and a directory with the
+press kits and trailers of events.
 
 Keys, such as `key` of a tag, only connect the objects of the file. They don't become IDs in the database.
 """
@@ -11,6 +12,7 @@ from typing import Literal
 from typing import Self
 from typing import final
 
+from pydantic import AfterValidator
 from pydantic import AwareDatetime
 from pydantic import BaseModel
 from pydantic import ConfigDict
@@ -21,8 +23,6 @@ from pydantic import model_validator
 from backend.models.content_language_types import ContentLanguageTag
 from backend.models.tables import EventContributorTranslationFields
 from backend.models.tables import EventFields
-from backend.models.tables import EventTranslationFields
-from backend.models.tables import SocialLinkFields
 from backend.models.tables import SupporterTranslationFields
 from backend.models.tables import TagFields
 from backend.models.tables import TagTranslationFields
@@ -34,16 +34,38 @@ from backend.schedules import TalkEntry
 
 DATA_FILE_NAME = "data.json"
 IMAGES_DIRECTORY_NAME = "images"
+EVENT_FILES_DIRECTORY_NAME = "files"
 
 # Stands for an image that the import draws, instead of the name of a file.
 DRAWN_IMAGE = "drawn"
 
-# The name of a file in the directory with the images, or `DRAWN_IMAGE`. Without path separators, it can't lead out of
-# the directory.
-ImageName = Annotated[str, StringConstraints(pattern=r"^(drawn|[A-Za-z0-9_-]+\.[a-z0-9]+)$")]
+# Without path separators, the name of a file can't lead out of its directory.
+_FILE_NAME_PATTERN = r"[A-Za-z0-9_-]+\.[a-z0-9]+"
 
-# The texts by language. Unlike new content, old content may lack some languages.
-type Translations[Fields: BaseModel] = Annotated[dict[ContentLanguageTag, Fields], Field(min_length=1)]
+# The name of a file in the directory with the images, or `DRAWN_IMAGE`.
+ImageName = Annotated[str, StringConstraints(pattern=rf"^({DRAWN_IMAGE}|{_FILE_NAME_PATTERN})$")]
+
+# The name of a file in the directory with the files of events.
+EventFileName = Annotated[str, StringConstraints(pattern=rf"^{_FILE_NAME_PATTERN}$")]
+
+# The language that all content of the old website has.
+OLD_LANGUAGE = "de"
+
+
+def _require_old_language[Fields: BaseModel](
+    translations: dict[ContentLanguageTag, Fields],
+) -> dict[ContentLanguageTag, Fields]:
+    if OLD_LANGUAGE not in translations:
+        message: Final = f"The texts in the language `{OLD_LANGUAGE}` are missing."
+        raise ValueError(message)
+    return translations
+
+
+# The texts by language. Unlike new content, old content may lack all languages except for German.
+type Translations[Fields: BaseModel] = Annotated[
+    dict[ContentLanguageTag, Fields],
+    AfterValidator(_require_old_language),
+]
 
 
 class _OldData(BaseModel):
@@ -58,9 +80,16 @@ class OldTag(_OldData):
 
 
 @final
+class OldSocialLink(_OldData):
+    # The name of a type of links in the database, such as `GitHub`.
+    type_name: str
+    url: WebUrl
+
+
+@final
 class OldPerson(_OldData):
     key: int
-    social_links: list[SocialLinkFields]
+    social_links: list[OldSocialLink]
 
 
 @final
@@ -70,13 +99,8 @@ class OldContributor(_OldData):
     person: int
     name: str
     photo: ImageName
-    translations: Translations[EventContributorTranslationFields]
-
-
-@final
-class OldSpeaker(_OldData):
-    profile: OldContributor
     visible_from: AwareDatetime
+    translations: Translations[EventContributorTranslationFields]
 
 
 @final
@@ -87,16 +111,17 @@ class OldSupporter(_OldData):
     url: WebUrl
     logo: ImageName
     dark_logo: ImageName | None
+    visible_from: AwareDatetime
     translations: Translations[SupporterTranslationFields]
 
 
 class _OldTalkBase(_OldData):
     key: int
     translations: Translations[TalkTranslationFields]
-    tags: list[int]
+    tags: Annotated[list[int], Field(min_length=1)]
     # In minutes.
     possible_durations: list[int]
-    recording_urls: list[WebUrl]
+    recording_url: WebUrl | None
 
 
 @final
@@ -123,12 +148,31 @@ class OldPanel(_OldTalkBase):
 
 
 @final
+class OldEventTranslation(_OldData):
+    title: str
+    subtitle: str
+    # A `.zip`, an `.mp4`, an image that is shown before the trailer starts, and a `.vtt`.
+    presskit: EventFileName | None
+    trailer: EventFileName | None
+    trailer_poster: EventFileName | None
+    trailer_subtitles: EventFileName | None
+    description_headline: str
+    description: str
+
+    @property
+    def file_names(self) -> set[str]:
+        names: Final = (self.presskit, self.trailer, self.trailer_poster, self.trailer_subtitles)
+        return {name for name in names if name is not None}
+
+
+@final
 class OldEvent(_OldData):
     fields: EventFields
-    translations: Translations[EventTranslationFields]
+    translations: Translations[OldEventTranslation]
+    # In the display order.
     sponsors: list[OldSupporter]
     media_partners: list[OldSupporter]
-    speakers: list[OldSpeaker]
+    speakers: list[OldContributor]
     team_members: list[OldContributor]
     talks: list[Annotated[OldTalk | OldPanel, Field(discriminator="format")]]
     # `talk_id` of an entry is the key of a talk.
@@ -141,6 +185,8 @@ def _duplicates(keys: list[int]) -> list[int]:
 
 @final
 class OldWebsiteData(_OldData):
+    # Whether everything about people is made up. Such data must never get into production.
+    anonymized: bool = False
     tags: list[OldTag]
     # In minutes.
     talk_durations: list[int]
@@ -156,7 +202,7 @@ class OldWebsiteData(_OldData):
                 yield f"The {name} {duplicates} exist more than once."
         for event in self.events:
             start = event.fields.start_date
-            speakers = [speaker.profile.person for speaker in event.speakers]
+            speakers = [speaker.person for speaker in event.speakers]
             team_members = [team_member.person for team_member in event.team_members]
             talks = [talk.key for talk in event.talks]
             for name, keys in [("speakers", speakers), ("team members", team_members), ("talks", talks)]:
@@ -181,6 +227,33 @@ class OldWebsiteData(_OldData):
         if problems:
             raise ValueError(" ".join(problems))
         return self
+
+    @property
+    def image_names(self) -> frozenset[str]:
+        """The names of all files that the directory with the images needs."""
+        names: Final[set[str]] = set()
+        for event in self.events:
+            names.update(contributor.photo for contributor in [*event.speakers, *event.team_members])
+            for supporter in [*event.sponsors, *event.media_partners]:
+                names.add(supporter.logo)
+                if supporter.dark_logo is not None:
+                    names.add(supporter.dark_logo)
+        return frozenset(names - {DRAWN_IMAGE})
+
+    @property
+    def event_file_names(self) -> frozenset[str]:
+        """The names of all files that the directory with the files of events needs."""
+        return frozenset(
+            name for event in self.events for texts in event.translations.values() for name in texts.file_names
+        )
+
+    def missing_files(self, directory: Path) -> list[Path]:
+        """The images and the files of events that don't exist, relative to the directory with the exported data."""
+        needed: Final = [
+            *(Path(IMAGES_DIRECTORY_NAME, name) for name in sorted(self.image_names)),
+            *(Path(EVENT_FILES_DIRECTORY_NAME, name) for name in sorted(self.event_file_names)),
+        ]
+        return [path for path in needed if not (directory / path).is_file()]
 
     @classmethod
     def read(cls, directory: Path) -> Self:

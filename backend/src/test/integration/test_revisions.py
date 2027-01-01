@@ -468,10 +468,13 @@ async def test_only_public_revisions_have_to_be_complete(
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("translation", "error"),
-    [(_translation("de", "Titel"), nullcontext()), (_translation("de", ""), pytest.raises(MissingValuesError))],
-    ids=["missing language", "blank text"],
+    [
+        pytest.param(_translation("de", "Titel"), nullcontext(), id="allowed gap"),
+        pytest.param(_translation("en", "Title"), pytest.raises(MissingChildRowsError), id="other missing language"),
+        pytest.param(_translation("de", ""), pytest.raises(MissingValuesError), id="blank text"),
+    ],
 )
-async def test_missing_rows_can_be_allowed_but_not_missing_values(
+async def test_only_the_allowed_rows_may_be_missing(
     engine: AsyncEngine,
     translation: ChildRow,
     error: AbstractContextManager[object],
@@ -488,7 +491,7 @@ async def test_missing_rows_can_be_allowed_but_not_missing_values(
                 action=RevisionAction.CREATED,
                 created_by=None,
                 content=_content(translations=(translation,)),
-                allow_missing_rows=True,
+                allowed_gaps={"translation": frozenset({("en",)})},
             )
 
 

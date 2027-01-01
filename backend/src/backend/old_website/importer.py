@@ -11,31 +11,42 @@ import sqlalchemy as sa
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.config import SETTINGS
+from backend.content_languages import SUPPORTED_DISPLAY_LANGUAGES
+from backend.events import add_event_revision
+from backend.files import store_file
 from backend.files import store_image
 from backend.models.content_language_types import ContentLanguageTag
+from backend.models.tables import CONTRIBUTOR_RELEASE
 from backend.models.tables import EVENT
 from backend.models.tables import EVENT_CONTRIBUTOR
 from backend.models.tables import MEDIA_PARTNER
 from backend.models.tables import SOCIAL_LINK
-from backend.models.tables import SPEAKER_RELEASE
+from backend.models.tables import SOCIAL_LINK_TYPE
 from backend.models.tables import SPONSOR
 from backend.models.tables import TAG
 from backend.models.tables import TALK_DURATION
 from backend.models.tables import ContributorKind
+from backend.models.tables import ContributorReleaseFields
 from backend.models.tables import EventContributorFields
-from backend.models.tables import SpeakerReleaseFields
+from backend.models.tables import EventTranslationFields
+from backend.models.tables import SocialLinkFields
 from backend.models.tables import SupporterFields
 from backend.models.tables import TalkDurationFields
 from backend.models.tables import User
 from backend.old_website.data import DRAWN_IMAGE
+from backend.old_website.data import EVENT_FILES_DIRECTORY_NAME
 from backend.old_website.data import IMAGES_DIRECTORY_NAME
+from backend.old_website.data import OLD_LANGUAGE
 from backend.old_website.data import OldContributor
 from backend.old_website.data import OldEvent
+from backend.old_website.data import OldEventTranslation
 from backend.old_website.data import OldPanel
 from backend.old_website.data import OldSupporter
 from backend.old_website.data import OldTalk
 from backend.old_website.data import OldWebsiteData
-from backend.recordings import set_recordings
+from backend.recordings import set_recording
+from backend.revisions import AllowedGaps
 from backend.revisions import RevisionContent
 from backend.revisions import add_identity
 from backend.revisions import add_revision
@@ -52,9 +63,18 @@ from backend.versioned_entities import VersionedEntity
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
 
+_PRODUCTION_ENVIRONMENT = "prod"
+
 _PHOTO_COLOR = "#0f766e"
 _LOGO_COLOR = "#1d4ed8"
 _DARK_LOGO_COLOR = "#fde047"
+
+# Old content may lack the texts in all other languages.
+_OLD_TEXT_GAPS: AllowedGaps = MappingProxyType(
+    {"translation": frozenset((language,) for language in SUPPORTED_DISPLAY_LANGUAGES - {OLD_LANGUAGE})},
+)
+# Some old talks have no possible durations, too.
+_OLD_TALK_GAPS: AllowedGaps = MappingProxyType({**_OLD_TEXT_GAPS, "possible_duration": frozenset()})
 
 
 @final
@@ -62,33 +82,74 @@ class DatabaseNotEmptyError(Exception):
     """The database already has events, tags or talk durations, so the import could add them a second time."""
 
 
+@final
+class AnonymizedDataError(Exception):
+    """Made-up people must not be imported in production."""
+
+
+@final
+class MissingFilesError(Exception):
+    """The directory lacks images or files of events that the data file names."""
+
+
+@final
+class UnknownSocialLinkTypeError(Exception):
+    """The database has no type of links with the name that the data file uses."""
+
+
 async def import_old_website(session: AsyncSession, directory: Path) -> None:
     """Adds the exported data of the old website, without committing it.
 
-    All content is public or approved. It may lack required translations, and talks may lack possible durations.
-    Everything else is checked in the same way as new content. The people get users without accounts.
+    All content is public or approved. It may lack English texts, and talks may lack possible durations. Everything else
+    is checked in the same way as new content. The people get users without accounts.
+
+    Raises `AnonymizedDataError`, `MissingFilesError`, `DatabaseNotEmptyError` or `UnknownSocialLinkTypeError` before
+    anything is written.
 
     @param directory: A directory with the format of `backend.old_website.data`.
     """
     data: Final = OldWebsiteData.read(directory)
+    if data.anonymized and SETTINGS.environment == _PRODUCTION_ENVIRONMENT:
+        raise AnonymizedDataError("The data is anonymized, so it can't be imported in production.")
+    missing_files: Final = data.missing_files(directory)
+    if missing_files:
+        message = f"The directory `{directory}` lacks the files {[str(path) for path in missing_files]}."
+        raise MissingFilesError(message)
     for entity in (EVENT, TAG, TALK_DURATION):
         if await session.scalar(sa.select(sa.exists().select_from(entity.identities))):
             message = f"The database already has entities of the kind `{entity.name}`."
             raise DatabaseNotEmptyError(message)
-    await _Importer(session, directory / IMAGES_DIRECTORY_NAME).run(data)
+    link_type_ids: Final = await _fetch_link_type_ids(session)
+    unknown_types: Final = {link.type_name for person in data.people for link in person.social_links} - set(
+        link_type_ids
+    )
+    if unknown_types:
+        message = f"The database has no types of links with the names {sorted(unknown_types)}."
+        raise UnknownSocialLinkTypeError(message)
+    await _Importer(session, directory, link_type_ids).run(data)
+
+
+async def _fetch_link_type_ids(session: AsyncSession) -> dict[str, int]:
+    """The IDs of the types of links by their name."""
+    types: Final = SOCIAL_LINK_TYPE.default_view
+    result: Final = await session.execute(sa.select(types.c.name, types.c[SOCIAL_LINK_TYPE.identity_column.name]))
+    return {row[0]: row[1] for row in result}
 
 
 @final
 class _Importer:
     """Remembers which IDs the objects of the data file got in the database."""
 
-    def __init__(self, session: AsyncSession, images_directory: Path) -> None:
+    def __init__(self, session: AsyncSession, directory: Path, link_type_ids: Mapping[str, int]) -> None:
         self._session: Final = session
-        self._images_directory: Final = images_directory
+        self._directory: Final = directory
+        self._link_type_ids: Final = link_type_ids
         # By their key in the data file, and the durations by their minutes.
         self._tag_ids: Final[dict[int, int]] = {}
         self._user_ids: Final[dict[int, int]] = {}
         self._duration_ids: Final[dict[int, int]] = {}
+        # The stored files of events by their name, since several languages can use the same file.
+        self._event_file_ids: Final[dict[str, UUID]] = {}
 
     async def run(self, data: OldWebsiteData) -> None:
         for tag in data.tags:
@@ -103,24 +164,36 @@ class _Importer:
             user_id = await self._add_user()
             for link in person.social_links:
                 link_id = await add_identity(self._session, SOCIAL_LINK, user_id=user_id)
-                await self._add(SOCIAL_LINK, link_id, link, state=RevisionState.APPROVED)
+                await self._add(
+                    SOCIAL_LINK,
+                    link_id,
+                    SocialLinkFields(social_link_type_id=self._link_type_ids[link.type_name], url=link.url),
+                    state=RevisionState.APPROVED,
+                )
             self._user_ids[person.key] = user_id
         for event in data.events:
             await self._add_event(event)
 
     async def _add_event(self, event: OldEvent) -> None:
         event_id: Final = await add_identity(self._session, EVENT)
-        await self._add_translated(EVENT, event_id, event.fields, event.translations)
+        _ = await add_event_revision(
+            self._session,
+            event_id,
+            event.fields,
+            {language: await self._event_translation(texts) for language, texts in event.translations.items()},
+            state=RevisionState.PUBLISHED,
+            action=RevisionAction.CREATED,
+            created_by=None,
+            allowed_gaps=_OLD_TEXT_GAPS,
+        )
         for entity, supporters in ((SPONSOR, event.sponsors), (MEDIA_PARTNER, event.media_partners)):
-            for supporter in supporters:
-                await self._add_supporter(entity, event_id, supporter)
+            for position, supporter in enumerate(supporters):
+                await self._add_supporter(entity, event_id, supporter, position)
         for team_member in event.team_members:
             _ = await self._add_contributor(event_id, ContributorKind.TEAM_MEMBER, team_member)
         speaker_ids: Final[dict[int, int]] = {}
         for speaker in event.speakers:
-            speaker_id = await self._add_contributor(event_id, ContributorKind.SPEAKER, speaker.profile)
-            await self._add(SPEAKER_RELEASE, speaker_id, SpeakerReleaseFields(visible_from=speaker.visible_from))
-            speaker_ids[speaker.profile.person] = speaker_id
+            speaker_ids[speaker.person] = await self._add_contributor(event_id, ContributorKind.SPEAKER, speaker)
         talk_ids: Final[dict[int, int]] = {}
         for talk in event.talks:
             talk_ids[talk.key] = await self._add_talk(event_id, talk, speaker_ids)
@@ -167,13 +240,13 @@ class _Importer:
             content,
             state=RevisionState.APPROVED,
             created_by=None,
-            allow_missing_rows=True,
+            allowed_gaps=_OLD_TALK_GAPS,
         )
-        if talk.recording_urls:
-            _ = await set_recordings(
+        if talk.recording_url is not None:
+            _ = await set_recording(
                 self._session,
                 talk_id,
-                talk.recording_urls,
+                talk.recording_url,
                 action=RevisionAction.CREATED,
                 created_by=None,
             )
@@ -203,9 +276,20 @@ class _Importer:
             columns={"copied_from": None},
             state=RevisionState.APPROVED,
         )
+        await self._add(
+            CONTRIBUTOR_RELEASE,
+            contributor_id,
+            ContributorReleaseFields(visible_from=contributor.visible_from),
+        )
         return contributor_id
 
-    async def _add_supporter(self, entity: VersionedEntity, event_id: int, supporter: OldSupporter) -> None:
+    async def _add_supporter(
+        self,
+        entity: VersionedEntity,
+        event_id: int,
+        supporter: OldSupporter,
+        position: int,
+    ) -> None:
         await self._add_translated(
             entity,
             await add_identity(self._session, entity, event_id=event_id),
@@ -218,6 +302,8 @@ class _Importer:
                     if supporter.dark_logo is None
                     else await self._store_logo(supporter.name, supporter.dark_logo, _DARK_LOGO_COLOR)
                 ),
+                visible_from=supporter.visible_from,
+                position=position,
             ),
             supporter.translations,
         )
@@ -235,7 +321,32 @@ class _Importer:
         return await store_image(self._session, logo, name=image_name, uploaded_by=None)
 
     def _read_image(self, image_name: str) -> bytes:
-        return (self._images_directory / image_name).read_bytes()
+        return (self._directory / IMAGES_DIRECTORY_NAME / image_name).read_bytes()
+
+    async def _event_translation(self, texts: OldEventTranslation) -> EventTranslationFields:
+        return EventTranslationFields(
+            title=texts.title,
+            subtitle=texts.subtitle,
+            presskit_id=await self._store_event_file(texts.presskit),
+            trailer_id=await self._store_event_file(texts.trailer),
+            trailer_poster_id=await self._store_event_file(texts.trailer_poster, is_image=True),
+            trailer_subtitles_id=await self._store_event_file(texts.trailer_subtitles),
+            description_headline=texts.description_headline,
+            description=texts.description,
+        )
+
+    async def _store_event_file(self, name: str | None, *, is_image: bool = False) -> UUID | None:
+        if name is None:
+            return None
+        if name not in self._event_file_ids:
+            path: Final = self._directory / EVENT_FILES_DIRECTORY_NAME / name
+            if is_image:
+                file_id = await store_image(self._session, path.read_bytes(), name=name, uploaded_by=None)
+            else:
+                with path.open("rb") as file:
+                    file_id = await store_file(self._session, file, name=name, uploaded_by=None)
+            self._event_file_ids[name] = file_id
+        return self._event_file_ids[name]
 
     async def _add(
         self,
@@ -273,5 +384,5 @@ class _Importer:
             translations=translations,
             columns=columns,
             state=state,
-            allow_missing_rows=True,
+            allowed_gaps=_OLD_TEXT_GAPS,
         )
