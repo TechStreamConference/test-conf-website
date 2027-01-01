@@ -87,18 +87,18 @@ No integration branch needed.
 
 ### 2. Backend for the front page
 
-- [ ] 2.1 Events, global values and static pages as versioned entities (M)
-- [ ] 2.2 Roles and permissions (L)
-- [ ] 2.3 Speaker and team member profiles (L)
-- [ ] 2.4 Social links (M)
-- [ ] 2.5 Talks and panel discussions (L)
-- [ ] 2.6 Time slots (M)
-- [ ] 2.7 Sponsors and media partners (S)
-- [ ] 2.8 File upload and image processing (M)
-- [ ] 2.9 Release dates: the API hides data until its date (M)
-- [ ] 2.10 Imprint and privacy policy (S)
-- [ ] 2.11 First version of the data import (L)
-- [ ] 2.12 Test the import of old accounts and passwords into ZITADEL (S)
+- [x] 2.1 Events, global values and static pages as versioned entities (M)
+- [x] 2.2 Roles and permissions (L)
+- [x] 2.3 Speaker and team member profiles (L)
+- [x] 2.4 Social links (M)
+- [x] 2.5 Talks and panel discussions (L)
+- [x] 2.6 Time slots (M)
+- [x] 2.7 Sponsors and media partners (S)
+- [x] 2.8 File upload and image processing (M)
+- [x] 2.9 Release dates: the API hides data until its date (M)
+- [x] 2.10 Imprint and privacy policy (S)
+- [x] 2.11 First version of the data import (L)
+- [x] 2.12 Test the import of old accounts and passwords into ZITADEL (S)
 
 ### 3. Low-level administration
 
