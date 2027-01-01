@@ -215,7 +215,11 @@ async def empty_db(db: AsyncSession) -> AsyncSession:
 
 
 async def _get(api: httpx.AsyncClient, path: str) -> bytes:
-    response: Final = await api.get(path, headers={"Accept-Language": "en"})
+    """
+    @param path: Relative to the first version of the API, or the address of a file.
+    """
+    relative_path: Final = path.removeprefix(f"{SETTINGS.backend_root_uri}/v1/")
+    response: Final = await api.get(relative_path, headers={"Accept-Language": "en"})
     assert response.status_code == httpx.codes.OK, response.text
     return response.content
 
