@@ -13,6 +13,7 @@ import sqlalchemy as sa
 from fastapi import APIRouter
 from fastapi.responses import FileResponse
 from fastapi.responses import RedirectResponse
+from fastapi.responses import Response
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
@@ -55,7 +56,7 @@ _REVISION_TABLE_ATTRIBUTES = frozenset({"revision_table", "child_tables"})
 # rule cannot apply to them. Matched by identity so that a same-named local class
 # does not slip through. `NoneType` is a 204 No Content endpoint: it has no
 # response body and therefore no generated client model either.
-_EXEMPT_RESPONSE_TYPES = frozenset[type]({FileResponse, RedirectResponse, type(None)})
+_EXEMPT_RESPONSE_TYPES = frozenset[type]({Response, FileResponse, RedirectResponse, type(None)})
 
 
 def _collect_routes(router: APIRouter) -> list[APIRoute]:

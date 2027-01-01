@@ -1,7 +1,7 @@
 """Storing uploaded files and converting images.
 
-A stored file never changes. A new version is a new file with a new name, so clients can cache files forever. The names
-are random, so nobody can guess the address of a file that is not public yet.
+A stored file never changes. A new version is a new file with a new name. The names are random, so nobody can guess the
+address of a file that is not public yet. Images are also only served while something public shows them.
 """
 
 import asyncio
@@ -102,6 +102,8 @@ _DECODING_ERRORS = (
     struct.error,
 )
 
+_UUID_LENGTH = 36
+
 _PUBLIC_NAME_PATTERN = re.compile(
     r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:-[1-9][0-9]*\.webp|\.(?:mp4|vtt|zip))",
 )
@@ -116,6 +118,8 @@ class UnsupportedFileError(Exception):
 class PublicFile(NamedTuple):
     path: Path
     media_type: str
+    # `None` if the file is not an image.
+    image_id: UUID | None
 
 
 @final
@@ -395,9 +399,15 @@ async def fetch_images(session: AsyncSession, file_ids: Collection[UUID]) -> dic
 
 
 def find_public_file(public_name: str) -> PublicFile | None:
-    """The file with this name in its address, or `None` if there is none. Originals of images are never found."""
+    """The file with this name in its address, or `None` if there is none. Originals of images are never found.
+
+    This doesn't check whether the public may see an image.
+    """
     # The pattern allows no path separators, so the path can't leave the directory.
     if _PUBLIC_NAME_PATTERN.fullmatch(public_name) is None:
         return None
     path: Final = _public_directory() / public_name
-    return PublicFile(path, _PUBLIC_MEDIA_TYPES[path.suffix]) if path.is_file() else None
+    if not path.is_file():
+        return None
+    image_id: Final = UUID(public_name[:_UUID_LENGTH]) if path.suffix == ".webp" else None
+    return PublicFile(path, _PUBLIC_MEDIA_TYPES[path.suffix], image_id)

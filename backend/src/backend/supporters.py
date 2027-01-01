@@ -2,11 +2,13 @@
 
 from collections.abc import Sequence
 from typing import Final
+from uuid import UUID
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.events import PublicEvent
+from backend.events import public_event_ids
 from backend.files import fetch_images
 from backend.models.responses import SupporterV1
 from backend.models.tables import MEDIA_PARTNER
@@ -16,6 +18,32 @@ from backend.models.tables import SupporterTranslationFields
 from backend.translations import fetch_translated
 from backend.utils import utc_now
 from backend.versioned_entities import VersionedEntity
+
+
+def _released_supporter_ids(entity: VersionedEntity) -> sa.Select[tuple[int]]:
+    """Selects the sponsors or media partners whose own publish date is reached. No date means hidden. The public may
+    see them if the event is public, too.
+    """
+    view: Final = entity.default_view
+    return (
+        sa
+        .select(entity.identities.c.id)
+        .join(view, view.c[entity.identity_column.name] == entity.identities.c.id)
+        .where(view.c.visible_from <= utc_now())
+    )
+
+
+def public_logo_ids() -> list[sa.Select[tuple[UUID | None]]]:
+    """Selects the logos for both themes of all public sponsors and media partners."""
+    return [
+        sa.select(entity.default_view.c[name]).where(
+            entity.default_view.c[entity.identity_column.name].in_(
+                _released_supporter_ids(entity).where(entity.identities.c.event_id.in_(public_event_ids())),
+            ),
+        )
+        for entity in (SPONSOR, MEDIA_PARTNER)
+        for name in ("logo_id", "dark_logo_id")
+    ]
 
 
 async def fetch_public_sponsors(
@@ -42,19 +70,14 @@ async def _fetch_supporters(
     event: PublicEvent,
     language_ranges: Sequence[str],
 ) -> list[SupporterV1]:
-    identities: Final = entity.identities
     view: Final = entity.child_views["translation"]
     supporters: Final = await fetch_translated(
         session,
         entity,
         SupporterFields,
         SupporterTranslationFields,
-        sa.and_(
-            view.c[entity.identity_column.name].in_(
-                sa.select(identities.c.id).where(identities.c.event_id == event.event_id),
-            ),
-            # Entries without a date don't fulfill this condition either.
-            view.c.visible_from <= utc_now(),
+        view.c[entity.identity_column.name].in_(
+            _released_supporter_ids(entity).where(entity.identities.c.event_id == event.event_id),
         ),
         order_by=[view.c.position],
     )

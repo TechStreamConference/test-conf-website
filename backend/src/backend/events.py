@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from collections.abc import Mapping
 from collections.abc import Sequence
 from datetime import datetime
+from typing import Any
 from typing import Final
 from typing import Literal
 from typing import NamedTuple
@@ -11,12 +12,15 @@ from typing import Self
 from typing import final
 from uuid import UUID
 
+import sqlalchemy as sa
 from fastapi import status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models.content_language_types import ContentLanguageTag
 from backend.models.responses import EventNotFoundResponseV1
 from backend.models.responses import InvalidSequenceNumberResponseV1
+from backend.models.responses import RequestValidationErrorResponseV1
+from backend.models.responses import UnsupportedLanguageTagResponseV1
 from backend.models.tables import EVENT
 from backend.models.tables import EventFields
 from backend.models.tables import EventTranslationFields
@@ -44,6 +48,23 @@ _FILE_MEDIA_TYPES = {
 @final
 class InvalidEventFileError(Exception):
     """A file of an event doesn't exist or is of the wrong kind."""
+
+
+# OpenAPI description of the errors of `require_current_event` and of an unsupported language.
+CURRENT_EVENT_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    status.HTTP_404_NOT_FOUND: {"model": EventNotFoundResponseV1},
+    status.HTTP_422_UNPROCESSABLE_CONTENT: {"model": UnsupportedLanguageTagResponseV1},
+}
+
+# OpenAPI description of the errors of `require_numbered_event` and of an unsupported language.
+NUMBERED_EVENT_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    status.HTTP_400_BAD_REQUEST: {"model": InvalidSequenceNumberResponseV1},
+    status.HTTP_404_NOT_FOUND: {"model": EventNotFoundResponseV1},
+    # FastAPI rejects a `year` or `sequence_number` that doesn’t match its type.
+    status.HTTP_422_UNPROCESSABLE_CONTENT: {
+        "model": UnsupportedLanguageTagResponseV1 | RequestValidationErrorResponseV1,
+    },
+}
 
 
 @final
@@ -77,8 +98,20 @@ class PublicEvent(NamedTuple):
         )
 
 
+def public_event_ids() -> sa.Select[tuple[int]]:
+    """Selects the IDs of all events whose publish date is reached. No date means hidden."""
+    view: Final = EVENT.default_view
+    return sa.select(view.c.event_id).where(view.c.publish_date <= utc_now())
+
+
+def public_poster_ids() -> sa.Select[tuple[UUID | None]]:
+    """Selects the preview images of the trailers of all public events."""
+    view: Final = EVENT.child_views["translation"]
+    return sa.select(view.c.trailer_poster_id).where(view.c.event_id.in_(public_event_ids()))
+
+
 async def fetch_public_events(session: AsyncSession) -> list[PublicEvent]:
-    """All events whose publish date is reached, sorted by their start date. No date means hidden."""
+    """All public events, sorted by their start date."""
     view: Final = EVENT.child_views["translation"]
     events: Final[list[PublicEvent]] = []
     for event in await fetch_translated(
@@ -86,7 +119,7 @@ async def fetch_public_events(session: AsyncSession) -> list[PublicEvent]:
         EVENT,
         EventFields,
         EventTranslationFields,
-        view.c.publish_date <= utc_now(),
+        view.c.event_id.in_(public_event_ids()),
         order_by=[view.c.start_date],
     ):
         events.append(PublicEvent.after(events[-1] if events else None, event))

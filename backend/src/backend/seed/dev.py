@@ -17,6 +17,7 @@ from backend.events import add_event_revision
 from backend.files import store_file
 from backend.files import store_image
 from backend.models.content_language_types import ContentLanguageTag
+from backend.models.tables import CONTRIBUTOR_RELEASE
 from backend.models.tables import EVENT
 from backend.models.tables import EVENT_CONTRIBUTOR
 from backend.models.tables import GLOBAL_VALUE
@@ -24,6 +25,7 @@ from backend.models.tables import MEDIA_PARTNER
 from backend.models.tables import SPONSOR
 from backend.models.tables import STATIC_PAGE
 from backend.models.tables import ContributorKind
+from backend.models.tables import ContributorReleaseFields
 from backend.models.tables import EventContributorFields
 from backend.models.tables import EventContributorTranslationFields
 from backend.models.tables import EventFields
@@ -109,7 +111,7 @@ async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
         event_fakers = {language: fakers_by_language[language] for language in event_spec.languages}
         for entity in (SPONSOR, MEDIA_PARTNER):
             await _seed_supporters(session, entity, event_id, start_date, rng=rng, fakers_by_language=event_fakers)
-        await _seed_contributors(session, event_id, people, rng=rng, fakers_by_language=event_fakers)
+        await _seed_contributors(session, event_id, start_date, people, rng=rng, fakers_by_language=event_fakers)
 
     await session.commit()
 
@@ -140,24 +142,26 @@ async def _seed_people(session: AsyncSession, num_users: int, *, rng: random.Ran
 async def _seed_contributors(
     session: AsyncSession,
     event_id: int,
+    start_date: date,
     people: list[_Person],
     *,
     rng: random.Random,
     fakers_by_language: dict[ContentLanguageTag, Faker],
 ) -> None:
     """Makes about a third of the people team members of an event, and the others speakers. One speaker still waits for
-    approval, and another one has changed their approved profile.
+    approval, and another one has changed their approved profile. The last speaker has no public date.
     """
     shuffled: Final = rng.sample(people, len(people))
     num_team_members: Final = len(people) // 3
     for index, person in enumerate(shuffled):
+        is_team_member = index < num_team_members
         is_waiting = index == num_team_members
         contributor_id = await add_identity(
             session,
             EVENT_CONTRIBUTOR,
             user_id=person.user_id,
             event_id=event_id,
-            kind=ContributorKind.TEAM_MEMBER if index < num_team_members else ContributorKind.SPEAKER,
+            kind=ContributorKind.TEAM_MEMBER if is_team_member else ContributorKind.SPEAKER,
         )
         await seed_translated_content(
             session,
@@ -174,6 +178,21 @@ async def _seed_contributors(
             columns={"copied_from": None},
             state=RevisionState.PENDING if is_waiting else RevisionState.APPROVED,
         )
+        if not is_waiting and index < len(shuffled) - 1:
+            _ = await add_revision(
+                session,
+                CONTRIBUTOR_RELEASE,
+                contributor_id,
+                state=RevisionState.PUBLISHED,
+                action=RevisionAction.CREATED,
+                created_by=None,
+                content=RevisionContent(
+                    fields=ContributorReleaseFields(
+                        # People are announced in groups.
+                        visible_from=_date_to_datetime(start_date - timedelta(days=rng.choice([60, 45, 30]))),
+                    ),
+                ),
+            )
         if index == num_team_members + 1:
             _ = await add_revision(
                 session,

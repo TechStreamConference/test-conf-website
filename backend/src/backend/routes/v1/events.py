@@ -1,5 +1,4 @@
 from typing import Annotated
-from typing import Any
 from typing import Final
 from typing import Literal
 from uuid import UUID
@@ -16,36 +15,20 @@ from backend.content_language_selection import get_requested_language_ranges
 from backend.content_language_selection import language_details_v1_from_selection
 from backend.content_language_selection import select_content_language
 from backend.database import get_session
+from backend.events import CURRENT_EVENT_ERROR_RESPONSES
+from backend.events import NUMBERED_EVENT_ERROR_RESPONSES
 from backend.events import PublicEvent
 from backend.events import require_current_event
 from backend.events import require_numbered_event
 from backend.files import fetch_file_url
 from backend.files import fetch_images
-from backend.models.responses import EventNotFoundResponseV1
 from backend.models.responses import EventResponseV1
-from backend.models.responses import InvalidSequenceNumberResponseV1
 from backend.models.responses import MediaPartnersResponseV1
-from backend.models.responses import RequestValidationErrorResponseV1
 from backend.models.responses import SponsorsResponseV1
-from backend.models.responses import UnsupportedLanguageTagResponseV1
 from backend.supporters import fetch_public_media_partners
 from backend.supporters import fetch_public_sponsors
 
 ROUTER = APIRouter()
-
-_CURRENT_EVENT_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
-    status.HTTP_404_NOT_FOUND: {"model": EventNotFoundResponseV1},
-    status.HTTP_422_UNPROCESSABLE_CONTENT: {"model": UnsupportedLanguageTagResponseV1},
-}
-
-_NUMBERED_EVENT_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
-    status.HTTP_400_BAD_REQUEST: {"model": InvalidSequenceNumberResponseV1},
-    status.HTTP_404_NOT_FOUND: {"model": EventNotFoundResponseV1},
-    # FastAPI rejects a `year` or `sequence_number` that doesn’t match its type.
-    status.HTTP_422_UNPROCESSABLE_CONTENT: {
-        "model": UnsupportedLanguageTagResponseV1 | RequestValidationErrorResponseV1,
-    },
-}
 
 
 @ROUTER.get(
@@ -55,7 +38,7 @@ _NUMBERED_EVENT_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     status_code=status.HTTP_200_OK,
     responses={
         status.HTTP_200_OK: {"model": EventResponseV1, "headers": CONTENT_LANGUAGE_RESPONSE_HEADERS},
-        **_CURRENT_EVENT_ERROR_RESPONSES,
+        **CURRENT_EVENT_ERROR_RESPONSES,
     },
     operation_id="get current event v1",
 )
@@ -77,7 +60,7 @@ async def get_current_event(
     status_code=status.HTTP_200_OK,
     responses={
         status.HTTP_200_OK: {"model": EventResponseV1, "headers": CONTENT_LANGUAGE_RESPONSE_HEADERS},
-        **_NUMBERED_EVENT_ERROR_RESPONSES,
+        **NUMBERED_EVENT_ERROR_RESPONSES,
     },
     operation_id="get event by year and sequence number v1",
 )
@@ -99,7 +82,7 @@ async def get_event_by_year_and_sequence_number(
     status_code=status.HTTP_200_OK,
     responses={
         status.HTTP_200_OK: {"model": SponsorsResponseV1, "headers": LANGUAGE_NEGOTIATION_RESPONSE_HEADERS},
-        **_CURRENT_EVENT_ERROR_RESPONSES,
+        **CURRENT_EVENT_ERROR_RESPONSES,
     },
     operation_id="get sponsors of current event v1",
 )
@@ -118,7 +101,7 @@ async def get_sponsors_of_current_event(
     status_code=status.HTTP_200_OK,
     responses={
         status.HTTP_200_OK: {"model": SponsorsResponseV1, "headers": LANGUAGE_NEGOTIATION_RESPONSE_HEADERS},
-        **_NUMBERED_EVENT_ERROR_RESPONSES,
+        **NUMBERED_EVENT_ERROR_RESPONSES,
     },
     operation_id="get sponsors of event v1",
 )
@@ -139,7 +122,7 @@ async def get_sponsors_of_event(
     status_code=status.HTTP_200_OK,
     responses={
         status.HTTP_200_OK: {"model": MediaPartnersResponseV1, "headers": LANGUAGE_NEGOTIATION_RESPONSE_HEADERS},
-        **_CURRENT_EVENT_ERROR_RESPONSES,
+        **CURRENT_EVENT_ERROR_RESPONSES,
     },
     operation_id="get media partners of current event v1",
 )
@@ -158,7 +141,7 @@ async def get_media_partners_of_current_event(
     status_code=status.HTTP_200_OK,
     responses={
         status.HTTP_200_OK: {"model": MediaPartnersResponseV1, "headers": LANGUAGE_NEGOTIATION_RESPONSE_HEADERS},
-        **_NUMBERED_EVENT_ERROR_RESPONSES,
+        **NUMBERED_EVENT_ERROR_RESPONSES,
     },
     operation_id="get media partners of event v1",
 )

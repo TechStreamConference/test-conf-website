@@ -14,6 +14,7 @@ import backend.utils as utils_module
 from backend.config import SETTINGS
 from backend.config import Settings
 from backend.models.responses import NotAuthenticatedResponseV1
+from backend.utils import alphabetical_key
 from backend.utils import create_http_exception
 from backend.utils import generate_browser_secret
 from backend.utils import generate_session_token
@@ -111,3 +112,22 @@ def test_create_http_exception_preserves_multi_field_body() -> None:
 
     assert exception.status_code == 400
     assert exception.detail == {"detail": "bad", "reason": "invalid"}
+
+
+def test_alphabetical_key_sorts_letters_like_their_base_letters() -> None:
+    names: Final = ["Zoe", "Øystein", "Pia", "Æneas", "Ødön", "Lutz", "Łukasz", "Đorđe", "Eva", "Dora", "Änne", "Lea"]
+
+    assert sorted(names, key=alphabetical_key) == [
+        "Æneas",
+        "Änne",
+        "Dora",
+        "Đorđe",
+        "Eva",
+        "Lea",
+        "Łukasz",
+        "Lutz",
+        "Ødön",
+        "Øystein",
+        "Pia",
+        "Zoe",
+    ]
