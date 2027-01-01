@@ -129,9 +129,15 @@ async def test_find_or_create_user_rejects_flushed_user_without_id() -> None:
 @pytest.mark.asyncio
 async def test_find_or_create_user_recovers_from_concurrent_creation() -> None:
     db: Final = _db()
+    existing_account: Final = Account(
+        user_id=99,
+        zitadel_user_id=_claims().subject,
+        email="placeholder@example.com",
+        username="placeholder",
+    )
     db.execute.side_effect = [
         _result_with_optional(None),
-        Mock(scalar_one=Mock(return_value=99)),
+        Mock(scalar_one=Mock(return_value=existing_account)),
     ]
 
     async def flush_pending() -> None:
@@ -147,6 +153,8 @@ async def test_find_or_create_user_recovers_from_concurrent_creation() -> None:
     result: Final = await find_or_create_user(db, _claims())
 
     assert result == 99
+    claims: Final = _claims()
+    assert (existing_account.email, existing_account.username) == (claims.email, claims.preferred_username)
     assert db.begin.call_count == 2
     assert db.begin.return_value.__aenter__.await_count == 2
     assert db.begin.return_value.__aexit__.await_count == 2

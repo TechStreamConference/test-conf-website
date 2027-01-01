@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.content_languages import SUPPORTED_DISPLAY_LANGUAGES
 from backend.models.content_language_types import ContentLanguageTag
+from backend.models.tables import GLOBAL_VALUE
+from backend.models.tables import GlobalKey
 from backend.models.tables import StaticPageTranslationFields
 from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
@@ -29,6 +31,11 @@ def static_page_translations(name: str) -> dict[ContentLanguageTag, BaseModel]:
         )
         for language_tag in SUPPORTED_DISPLAY_LANGUAGES
     }
+
+
+async def is_content_seeded(session: AsyncSession) -> bool:
+    """Whether a seeder has already written its content."""
+    return await GLOBAL_VALUE.latest_revision(session, GlobalKey.FOOTER_TEXT) is not None
 
 
 async def seed_translated_content(

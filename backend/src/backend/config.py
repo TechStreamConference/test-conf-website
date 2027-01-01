@@ -13,14 +13,14 @@ from backend.locales import Bcp47Locale
 from backend.timezones import IanaTimezone
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
-_ROOT_ENV_FILE = _REPO_ROOT / ".env"
+ROOT_ENV_FILE = _REPO_ROOT / ".env"
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
 @final
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=_ROOT_ENV_FILE, extra="ignore")
+    model_config = SettingsConfigDict(env_file=ROOT_ENV_FILE, extra="ignore")
 
     environment: str = Field(min_length=1)
     frontend_root_uri: str = Field(min_length=1)

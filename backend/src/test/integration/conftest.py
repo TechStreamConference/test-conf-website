@@ -6,6 +6,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from alembic.config import Config
+from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -13,11 +14,16 @@ from testcontainers.community.postgres import PostgresContainer
 
 from alembic import command
 from backend.config import SETTINGS
+from backend.models.tables import PermissionLevel
+from backend.seed.administrators import SeededAdministrator
 from backend.seed.cli import Environment
 from backend.seed.cli import _run  # type: ignore[reportPrivateUsage]
 
 from .database import MIGRATIONS_PATH
 from .database import POSTGRES_IMAGE
+
+# The only administrator in the database of the tests.
+SEEDED_OWNER_ZITADEL_ID = "seeded-owner"
 
 _POSTGRES = PostgresContainer(POSTGRES_IMAGE)
 _MAX_BACKEND_REACHABILITY_ATTEMPTS = 5
@@ -75,6 +81,7 @@ async def migrate_and_seed_database(backend_is_reachable: bool) -> AsyncGenerato
 
         await _run(
             environment=Environment.DEV,
+            administrators=[SeededAdministrator(SEEDED_OWNER_ZITADEL_ID, PermissionLevel.OWNER)],
             num_users=10,
             seed=12345,
             session_factory_override=factory,
@@ -84,3 +91,31 @@ async def migrate_and_seed_database(backend_is_reachable: bool) -> AsyncGenerato
         yield database_url
     finally:
         _POSTGRES.stop()
+
+
+@pytest_asyncio.fixture
+async def db_engine(migrate_and_seed_database: str) -> AsyncGenerator[AsyncEngine]:
+    """An engine for the migrated and seeded database of the tests."""
+    engine: Final = create_async_engine(migrate_and_seed_database)
+    try:
+        yield engine
+    finally:
+        await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def db(db_engine: AsyncEngine) -> AsyncGenerator[AsyncSession]:
+    """A session for the migrated and seeded database of the tests. All changes are rolled back after the test, even if
+    the tested code commits them.
+    """
+    async with db_engine.connect() as connection:
+        transaction: Final = await connection.begin()
+        try:
+            async with AsyncSession(
+                connection,
+                expire_on_commit=False,
+                join_transaction_mode="create_savepoint",
+            ) as session:
+                yield session
+        finally:
+            await transaction.rollback()
