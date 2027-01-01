@@ -64,6 +64,10 @@ Most of these rules were already decided, but only the database structure and so
 - **Owners** can't demote or remove themselves, and there is always at least one owner (#519).
 - **English texts:** old profiles and talks with only German texts need English texts before they can be changed or restored.
 
+### Old talks without a possible duration
+
+Every talk needs at least one possible duration, but the 21 talks from 2024 have none. The import now uses their length in the old schedule. So admins can edit them like all other talks. This replaces the exception for old talks in the plan for block 2.
+
 ## Forms
 
 - The forms are generated from the definitions of the data in the backend. A new field appears in the form without extra work.
@@ -114,9 +118,12 @@ Email address and username are only shown. They belong to our login service and 
 - The accepted file types are the same as in block 2.
 - Logged-in admins can see all images, also those that are not public. The forms need this for the preview.
 
-**Unused files** are deleted automatically 7 days after the upload. A file is unused if no version of any data refers to it, not even an old one. Files on the disk without an entry in the database are deleted, too (#537).
+**Unused files** are deleted automatically 7 days after the upload. There are two cases:
 
-Files can't be deleted from the database today, except for the deletion of personal data. This cleanup becomes the second exception. It is added to `docs/versioned-data-and-concurrency-design.md` together with the code.
+- **The upload was finished, but no version of any data refers to the file,** not even an old one. For example, somebody uploaded it and then closed the form. The file and its database entries are deleted, because the entries contain the file name and the uploader.
+- **The upload failed halfway.** Then the file may be on the disk without a database entry. Only the file is deleted (#537).
+
+Today, database entries of files can only be deleted when personal data is erased. This cleanup becomes the second exception. It is added to `docs/versioned-data-and-concurrency-design.md` together with the code.
 
 **Before large files can be uploaded on staging,** the limits of the web servers have to be raised: in our configuration, and on the server itself, where 128 MB seems to be the limit. The change on the server is made by hand.
 
@@ -124,12 +131,13 @@ Files can't be deleted from the database today, except for the deletion of perso
 
 The code is developed on `integration/03-low-level-administration`, which is based on the integration branch of block 2. Its size in the roadmap changes: 3.2 is now large (L) because of the shared layer.
 
-1. Shared layer: permissions, conflicts and the tests for all routes (#527, #88)
-2. Rules for each kind of data
-3. File upload and cleanup
-4. Routes for the generated forms, and the CI check for tables
-5. Pages: lists, forms, old versions and conflicts
-6. Users, bans, admins and owners
+1. Import: possible durations for the talks from 2024
+2. Shared layer: permissions, conflicts and the tests for all routes (#527, #88)
+3. Rules for each kind of data
+4. File upload and cleanup
+5. Routes for the generated forms, and the CI check for tables
+6. Pages: lists, forms, old versions and conflicts
+7. Users, bans, admins and owners
 
 ## Tests
 
@@ -140,5 +148,6 @@ The code is developed on `integration/03-low-level-administration`, which is bas
 - A removed person who is approved again stays hidden until a new date is set.
 - A change that waits for a review never becomes public by accident.
 - Files that are too large or have a wrong type are rejected. Used files are never deleted, also if only an old version uses them.
+- The import gives a talk without possible durations its length in the schedule.
 - After logging a user out, all their sessions are invalid.
 - Every kind of data with a form can be created, changed, removed and restored in an automatic test. Exceptions are data that can't be created or removed, such as the imprint.
