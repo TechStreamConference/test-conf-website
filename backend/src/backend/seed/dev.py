@@ -39,10 +39,10 @@ from backend.seed.files import MADE_UP_TRAILER
 from backend.seed.files import create_captions
 from backend.seed.files import create_presskit
 from backend.seed.files import draw_poster
-from backend.workflows import RevisionAction
-from backend.workflows import RevisionState
 from backend.seed.images import draw_logo
 from backend.versioned_entities import VersionedEntity
+from backend.workflows import RevisionAction
+from backend.workflows import RevisionState
 
 _CONFERENCE_NAME = "Tech Stream Conference"
 
@@ -383,6 +383,7 @@ async def _seed_supporters(
                 for language, faker in fakers_by_language.items()
             },
         )
+
 
 async def _store(session: AsyncSession, name: str, content: bytes) -> UUID:
     return await store_file(session, io.BytesIO(content), name=name, uploaded_by=None)

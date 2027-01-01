@@ -351,6 +351,8 @@ class SupporterFields(BaseModel):
     url: str
     logo_id: UUID
     dark_logo_id: UUID | None  # For the dark theme. Without it, `logo_id` is used for both themes.
+    visible_from: AwareDatetime | None  # No date means hidden.
+    position: int  # Lower numbers come first. Several entries can have the same number.
 
 
 @final

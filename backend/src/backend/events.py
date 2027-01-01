@@ -142,6 +142,8 @@ def _require_event(event: PublicEvent | None) -> PublicEvent:
     if event is None:
         raise create_http_exception(status.HTTP_404_NOT_FOUND, EventNotFoundResponseV1())
     return event
+
+
 async def add_event_revision(
     session: AsyncSession,
     event_id: int,

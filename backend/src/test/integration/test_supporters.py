@@ -1,6 +1,5 @@
 """Tests which sponsors and media partners the public sees, with a real PostgreSQL database."""
 
-from collections.abc import Mapping
 from datetime import UTC
 from datetime import date
 from datetime import datetime
@@ -45,7 +44,6 @@ class _Kind(NamedTuple):
 
     entity: VersionedEntity
     path: str
-    visible_from_field: str
 
     async def fetch(
         self, api: httpx.AsyncClient, *, event: str = f"/{_YEAR}/1", language: str = "de"
@@ -58,12 +56,12 @@ class _Kind(NamedTuple):
 
 
 _KINDS = [
-    pytest.param(_Kind(SPONSOR, "sponsors", "sponsors_visible_from"), id="sponsors"),
-    pytest.param(_Kind(MEDIA_PARTNER, "media-partners", "media_partners_visible_from"), id="media partners"),
+    pytest.param(_Kind(SPONSOR, "sponsors"), id="sponsors"),
+    pytest.param(_Kind(MEDIA_PARTNER, "media-partners"), id="media partners"),
 ]
 
 
-async def _add_event(db: AsyncSession, dates: Mapping[str, datetime | None], *, month: int = 5) -> int:
+async def _add_event(db: AsyncSession, *, month: int = 5, **dates: datetime | None) -> int:
     return await add_event(db, event_fields(date(_YEAR, month, 1)).model_copy(update=dates))
 
 
@@ -75,6 +73,8 @@ async def _add_supporter(
     languages: tuple[str, ...] = ("de", "en"),
     *,
     has_dark_logo: bool = False,
+    visible_from: datetime | None = _PAST,
+    position: int = 0,
 ) -> int:
     identity: Final = await add_identity(db, entity, event_id=event_id)
     await insert_revision(
@@ -86,6 +86,8 @@ async def _add_supporter(
             url="https://example.com",
             logo_id=await add_image(db, 200),
             dark_logo_id=await add_image(db, 100) if has_dark_logo else None,
+            visible_from=visible_from,
+            position=position,
         ),
         {
             language: SupporterTranslationFields(alternative_text=f"Logo ({language})", copyright=f"© ({language})")
@@ -105,23 +107,35 @@ async def _add_supporter(
         pytest.param(_PAST, True, id="past date"),
     ],
 )
-async def test_supporters_are_public_from_the_date_of_the_event(
+async def test_supporters_are_public_from_their_own_date(
     db: AsyncSession,
     api: httpx.AsyncClient,
     kind: _Kind,
     visible_from: datetime | None,
     is_visible: bool,
 ) -> None:
-    # The dates of the other kind must not have an effect.
-    dates: Final = dict.fromkeys(
-        ("sponsors_visible_from", "media_partners_visible_from"), None if is_visible else _PAST
-    )
-    event_id: Final = await _add_event(db, {**dates, kind.visible_from_field: visible_from})
-    supporter_id: Final = await _add_supporter(db, kind.entity, event_id)
+    event_id: Final = await _add_event(db)
+    public_id: Final = await _add_supporter(db, kind.entity, event_id)
+    supporter_id: Final = await _add_supporter(db, kind.entity, event_id, visible_from=visible_from)
 
     supporters: Final = await kind.fetch(api)
 
-    assert [supporter.id for supporter in supporters] == ([supporter_id] if is_visible else [])
+    assert [supporter.id for supporter in supporters] == [public_id, *([supporter_id] if is_visible else [])]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", _KINDS)
+async def test_supporters_are_sorted_by_position_and_then_by_id(
+    db: AsyncSession,
+    api: httpx.AsyncClient,
+    kind: _Kind,
+) -> None:
+    event_id: Final = await _add_event(db)
+    ids: Final = [await _add_supporter(db, kind.entity, event_id, position=position) for position in (2, 1, 2, -1, 1)]
+
+    supporters: Final = await kind.fetch(api)
+
+    assert [supporter.id for supporter in supporters] == [ids[3], ids[1], ids[4], ids[0], ids[2]]
 
 
 @pytest.mark.asyncio
@@ -131,7 +145,7 @@ async def test_supporters_of_an_unpublished_event_are_not_found(
     api: httpx.AsyncClient,
     kind: _Kind,
 ) -> None:
-    event_id: Final = await _add_event(db, {"publish_date": _FUTURE, kind.visible_from_field: _PAST})
+    event_id: Final = await _add_event(db, publish_date=_FUTURE)
     _ = await _add_supporter(db, kind.entity, event_id)
 
     response: Final = await api.get(f"event/{_YEAR}/1/{kind.path}")
@@ -145,8 +159,8 @@ async def test_each_event_has_its_own_supporters(db: AsyncSession, api: httpx.As
     for month in (5, 6):
         event_id = await _add_event(
             db,
-            {"frontpage_spotlight_date": _PAST + timedelta(minutes=month), kind.visible_from_field: _PAST},
             month=month,
+            frontpage_spotlight_date=_PAST + timedelta(minutes=month),
         )
         for name in ("First", "Second"):
             _ = await _add_supporter(db, kind.entity, event_id, f"{name} {month}")
@@ -174,7 +188,7 @@ async def test_each_supporter_has_the_best_available_language(
     api: httpx.AsyncClient,
     kind: _Kind,
 ) -> None:
-    event_id: Final = await _add_event(db, {kind.visible_from_field: _PAST})
+    event_id: Final = await _add_event(db)
     for languages in [("de", "en", "es"), ("de", "en"), ("de",)]:
         _ = await _add_supporter(db, kind.entity, event_id, languages=languages)
 
@@ -189,7 +203,7 @@ async def test_each_supporter_has_the_best_available_language(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", _KINDS)
 async def test_the_logo_for_the_dark_theme_is_optional(db: AsyncSession, api: httpx.AsyncClient, kind: _Kind) -> None:
-    event_id: Final = await _add_event(db, {kind.visible_from_field: _PAST})
+    event_id: Final = await _add_event(db)
     for has_dark_logo in (True, False):
         _ = await _add_supporter(db, kind.entity, event_id, has_dark_logo=has_dark_logo)
 
@@ -204,7 +218,7 @@ async def test_the_logo_for_the_dark_theme_is_optional(db: AsyncSession, api: ht
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", _KINDS)
 async def test_removed_supporters_are_hidden(db: AsyncSession, api: httpx.AsyncClient, kind: _Kind) -> None:
-    event_id: Final = await _add_event(db, {kind.visible_from_field: _PAST})
+    event_id: Final = await _add_event(db)
     supporter_id: Final = await _add_supporter(db, kind.entity, event_id)
     _ = await add_revision(
         db,

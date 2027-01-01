@@ -17,10 +17,10 @@ from backend.content_language_selection import language_details_v1_from_selectio
 from backend.content_language_selection import select_content_language
 from backend.database import get_session
 from backend.events import PublicEvent
-from backend.files import fetch_file_url
-from backend.files import fetch_images
 from backend.events import require_current_event
 from backend.events import require_numbered_event
+from backend.files import fetch_file_url
+from backend.files import fetch_images
 from backend.models.responses import EventNotFoundResponseV1
 from backend.models.responses import EventResponseV1
 from backend.models.responses import InvalidSequenceNumberResponseV1

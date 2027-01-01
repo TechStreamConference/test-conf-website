@@ -207,12 +207,14 @@ class SupporterV1(ApiResponseModel):
 
 @final
 class SponsorsResponseV1(ApiResponseModel):
-    sponsors: list[SupporterV1] = Field(description="Empty before the sponsors of the event are public.")
+    sponsors: list[SupporterV1] = Field(description="The public sponsors in the order in which they are shown.")
 
 
 @final
 class MediaPartnersResponseV1(ApiResponseModel):
-    media_partners: list[SupporterV1] = Field(description="Empty before the media partners of the event are public.")
+    media_partners: list[SupporterV1] = Field(
+        description="The public media partners in the order in which they are shown."
+    )
 
 
 @final

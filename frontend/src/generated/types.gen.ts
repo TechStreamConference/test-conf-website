@@ -509,7 +509,7 @@ export type MediaPartnersResponseV1 = {
     /**
      * Media Partners
      *
-     * Empty before the media partners of the event are public.
+     * The public media partners in the order in which they are shown.
      */
     mediaPartners: Array<SupporterV1>;
 };
@@ -697,7 +697,7 @@ export type SponsorsResponseV1 = {
     /**
      * Sponsors
      *
-     * Empty before the sponsors of the event are public.
+     * The public sponsors in the order in which they are shown.
      */
     sponsors: Array<SupporterV1>;
 };
