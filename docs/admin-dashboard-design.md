@@ -104,7 +104,7 @@ The profiles and talks of the old website are imported in German only. The page 
 
 People without an account can't be notified.
 
-A removed profile or talk can only be restored with English texts. If they are missing, the page says so and asks the admin to add them first.
+Before somebody edits, copies or restores an old profile or talk, it needs English texts. If they are missing, the page says so and asks for them first. This also applies to speakers.
 
 Nothing is translated or published without an admin. New profiles and talks are not affected: they need both languages from the start.
 
