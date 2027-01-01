@@ -21,6 +21,7 @@ from backend.versioned_entities import EnumIdentity
 from backend.versioned_entities import ExternalIdentity
 from backend.versioned_entities import GeneratedIdentity
 from backend.versioned_entities import VersionedEntity
+from backend.versioned_entities import enum_column
 from backend.versioned_entities import make_append_only
 from backend.workflows import Workflow
 
@@ -214,8 +215,13 @@ for _table_name in ("files", "images", "image_variants"):
     make_append_only(SQLModel.metadata.tables[_table_name])
 
 
-def _translation_table(fields: type[BaseModel], *, constraints: tuple[sa.Constraint, ...] = ()) -> ChildTable:
-    """The definition of a child table with one translation per language. Every new content needs one for each
+def _translation_table(
+    fields: type[BaseModel],
+    *,
+    required_fields: frozenset[str] = frozenset(),
+    constraints: tuple[sa.Constraint, ...] = (),
+) -> ChildTable:
+    """The definition of a child table with one translation per language. Every public revision needs one for each
     supported display language.
     """
     return ChildTable(
@@ -231,6 +237,7 @@ def _translation_table(fields: type[BaseModel], *, constraints: tuple[sa.Constra
         ),
         constraints=constraints,
         required_keys=frozenset((language_tag,) for language_tag in SUPPORTED_DISPLAY_LANGUAGES),
+        required_fields=required_fields,
     )
 
 
@@ -420,4 +427,56 @@ PARTICIPATION_BAN = VersionedEntity(
         sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False),
     ),
     fields=ParticipationBanFields,
+)
+
+
+# WARNING: Changing the `ContributorKind` enum requires also creating a database
+#          migration to update the check constraint in the database.
+@final
+class ContributorKind(StrEnum):
+    """In which way a person contributes to an event. A person can do both at the same event."""
+
+    SPEAKER = auto()
+    TEAM_MEMBER = auto()
+
+
+@final
+class EventContributorFields(BaseModel):
+    """The profile of a person for one event. It may be incomplete before it is approved."""
+
+    name: str
+    photo_id: UUID | None
+
+
+@final
+class EventContributorTranslationFields(BaseModel):
+    short_bio: str
+    bio: str
+
+
+EVENT_CONTRIBUTOR = VersionedEntity(
+    name="event_contributor",
+    workflow=Workflow.REVIEW_AND_APPROVE,
+    identity=GeneratedIdentity(
+        natural_key=(
+            sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False),
+            _event_column(),
+            enum_column("kind", ContributorKind),
+        ),
+    ),
+    fields=EventContributorFields,
+    required_fields=frozenset({"name", "photo_id"}),
+    children=[
+        _translation_table(EventContributorTranslationFields, required_fields=frozenset({"short_bio", "bio"})),
+    ],
+    columns=[
+        # The contributor of another event whose profile was copied.
+        sa.Column(
+            "copied_from",
+            sa.Integer,
+            sa.ForeignKey("event_contributor_identities.id", ondelete="RESTRICT"),
+            nullable=True,
+        ),
+    ],
+    constraints=[sa.ForeignKeyConstraint(["photo_id"], ["images.file_id"], ondelete="RESTRICT")],
 )

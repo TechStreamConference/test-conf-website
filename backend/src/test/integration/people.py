@@ -6,16 +6,24 @@ from uuid import uuid4
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models.tables import ADMINISTRATOR
+from backend.models.tables import EVENT_CONTRIBUTOR
 from backend.models.tables import PARTICIPATION_BAN
 from backend.models.tables import Account
 from backend.models.tables import AdministratorFields
+from backend.models.tables import ContributorKind
+from backend.models.tables import EventContributorFields
+from backend.models.tables import EventContributorTranslationFields
 from backend.models.tables import ParticipationBanFields
 from backend.models.tables import PermissionLevel
 from backend.models.tables import User
+from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
+from backend.revisions import add_identity
 from backend.revisions import add_revision
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
+
+from .content import add_image
 
 
 async def add_user(session: AsyncSession) -> int:
@@ -69,5 +77,74 @@ async def end_participation_ban(session: AsyncSession, user_id: int) -> None:
         user_id,
         state=RevisionState.REMOVED,
         action=RevisionAction.REMOVED,
+        created_by=None,
+    )
+
+
+async def add_contributor(
+    session: AsyncSession,
+    user_id: int,
+    event_id: int,
+    kind: ContributorKind,
+    *,
+    name: str = "Name",
+    state: RevisionState = RevisionState.APPROVED,
+    languages: tuple[str, ...] = ("de", "en"),
+) -> int:
+    """Adds a speaker or a team member with a complete profile and returns the ID of the contributor."""
+    contributor_id: Final = await add_identity(
+        session,
+        EVENT_CONTRIBUTOR,
+        user_id=user_id,
+        event_id=event_id,
+        kind=kind,
+    )
+    await change_profile(session, contributor_id, name, state=state, languages=languages)
+    return contributor_id
+
+
+async def change_profile(
+    session: AsyncSession,
+    contributor_id: int,
+    name: str,
+    *,
+    state: RevisionState = RevisionState.APPROVED,
+    languages: tuple[str, ...] = ("de", "en"),
+) -> None:
+    """Adds a revision with a complete profile."""
+    _ = await add_revision(
+        session,
+        EVENT_CONTRIBUTOR,
+        contributor_id,
+        state=state,
+        action=RevisionAction.EDITED,
+        created_by=None,
+        content=RevisionContent(
+            fields=EventContributorFields(name=name, photo_id=await add_image(session)),
+            children={
+                "translation": [
+                    ChildRow(
+                        key={"language_tag": language},
+                        fields=EventContributorTranslationFields(
+                            short_bio=f"Short bio of {name} ({language})",
+                            bio=f"Bio of {name} ({language})",
+                        ),
+                    )
+                    for language in languages
+                ],
+            },
+            columns={"copied_from": None},
+        ),
+    )
+
+
+async def change_contributor_state(session: AsyncSession, contributor_id: int, state: RevisionState) -> None:
+    """Adds a revision with another state and the same profile."""
+    _ = await add_revision(
+        session,
+        EVENT_CONTRIBUTOR,
+        contributor_id,
+        state=state,
+        action=RevisionAction.EDITED,
         created_by=None,
     )

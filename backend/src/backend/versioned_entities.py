@@ -116,8 +116,10 @@ class ChildTable(NamedTuple):
     plural: str | None = None
     columns: tuple[_AnyColumn, ...] = ()
     constraints: tuple[sa.Constraint, ...] = ()
-    # The rows that every new content must have, given by the values of their `key` columns.
+    # The rows that every public revision must have, given by the values of their `key` columns.
     required_keys: frozenset[tuple[object, ...]] = frozenset()
+    # The names of the fields that must not be empty in a public revision.
+    required_fields: frozenset[str] = frozenset()
 
 
 # A generated identity table without a natural key.
@@ -136,6 +138,14 @@ def _require_snake_case(name: str) -> str:
         message: Final = f"`{name}` is not a snake_case name."
         raise ValueError(message)
     return name
+
+
+def _require_field_names(fields: type[BaseModel], names: frozenset[str]) -> frozenset[str]:
+    unknown_names: Final = sorted(names - fields.model_fields.keys())
+    if unknown_names:
+        message: Final = f"`{fields.__name__}` has no fields with the names {unknown_names}."
+        raise ValueError(message)
+    return names
 
 
 def _enum_values(enum: type[Enum]) -> list[str]:
@@ -158,6 +168,11 @@ def _in_check(table_name: str, column_name: str, values: Sequence[str]) -> sa.Ch
         sa.column(column_name).in_(values),
         name=_identifier(f"ck_{table_name}_{column_name}"),
     )
+
+
+def enum_column(name: str, enum: type[StrEnum]) -> sa.Column[str]:
+    """A column of an identity table for a member of an enum. The table gets a check constraint for its values."""
+    return sa.Column(name, _enum_type(enum), nullable=False)
 
 
 def _without_none(annotation: object) -> tuple[object, bool]:
@@ -287,6 +302,7 @@ class VersionedEntity:
     @param children: Tables whose rows belong to one revision, such as translations.
     @param columns: Further columns of the revision table that are not part of `fields`.
     @param constraints: Further constraints of the revision table.
+    @param required_fields: The names of the fields that must not be empty in a public revision.
     @param change_id: Whether the revision table gets the column `change_id`, which takes its values from a sequence.
     @param metadata: The metadata that gets the tables, the triggers and the views.
     """
@@ -302,6 +318,7 @@ class VersionedEntity:
         children: Sequence[ChildTable] = (),
         columns: Sequence[_AnyColumn] = (),
         constraints: Sequence[sa.Constraint] = (),
+        required_fields: frozenset[str] = frozenset(),
         change_id: bool = False,
         metadata: sa.MetaData = SQLModel.metadata,
     ) -> None:
@@ -309,6 +326,9 @@ class VersionedEntity:
         self.plural: Final = _plural(name, plural)
         self.workflow: Final = workflow
         self.fields: Final = fields
+        self.required_fields: Final = _require_field_names(fields, required_fields)
+        for child in children:
+            _ = _require_field_names(child.fields, child.required_fields)
 
         identity_table, identity_column, identity_checks = self._identity(identity, metadata)
         self.identity_table: Final = identity_table
@@ -347,6 +367,14 @@ class VersionedEntity:
         for child in children:
             _register_view(metadata, self.child_views[child.name], self._child_view_definition(child))
 
+    @property
+    def identities(self) -> sa.Table:
+        """The generated identity table. Raises a `ValueError` if the identity exists outside of the entity."""
+        if self.identity_table is None:
+            message: Final = f"The entity `{self.name}` has no identity table."
+            raise ValueError(message)
+        return self.identity_table
+
     def _identity(
         self,
         identity: _Identity,
@@ -383,6 +411,11 @@ class VersionedEntity:
                     *natural_key,
                     *columns,
                     *unique,
+                    *(
+                        _in_check(name, column.name, column.type.enums)
+                        for column in (*natural_key, *columns)
+                        if isinstance(column.type, sa.Enum)
+                    ),
                 )
                 return (
                     table,

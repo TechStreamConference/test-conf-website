@@ -42,10 +42,7 @@ async def _fetch_supporters(
     event: PublicEvent,
     language_ranges: Sequence[str],
 ) -> list[SupporterV1]:
-    identities: Final = entity.identity_table
-    if identities is None:
-        message: Final = f"The entity `{entity.name}` has no identity table."
-        raise ValueError(message)
+    identities: Final = entity.identities
     view: Final = entity.child_views["translation"]
     supporters: Final = await fetch_translated(
         session,

@@ -25,6 +25,8 @@ from sqlalchemy_declarative_extensions import register_sqlalchemy_events
 from testcontainers.community.postgres import PostgresContainer
 
 from backend.revisions import ChildRow
+from backend.revisions import MissingChildRowsError
+from backend.revisions import MissingValuesError
 from backend.revisions import RevisionContent
 from backend.revisions import StateChangeNotAllowedError
 from backend.revisions import WrittenRevision
@@ -46,6 +48,7 @@ _DRAFT = RevisionState.DRAFT
 _PENDING = RevisionState.PENDING
 _APPROVED = RevisionState.APPROVED
 _REJECTED = RevisionState.REJECTED
+_REMOVED = RevisionState.REMOVED
 _EDITED = RevisionAction.EDITED
 
 _STARTS_AT = datetime(2030, 5, 1, 10, 0, tzinfo=UTC)
@@ -82,12 +85,15 @@ _TALK: Final = VersionedEntity(
     identity=GeneratedIdentity(columns=(sa.Column("room", sa.Text, nullable=False),)),
     fields=_TalkFields,
     columns=[sa.Column("track", sa.Text, nullable=False)],
+    required_fields=frozenset({"title", "starts_at"}),
     children=[
         ChildTable(
             name="translation",
             fields=_TranslationFields,
             key=(sa.Column("language_tag", sa.Text),),
             columns=(sa.Column("reviewed", sa.Boolean, nullable=False),),
+            required_keys=frozenset({("de",)}),
+            required_fields=frozenset({"summary"}),
         ),
     ],
     metadata=_METADATA,
@@ -419,6 +425,42 @@ async def test_content_that_does_not_fit_the_entity_is_rejected(
         _ = await _add(engine, talk_id, _DRAFT, content)
 
     assert await _revisions(engine, talk_id) == []
+
+
+@pytest.mark.parametrize(
+    ("content", "error", "match"),
+    [
+        (_content(translations=(_translation("en", "Title"),)), MissingChildRowsError, "'de'"),
+        (_content(" "), MissingValuesError, "'title'"),
+        (_content(starts_at=None), MissingValuesError, "'starts_at'"),
+        (
+            _content(translations=(_translation("de", "Titel"), _translation("en", ""))),
+            MissingValuesError,
+            "`translation`.*'summary'",
+        ),
+    ],
+    ids=["missing language", "blank text", "no value", "blank text in a child row"],
+)
+@pytest.mark.asyncio
+async def test_only_public_revisions_have_to_be_complete(
+    engine: AsyncEngine,
+    content: RevisionContent,
+    error: type[Exception],
+    match: str,
+) -> None:
+    talk_id: Final = await _new_talk(engine)
+    for state in (_DRAFT, _PENDING):
+        _ = await _add(engine, talk_id, state, content)
+
+    with pytest.raises(error, match=match):
+        _ = await _add(engine, talk_id, _APPROVED)
+    with pytest.raises(error, match=match):
+        _ = await _add(engine, talk_id, _APPROVED, content)
+
+    assert (await _add(engine, talk_id, _REJECTED)).added
+    assert (await _add(engine, talk_id, _REMOVED)).added
+    with pytest.raises(error, match=match):
+        _ = await _add(engine, talk_id, _APPROVED)
 
 
 @pytest.mark.asyncio

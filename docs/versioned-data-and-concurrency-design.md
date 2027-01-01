@@ -60,7 +60,7 @@ Child tables are named like revision tables, because their rows belong to revisi
 
 - Every new revision contains all child rows. We copy the rows that didn't change. So a revision is always a complete snapshot of the content in all languages, and one request writes one revision for all languages.
 - The token of such content (section 7) is the latest revision number. If two people change different languages at the same time, the changes conflict, and the second person has to reload.
-- We check rules about the whole set on the complete set of the new revision. For example, all translated content needs a translation for every supported display language. The definition of the child table lists these required rows, and `add_revision` rejects content without them. It doesn't check content that it copies on a change of state. So after we add a display language, content that lacks it can still be removed.
+- We check rules about the whole set on the complete set of the new revision. For example, all translated content needs a translation for every supported display language. The definition lists these required rows and the fields that must not be empty. Only public revisions have to be complete: `add_revision` rejects a public revision without them, also if it copies the content on a change of state. Drafts and changes that wait for approval may be incomplete. So after we add a display language, content that lacks it can still be removed, but it can't be published again without this language.
 
 Here is an example for events. `event_identities` only has the ID, and everything that can change is in the revisions:
 
@@ -199,7 +199,8 @@ Shared code (`backend.revisions.add_revision`) writes the revisions of every ent
 Besides the fields and the workflow, a definition can:
 
 - use an existing table or an enum as the identity (section 2), or set the natural key and the fixed columns of the generated identity table,
-- define child tables, such as translations, and the rows that they must have,
+- define child tables, such as translations, and the rows that they must have in a public revision (`required_keys`),
+- name the fields that must not be empty in a public revision (`required_fields`), for the entity itself and for its child tables,
 - add constraints and columns that only this entity needs, such as `change_id` (section 7).
 
 From the definition, the code creates:

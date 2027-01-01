@@ -1,6 +1,7 @@
 """Tests the roles of users against a real PostgreSQL database."""
 
 from collections.abc import AsyncGenerator
+from datetime import date
 from datetime import timedelta
 from typing import Annotated
 from typing import Final
@@ -17,6 +18,7 @@ from backend.main import app
 from backend.models.responses import MeResponseV1
 from backend.models.responses import RolesV1
 from backend.models.tables import ADMINISTRATOR
+from backend.models.tables import ContributorKind
 from backend.models.tables import PermissionLevel
 from backend.models.tables import UserSession
 from backend.revisions import add_revision
@@ -30,7 +32,10 @@ from backend.utils import utc_now
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
 
+from .content import add_event
+from .content import event_fields
 from .people import add_account
+from .people import add_contributor
 from .people import ban_from_participation
 from .people import end_participation_ban
 from .people import make_administrator
@@ -117,6 +122,26 @@ async def test_me_returns_the_administrator_roles(
 
     assert me.roles == expected
     assert me.participation_banned is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("files_directory")
+@pytest.mark.parametrize(
+    ("kind", "expected"),
+    [
+        pytest.param(ContributorKind.SPEAKER, _NO_ROLES.model_copy(update={"speaker": True}), id="speaker"),
+        pytest.param(ContributorKind.TEAM_MEMBER, _NO_ROLES.model_copy(update={"team_member": True}), id="team member"),
+    ],
+)
+async def test_me_returns_the_roles_of_contributors(
+    db: AsyncSession,
+    kind: ContributorKind,
+    expected: RolesV1,
+) -> None:
+    user_id: Final = await add_account(db)
+    _ = await add_contributor(db, user_id, await add_event(db, event_fields(date(2098, 5, 1))), kind)
+
+    assert (await _me(db, user_id)).roles == expected
 
 
 @pytest.mark.asyncio

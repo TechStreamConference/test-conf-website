@@ -18,10 +18,14 @@ from backend.files import store_file
 from backend.files import store_image
 from backend.models.content_language_types import ContentLanguageTag
 from backend.models.tables import EVENT
+from backend.models.tables import EVENT_CONTRIBUTOR
 from backend.models.tables import GLOBAL_VALUE
 from backend.models.tables import MEDIA_PARTNER
 from backend.models.tables import SPONSOR
 from backend.models.tables import STATIC_PAGE
+from backend.models.tables import ContributorKind
+from backend.models.tables import EventContributorFields
+from backend.models.tables import EventContributorTranslationFields
 from backend.models.tables import EventFields
 from backend.models.tables import EventTranslationFields
 from backend.models.tables import GlobalKey
@@ -32,7 +36,9 @@ from backend.models.tables import StaticPageKind
 from backend.models.tables import SupporterFields
 from backend.models.tables import SupporterTranslationFields
 from backend.models.tables import User
+from backend.revisions import RevisionContent
 from backend.revisions import add_identity
+from backend.revisions import add_revision
 from backend.seed.content import seed_translated_content
 from backend.seed.content import static_page_translations
 from backend.seed.files import MADE_UP_TRAILER
@@ -40,6 +46,7 @@ from backend.seed.files import create_captions
 from backend.seed.files import create_presskit
 from backend.seed.files import draw_poster
 from backend.seed.images import draw_logo
+from backend.seed.images import draw_photo
 from backend.versioned_entities import VersionedEntity
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
@@ -51,6 +58,8 @@ _FAKER_LOCALES_BY_CONTENT_LANGUAGE: dict[ContentLanguageTag, str] = {
     "en": "en_US",
     "es": "es_ES",
 }
+
+_PHOTO_COLORS = ("#0f766e", "#1d4ed8", "#7e22ce", "#b91c1c", "#c2410c", "#4d7c0f")
 
 _LOGO_LABELS: dict[ContentLanguageTag, str] = {
     "de": "Logo von",
@@ -88,7 +97,7 @@ async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
         language: Faker(locale) for language, locale in _FAKER_LOCALES_BY_CONTENT_LANGUAGE.items()
     }
 
-    _seed_users_table(session, num_users)
+    people: Final = await _seed_people(session, num_users, rng=rng, faker=fakers_by_language["de"])
     await _seed_global_values(session)
     await _seed_static_pages(session)
     events: Final = await _seed_events_data(
@@ -97,22 +106,88 @@ async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
         fakers_by_language=fakers_by_language,
     )
     for (event_id, start_date), event_spec in zip(events, _EVENTS, strict=True):
+        event_fakers = {language: fakers_by_language[language] for language in event_spec.languages}
         for entity in (SPONSOR, MEDIA_PARTNER):
-            await _seed_supporters(
-                session,
-                entity,
-                event_id,
-                start_date,
-                rng=rng,
-                fakers_by_language={language: fakers_by_language[language] for language in event_spec.languages},
-            )
+            await _seed_supporters(session, entity, event_id, start_date, rng=rng, fakers_by_language=event_fakers)
+        await _seed_contributors(session, event_id, people, rng=rng, fakers_by_language=event_fakers)
 
     await session.commit()
 
 
-def _seed_users_table(session: AsyncSession, num_users: int) -> None:
+@final
+class _Person(NamedTuple):
+    user_id: int
+    name: str
+    photo_id: UUID
+
+
+async def _seed_people(session: AsyncSession, num_users: int, *, rng: random.Random, faker: Faker) -> list[_Person]:
+    """Adds users without accounts."""
+    people: Final[list[_Person]] = []
     for _ in range(num_users):
-        session.add(User())
+        user = User()
+        session.add(user)
+        await session.flush()
+        if user.id is None:
+            raise RuntimeError("A flushed user always has an ID.")
+        name = f"{faker.first_name()} {faker.last_name()}"
+        photo = draw_photo(name, rng.choice(_PHOTO_COLORS))
+        photo_id = await store_image(session, photo, name="photo.png", uploaded_by=user.id)
+        people.append(_Person(user.id, name, photo_id))
+    return people
+
+
+async def _seed_contributors(
+    session: AsyncSession,
+    event_id: int,
+    people: list[_Person],
+    *,
+    rng: random.Random,
+    fakers_by_language: dict[ContentLanguageTag, Faker],
+) -> None:
+    """Makes about a third of the people team members of an event, and the others speakers. One speaker still waits for
+    approval, and another one has changed their approved profile.
+    """
+    shuffled: Final = rng.sample(people, len(people))
+    num_team_members: Final = len(people) // 3
+    for index, person in enumerate(shuffled):
+        is_waiting = index == num_team_members
+        contributor_id = await add_identity(
+            session,
+            EVENT_CONTRIBUTOR,
+            user_id=person.user_id,
+            event_id=event_id,
+            kind=ContributorKind.TEAM_MEMBER if index < num_team_members else ContributorKind.SPEAKER,
+        )
+        await seed_translated_content(
+            session,
+            EVENT_CONTRIBUTOR,
+            contributor_id,
+            fields=EventContributorFields(name=person.name, photo_id=person.photo_id),
+            translations={
+                language: EventContributorTranslationFields(
+                    short_bio=", ".join(faker.job() for _ in range(2)),
+                    bio=faker.paragraph(nb_sentences=6),
+                )
+                for language, faker in fakers_by_language.items()
+            },
+            columns={"copied_from": None},
+            state=RevisionState.PENDING if is_waiting else RevisionState.APPROVED,
+        )
+        if index == num_team_members + 1:
+            _ = await add_revision(
+                session,
+                EVENT_CONTRIBUTOR,
+                contributor_id,
+                state=RevisionState.PENDING,
+                action=RevisionAction.EDITED,
+                created_by=person.user_id,
+                content=RevisionContent(
+                    fields=EventContributorFields(name=f"{person.name} (geändert)", photo_id=person.photo_id),
+                    children={"translation": []},
+                    columns={"copied_from": None},
+                ),
+            )
 
 
 async def _seed_global_values(session: AsyncSession) -> None:

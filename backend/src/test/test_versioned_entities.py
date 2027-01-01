@@ -546,3 +546,14 @@ async def test_latest_revision_rejects_a_non_integer() -> None:
 
     with pytest.raises(TypeError, match="integer"):
         _ = await entity.latest_revision(session, 7)
+
+
+def test_required_fields_have_to_exist() -> None:
+    with pytest.raises(ValueError, match="no fields with the names.*'unknown'"):
+        _ = VersionedEntity(
+            name="talk",
+            workflow=Workflow.AUTO_PUBLISH,
+            fields=_TranslationFields,
+            required_fields=frozenset({"unknown"}),
+            metadata=sa.MetaData(),
+        )
