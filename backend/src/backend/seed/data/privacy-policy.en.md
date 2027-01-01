@@ -4,7 +4,7 @@ This page explains which personal data this website processes, why, and what rig
 
 ## Who is responsible
 
-The person named in the [imprint](/imprint) is responsible for this website. For all questions about your data, use the contact details given there.
+The person named in the [legal notice](/legal-notice) is responsible for this website. For all questions about your data, use the contact details given there.
 
 ## Visiting the website
 
@@ -30,7 +30,7 @@ We only use cookies that the website needs to work. We don't use cookies for adv
 
 Your browser also remembers if you prefer the light or the dark theme. This setting stays in your browser and is not sent to us.
 
-The legal basis for storing this data in your browser is § 25(2) no. 2 TDDDG, because you asked for these functions.
+The legal basis for storing this data in your browser is § 25(2) no. 2 TDDDG, because you asked for these functions. This also applies to the cookies of our login service, which are listed in the section "Your account".
 
 ## Your account
 
@@ -45,17 +45,18 @@ You can use the public part of the website without an account. If you create one
 
 We need this data to provide your account (Art. 6(1)(b) GDPR). We keep it until your account is deleted.
 
-Registration and login run on our own login service at `id.test-conf.de`. It also sets these cookies:
+Registration and login run on our own login service at `id.test-conf.de`. It sends you emails that your account needs, for example to verify your email address. It also sets these cookies:
 
 | Name | Purpose | Stored for |
 | --- | --- | --- |
 | `sessions` | Remembers the accounts that you have logged in with. | until you close your browser |
-| `NEXT_LOCALE` | Remembers the language of the login pages. | until you close your browser |
+| `NEXT_LOCALE` | Remembers the language that you chose on the login pages. It is only set when you choose one there. | until you close your browser |
 | `fingerprintId` | Contains a random ID, so that the login service recognizes your browser. | 1 year |
+| `__Host-zitadel.useragent` | Contains a random ID, so that the login service recognizes your browser. | 1 year |
 
 ### Login with Google or Twitch
 
-You can also log in with an account from Google or Twitch. In this case, you are redirected to this provider, and the provider sends us your user ID there, your name, your username and your email address. Google also sends us the address of your profile picture. The provider learns that you log in to our website. If you don't use this function, no data is sent to these providers. Their own privacy policies apply to the data that they process:
+You can also log in with an account from Google or Twitch. In this case, you are redirected to this provider, and the provider sends us data about your account there. Of this data, we store your user ID at the provider, your name, your username and your email address. For Google, we also store the address of your profile picture. We don't store anything else that the provider sends. The provider learns that you log in to our website. If you don't use this function, no data is sent to these providers. Their own privacy policies apply to the data that they process:
 
 - [Google](https://policies.google.com/privacy)
 - [Twitch](https://www.twitch.tv/p/legal/privacy-notice/)
@@ -70,6 +71,10 @@ If you take part in an event as a speaker or team member, we also process:
 - the names of the files that you upload, and when you uploaded them.
 
 We need this data to plan the event and to announce it (Art. 6(1)(b) GDPR). Your profile and your talks are published on this website after we have approved them. Everyone can then read them, also outside of the EU, and search engines can find them. Your notes for the organizers are never published.
+
+Talks are streamed live. We also publish their recordings. Both happen on platforms such as Twitch and YouTube, where everyone can watch them.
+
+We get most of this data from you. Some of it can also come from the organizers, from other participants, such as people who give a talk together with you, or from our old website.
 
 We also store earlier versions of this data, who changed it and when, so that changes can be understood and mistakes can be undone. This is our legitimate interest (Art. 6(1)(f) GDPR).
 
@@ -88,8 +93,9 @@ You have the right:
 - to know which data we have about you (Art. 15 GDPR),
 - to have wrong data corrected (Art. 16 GDPR),
 - to have your data deleted (Art. 17 GDPR),
-- to have the use of your data restricted (Art. 18 GDPR),
-- to receive your data in a common, machine-readable format (Art. 20 GDPR),
-- to object to the use of your data if we base it on a legitimate interest (Art. 21 GDPR).
+- to have the use of your data restricted (Art. 18 GDPR), and
+- to receive your data in a common, machine-readable format (Art. 20 GDPR).
 
-To use these rights, contact us. The details are in the [imprint](/imprint). You can also complain to a data protection authority.
+**Right to object:** if we base the use of your data on a legitimate interest, you have the right to object to it at any time for reasons that come from your particular situation (Art. 21 GDPR).
+
+To use these rights, contact us. The details are in the [legal notice](/legal-notice). You can also complain to a data protection authority.

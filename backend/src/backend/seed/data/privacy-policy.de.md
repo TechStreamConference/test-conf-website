@@ -4,7 +4,7 @@ Auf dieser Seite steht, welche personenbezogenen Daten diese Website verarbeitet
 
 ## Wer verantwortlich ist
 
-Verantwortlich für diese Website ist die Person, die im [Impressum](/imprint) steht. Bei allen Fragen zu deinen Daten erreichst du uns über die Kontaktdaten dort.
+Verantwortlich für diese Website ist die Person, die im [Impressum](/legal-notice) steht. Bei allen Fragen zu deinen Daten erreichst du uns über die Kontaktdaten dort.
 
 ## Besuch der Website
 
@@ -30,7 +30,7 @@ Wir verwenden nur Cookies, die für die Funktion der Website nötig sind. Cookie
 
 Dein Browser merkt sich außerdem, ob du das helle oder das dunkle Design bevorzugst. Diese Einstellung bleibt in deinem Browser und wird nicht an uns gesendet.
 
-Rechtsgrundlage für das Speichern dieser Daten in deinem Browser ist § 25 Abs. 2 Nr. 2 TDDDG, weil du diese Funktionen angefordert hast.
+Rechtsgrundlage für das Speichern dieser Daten in deinem Browser ist § 25 Abs. 2 Nr. 2 TDDDG, weil du diese Funktionen angefordert hast. Das gilt auch für die Cookies unseres Anmeldedienstes, die im Abschnitt „Dein Konto“ stehen.
 
 ## Dein Konto
 
@@ -45,17 +45,18 @@ Den öffentlichen Teil der Website kannst du ohne Konto nutzen. Wenn du ein Kont
 
 Wir brauchen diese Daten, um dir das Konto bereitzustellen (Art. 6 Abs. 1 lit. b DSGVO). Wir speichern sie, bis dein Konto gelöscht wird.
 
-Registrierung und Anmeldung laufen über unseren eigenen Anmeldedienst unter `id.test-conf.de`. Er setzt außerdem diese Cookies:
+Registrierung und Anmeldung laufen über unseren eigenen Anmeldedienst unter `id.test-conf.de`. Er sendet dir E-Mails, die für dein Konto nötig sind, zum Beispiel um deine E-Mail-Adresse zu bestätigen. Er setzt außerdem diese Cookies:
 
 | Name | Zweck | Speicherdauer |
 | --- | --- | --- |
 | `sessions` | Merkt sich die Konten, mit denen du dich angemeldet hast. | bis du deinen Browser schließt |
-| `NEXT_LOCALE` | Merkt sich die Sprache der Anmeldeseiten. | bis du deinen Browser schließt |
+| `NEXT_LOCALE` | Merkt sich die Sprache, die du auf den Anmeldeseiten gewählt hast. Wird erst gesetzt, wenn du dort eine Sprache wählst. | bis du deinen Browser schließt |
 | `fingerprintId` | Enthält eine zufällige Kennung, an der der Anmeldedienst deinen Browser wiedererkennt. | 1 Jahr |
+| `__Host-zitadel.useragent` | Enthält eine zufällige Kennung, an der der Anmeldedienst deinen Browser wiedererkennt. | 1 Jahr |
 
 ### Anmeldung mit Google oder Twitch
 
-Du kannst dich auch mit einem Konto von Google oder Twitch anmelden. In diesem Fall wirst du zu diesem Anbieter weitergeleitet, und er sendet uns deine dortige Benutzer-ID, deinen Namen, deinen Benutzernamen und deine E-Mail-Adresse. Google sendet uns außerdem die Adresse deines Profilbilds. Der Anbieter erfährt, dass du dich auf unserer Website anmeldest. Wenn du diese Funktion nicht nutzt, werden keine Daten an diese Anbieter gesendet. Für die Daten, die sie verarbeiten, gelten ihre eigenen Datenschutzerklärungen:
+Du kannst dich auch mit einem Konto von Google oder Twitch anmelden. In diesem Fall wirst du zu diesem Anbieter weitergeleitet, und er sendet uns Daten über dein dortiges Konto. Davon speichern wir deine Benutzer-ID bei dem Anbieter, deinen Namen, deinen Benutzernamen und deine E-Mail-Adresse. Bei Google speichern wir außerdem die Adresse deines Profilbilds. Alles andere, was der Anbieter sendet, speichern wir nicht. Der Anbieter erfährt, dass du dich auf unserer Website anmeldest. Wenn du diese Funktion nicht nutzt, werden keine Daten an diese Anbieter gesendet. Für die Daten, die sie verarbeiten, gelten ihre eigenen Datenschutzerklärungen:
 
 - [Google](https://policies.google.com/privacy?hl=de)
 - [Twitch](https://www.twitch.tv/p/legal/privacy-notice/)
@@ -70,6 +71,10 @@ Wenn du als Vortragende, Vortragender oder Teammitglied an einer Veranstaltung m
 - die Namen der Dateien, die du hochlädst, und wann du sie hochgeladen hast.
 
 Wir brauchen diese Daten, um die Veranstaltung zu planen und anzukündigen (Art. 6 Abs. 1 lit. b DSGVO). Dein Profil und deine Vorträge werden auf dieser Website veröffentlicht, nachdem wir sie freigegeben haben. Dann kann sie jeder lesen, auch außerhalb der EU, und Suchmaschinen können sie finden. Deine Hinweise für das Organisationsteam werden nie veröffentlicht.
+
+Vorträge werden live übertragen. Außerdem veröffentlichen wir die Aufzeichnungen. Beides geschieht auf Plattformen wie Twitch und YouTube, wo jeder sie ansehen kann.
+
+Die meisten dieser Daten bekommen wir von dir. Einige können auch vom Organisationsteam, von anderen Mitwirkenden, zum Beispiel von Personen, die gemeinsam mit dir vortragen, oder von unserer alten Website stammen.
 
 Wir speichern auch frühere Versionen dieser Daten sowie wer sie wann geändert hat, damit Änderungen nachvollziehbar sind und Fehler rückgängig gemacht werden können. Das ist unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO).
 
@@ -88,8 +93,9 @@ Du hast das Recht,
 - zu erfahren, welche Daten wir über dich haben (Art. 15 DSGVO),
 - falsche Daten berichtigen zu lassen (Art. 16 DSGVO),
 - deine Daten löschen zu lassen (Art. 17 DSGVO),
-- die Verarbeitung deiner Daten einschränken zu lassen (Art. 18 DSGVO),
-- deine Daten in einem gängigen, maschinenlesbaren Format zu erhalten (Art. 20 DSGVO),
-- der Verarbeitung zu widersprechen, wenn wir sie auf ein berechtigtes Interesse stützen (Art. 21 DSGVO).
+- die Verarbeitung deiner Daten einschränken zu lassen (Art. 18 DSGVO) und
+- deine Daten in einem gängigen, maschinenlesbaren Format zu erhalten (Art. 20 DSGVO).
 
-Wenn du diese Rechte nutzen möchtest, melde dich bei uns. Die Kontaktdaten stehen im [Impressum](/imprint). Du kannst dich auch bei einer Datenschutzaufsichtsbehörde beschweren.
+**Widerspruchsrecht:** Wenn wir die Verarbeitung deiner Daten auf ein berechtigtes Interesse stützen, hast du das Recht, aus Gründen, die sich aus deiner besonderen Situation ergeben, jederzeit zu widersprechen (Art. 21 DSGVO).
+
+Wenn du diese Rechte nutzen möchtest, melde dich bei uns. Die Kontaktdaten stehen im [Impressum](/legal-notice). Du kannst dich auch bei einer Datenschutzaufsichtsbehörde beschweren.
