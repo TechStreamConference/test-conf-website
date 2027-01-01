@@ -25,6 +25,9 @@ _ROTATIONS = range(2, 9)
 
 _EXIF_PREFIX = b"Exif\x00\x00"
 
+# The size of the content that the segment of Adobe is defined to have.
+_ADOBE_SEGMENT_SIZE = 12
+
 # Chunks of a PNG with pixels, transparency, colors, the size of a pixel, and the frames of animations.
 _PNG_CHUNKS = frozenset(
     {
@@ -184,10 +187,10 @@ def _clean_jpeg_segment(marker: int, content: bytes) -> bytes | None:
     if marker == _JpegMarker.APP0 and content.startswith(b"JFIF\x00"):
         # The last two of these bytes are the size of the preview that can follow.
         return content[:12] + b"\x00\x00"
-    is_needed: Final = (marker == _JpegMarker.APP2 and content.startswith(b"ICC_PROFILE\x00")) or (
-        marker == _JpegMarker.APP14 and content.startswith(b"Adobe")
-    )
-    return content if is_needed else None
+    if marker == _JpegMarker.APP14 and content.startswith(b"Adobe"):
+        return content[:_ADOBE_SEGMENT_SIZE]
+    is_color_profile: Final = marker == _JpegMarker.APP2 and content.startswith(b"ICC_PROFILE\x00")
+    return content if is_color_profile else None
 
 
 def _end_of_scan(data: bytes, start: int) -> int:
@@ -234,6 +237,20 @@ def _end_of_gif_sub_blocks(data: bytes, start: int) -> int:
     return position + 1
 
 
+def _clean_gif_extension(extension: bytes) -> bytes:
+    """The extension without metadata, which is empty if all of it is metadata. Only blocks of the defined size are
+    kept, because others could follow them.
+    """
+    # The duration and the transparency of the next frame.
+    if extension.startswith(b"\x21\xf9\x04"):
+        return extension[:7] + b"\x00"
+    # How often the animation is repeated.
+    is_loop: Final = extension.startswith(b"\x21\xff\x0b") and extension[3:14] in _GIF_LOOP_EXTENSIONS
+    if is_loop and extension[14:16] == b"\x03\x01":
+        return extension[:18] + b"\x00"
+    return b""
+
+
 def _clean_gif(data: bytes) -> bytes:
     header_size: Final = 13 + _gif_color_table_size(data[10])
     output: Final = bytearray(_take(data, 0, header_size))
@@ -243,12 +260,8 @@ def _clean_gif(data: bytes) -> bytes:
         start = position
         match data[position]:
             case 0x21:  # An extension.
-                label = data[position + 1]
                 position = _end_of_gif_sub_blocks(data, position + 2)
-                is_loop = label == 0xFF and data[start + 3 : start + 14] in _GIF_LOOP_EXTENSIONS
-                # The label 0xF9 stands for the duration and the transparency of the next frame.
-                if label == 0xF9 or is_loop:
-                    output.extend(data[start:position])
+                output.extend(_clean_gif_extension(data[start:position]))
             case 0x2C:  # A frame.
                 position += 10 + _gif_color_table_size(data[position + 9])
                 # One byte describes the compression.

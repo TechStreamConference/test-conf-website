@@ -64,6 +64,7 @@ def _content(data: bytes) -> tuple[object, ...]:
     [
         ("JPEG", "RGB", False),
         ("JPEG", "L", False),
+        ("JPEG", "CMYK", False),
         ("PNG", "RGB", False),
         ("PNG", "RGBA", False),
         ("PNG", "P", False),
@@ -83,6 +84,33 @@ def test_only_metadata_is_removed(image_format: str, mode: str, is_animated: boo
 
     assert _SECRET not in cleaned
     assert _content(cleaned) == _content(data)
+
+
+def test_data_after_the_colors_of_a_jpeg_is_removed() -> None:
+    data: Final = _image_with_metadata("JPEG", mode="CMYK")
+    start: Final = data.index(b"\xff\xee\x00\x0eAdobe")
+    end: Final = start + 16
+    size: Final = (14 + len(_SECRET)).to_bytes(2)
+    hidden: Final = data[: start + 2] + size + data[start + 4 : end] + _SECRET + data[end:]
+
+    assert remove_metadata(hidden, None) == remove_metadata(data, None)
+
+
+@pytest.mark.parametrize(
+    "extension",
+    [
+        pytest.param(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x03\x00", id="repetitions"),
+        pytest.param(b"\x21\xf9\x04", id="duration"),
+    ],
+)
+def test_data_after_the_extensions_of_a_gif_is_removed(extension: bytes) -> None:
+    data: Final = _image_with_metadata("GIF", is_animated=True)
+    start: Final = data.index(extension)
+    end: Final = start + (len(extension) if extension.endswith(b"\x00") else len(extension) + 4)
+    assert data[end] == 0
+    hidden: Final = data[:end] + bytes((len(_SECRET),)) + _SECRET + data[end:]
+
+    assert remove_metadata(hidden, None) == remove_metadata(data, None)
 
 
 @pytest.mark.parametrize("image_format", ["JPEG", "PNG", "GIF", "WEBP"])

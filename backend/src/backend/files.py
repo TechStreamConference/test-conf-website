@@ -249,6 +249,8 @@ def _convert_image(data: bytes) -> _ConvertedImage:
             if uploaded.format is None:
                 raise UnsupportedFileError("The format of the image is unknown.")
             media_type: Final = _IMAGE_MEDIA_TYPES[uploaded.format]
+            # Reading the rotation of a PNG can decode its pixels.
+            _require_few_pixels(FrameSizes(uploaded.width, uploaded.height, 1))
             original: Final = remove_metadata(data, read_rotation(uploaded))
         if media_type == "image/gif":
             # Single frames can be larger than the size that `Image` knows before it needs the memory for them.

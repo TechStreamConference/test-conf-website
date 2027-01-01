@@ -5,6 +5,7 @@ import struct
 from pathlib import Path
 from typing import Final
 from typing import Literal
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
@@ -308,6 +309,18 @@ async def test_unsupported_images_are_rejected(db: AsyncSession, files_directory
         _ = await store_image(db, data, name="image.png", uploaded_by=None)
 
     assert list(files_directory.iterdir()) == []
+
+
+@pytest.mark.asyncio
+async def test_pixels_are_counted_before_they_are_decoded(db: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Reading the rotation of a PNG decodes all of its pixels.
+    read_rotation: Final = Mock()
+    monkeypatch.setattr("backend.files.read_rotation", read_rotation)
+
+    with pytest.raises(UnsupportedFileError):
+        _ = await store_image(db, _image((10_000, 6_000), "PNG", "1"), name="image.png", uploaded_by=None)
+
+    read_rotation.assert_not_called()
 
 
 @pytest.mark.asyncio
