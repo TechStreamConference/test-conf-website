@@ -10,6 +10,7 @@ import itertools
 import os
 import re
 import shutil
+import struct
 from collections.abc import Collection
 from pathlib import Path
 from typing import BinaryIO
@@ -21,13 +22,17 @@ from uuid import uuid4
 
 import sqlalchemy as sa
 from PIL import Image
-from PIL import ImageOps
+from PIL import ImageCms
 from PIL import ImageSequence
-from PIL import UnidentifiedImageError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
 from backend.config import SETTINGS
+from backend.image_metadata import FrameSizes
+from backend.image_metadata import MalformedImageError
+from backend.image_metadata import read_gif_size
+from backend.image_metadata import read_rotation
+from backend.image_metadata import remove_metadata
 from backend.models.responses import ImageV1
 from backend.models.responses import ImageVariantV1
 from backend.models.tables import ImageVariant
@@ -69,6 +74,34 @@ _MAX_WEBP_HEIGHT = 16383
 # A limit of the WebP format.
 _MAX_WEBP_PLAY_COUNT = 65535
 
+# How an image has to be turned, by the value of its EXIF tag for the rotation.
+_ROTATIONS = {
+    2: Image.Transpose.FLIP_LEFT_RIGHT,
+    3: Image.Transpose.ROTATE_180,
+    4: Image.Transpose.FLIP_TOP_BOTTOM,
+    5: Image.Transpose.TRANSPOSE,
+    6: Image.Transpose.ROTATE_270,
+    7: Image.Transpose.TRANSVERSE,
+    8: Image.Transpose.ROTATE_90,
+}
+
+# The values of this tag with which width and height are swapped.
+_SWAPPING_ROTATIONS = frozenset({5, 6, 7, 8})
+
+# What Pillow raises for broken images. It has no common type for these errors.
+_DECODING_ERRORS = (
+    ArithmeticError,
+    EOFError,
+    Image.DecompressionBombError,
+    LookupError,
+    OSError,
+    RuntimeError,
+    SyntaxError,
+    TypeError,
+    ValueError,
+    struct.error,
+)
+
 _PUBLIC_NAME_PATTERN = re.compile(
     r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:-[1-9][0-9]*\.webp|\.(?:mp4|vtt|zip))",
 )
@@ -94,6 +127,7 @@ class _ConvertedVariant(NamedTuple):
 
 @final
 class _ConvertedImage(NamedTuple):
+    original: bytes  # The uploaded file without its metadata.
     media_type: str  # Of the original.
     width: int
     height: int
@@ -105,7 +139,7 @@ def _public_directory() -> Path:
 
 
 def _originals_directory() -> Path:
-    # Originals of images can contain private metadata, such as the place where a photo was taken.
+    # Originals of images are only kept to convert them again, for example to other sizes.
     return SETTINGS.files_directory / "originals"
 
 
@@ -131,15 +165,33 @@ def _target_widths(original_width: int) -> list[int]:
     return smaller if len(smaller) == len(_IMAGE_WIDTHS) else [*smaller, original_width]
 
 
-def _icc_profile(image: Image.Image) -> bytes | None:
-    """The color profile, or `None` if it doesn't describe RGB colors, which the converted image has."""
-    profile: Final[bytes | None] = image.info.get("icc_profile")
-    # The header of a profile names its color space at this position.
-    return profile if profile is not None and profile[16:20] == b"RGB " else None
+def _color_mode(frame: Image.Image) -> str:
+    """The mode of the colors of a frame: `L` for grayscale, `CMYK` or `RGB`."""
+    if frame.mode in {"1", "L", "LA", "La"} or frame.mode.startswith("I"):
+        return "L"
+    return "CMYK" if frame.mode == "CMYK" else "RGB"
+
+
+def _srgb_transform(image: Image.Image) -> ImageCms.ImageCmsTransform | None:
+    """Converts the colors of the image from its color profile to sRGB, which browsers expect of an image without a
+    profile. `None` if there is no profile, or if it is broken or doesn't fit the image.
+    """
+    data: Final[bytes | None] = image.info.get("icc_profile")
+    if data is None:
+        return None
+    try:
+        return ImageCms.buildTransform(
+            ImageCms.ImageCmsProfile(io.BytesIO(data)),
+            ImageCms.createProfile("sRGB"),  # type: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+            _color_mode(image),
+            "RGB",
+        )
+    except (ImageCms.PyCMSError, OSError, TypeError, ValueError):
+        return None
 
 
 def _frame_count(image: Image.Image) -> int:
-    return 1 if image.format == "MPO" else getattr(image, "n_frames", 1)
+    return getattr(image, "n_frames", 1)
 
 
 def _first_frame(image: Image.Image) -> int:
@@ -155,25 +207,29 @@ def _play_count(image: Image.Image) -> int:
     return min(count + 1, _MAX_WEBP_PLAY_COUNT) if is_repeat_count else count
 
 
-def _resized_frame(frame: Image.Image, size: tuple[int, int]) -> Image.Image:
+def _srgb_frame(frame: Image.Image, transform: ImageCms.ImageCmsTransform | None) -> Image.Image:
+    """The frame in the mode `RGB`, or `RGBA` if it has transparency, with sRGB colors."""
     if frame.mode.startswith("I"):
         # Pillow cuts off values with 16 bits instead of scaling them to 8 bits.
         frame = frame.convert("I").point(lambda value: value * (1 / 256)).convert("L")  # type: ignore[reportUnknownMemberType]
     # Pictures without transparency get no alpha channel, which would make them larger.
-    mode: Final = "RGBA" if frame.has_transparency_data else "RGB"
-    converted: Final = ImageOps.exif_transpose(frame).convert(mode)
-    return converted.resize(size, Image.Resampling.LANCZOS)  # type: ignore[reportUnknownMemberType]
+    alpha: Final = frame.convert("RGBA").getchannel("A") if frame.has_transparency_data else None
+    if transform is None:
+        converted = frame.convert("RGB")
+    else:
+        converted = transform.apply(frame.convert(_color_mode(frame)))
+    if alpha is not None:
+        converted.putalpha(alpha)
+    return converted
 
 
-def _variant(image: Image.Image, original_size: tuple[int, int], width: int) -> _ConvertedVariant:
-    height: Final = max(1, round(original_size[1] * width / original_size[0]))
-    frames: Final[list[Image.Image]] = []
-    durations: Final[list[int]] = []
-    for frame in itertools.islice(ImageSequence.Iterator(image), _first_frame(image), _frame_count(image)):
-        frames.append(_resized_frame(frame, (width, height)))
-        durations.append(int(frame.info.get("duration", 0)))
-    # The metadata of the original, such as EXIF, is not copied. Only the color profile is, to keep the colors right.
-    options: Final[dict[str, object]] = {"quality": _WEBP_QUALITY, "icc_profile": _icc_profile(image)}
+def _variant(
+    image: Image.Image,
+    frames: list[Image.Image],
+    durations: list[int],
+    size: tuple[int, int],
+) -> _ConvertedVariant:
+    options: Final[dict[str, object]] = {"quality": _WEBP_QUALITY}
     if len(frames) > 1:
         options.update(
             save_all=True,
@@ -183,30 +239,63 @@ def _variant(image: Image.Image, original_size: tuple[int, int], width: int) -> 
         )
     output: Final = io.BytesIO()
     frames[0].save(output, "WEBP", **options)
+    width, height = size
     return _ConvertedVariant(width=width, height=height, data=output.getvalue())
 
 
 def _convert_image(data: bytes) -> _ConvertedImage:
     try:
-        with Image.open(io.BytesIO(data), formats=_IMAGE_FORMATS) as image:
-            if image.width * image.height * _frame_count(image) > _MAX_IMAGE_PIXELS:
-                raise UnsupportedFileError("The image has too many pixels.")
-            if image.format is None:
+        with Image.open(io.BytesIO(data), formats=_IMAGE_FORMATS) as uploaded:
+            if uploaded.format is None:
                 raise UnsupportedFileError("The format of the image is unknown.")
-            media_type: Final = _IMAGE_MEDIA_TYPES[image.format]
-            # Cameras store how the photo has to be rotated, so width and height may be swapped.
-            original_size: Final = ImageOps.exif_transpose(image).size
-            widths: Final = _target_widths(original_size[0])
-            if original_size[1] * widths[-1] / original_size[0] > _MAX_WEBP_HEIGHT:
-                raise UnsupportedFileError("The image is too tall for its width.")
-            return _ConvertedImage(
-                media_type=media_type,
-                width=original_size[0],
-                height=original_size[1],
-                variants=[_variant(image, original_size, width) for width in widths],
-            )
-    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError) as error:
+            media_type: Final = _IMAGE_MEDIA_TYPES[uploaded.format]
+            original: Final = remove_metadata(data, read_rotation(uploaded))
+        if media_type == "image/gif":
+            # Single frames can be larger than the size that `Image` knows before it needs the memory for them.
+            _require_few_pixels(read_gif_size(original))
+        with Image.open(io.BytesIO(original), formats=_IMAGE_FORMATS) as image:
+            _require_few_pixels(FrameSizes(image.width, image.height, _frame_count(image)))
+            return _convert_cleaned_image(image, original, media_type)
+    except (MalformedImageError, *_DECODING_ERRORS) as error:
         raise UnsupportedFileError("The file is not a readable JPEG, PNG, GIF or WebP image.") from error
+
+
+def _require_few_pixels(sizes: FrameSizes) -> None:
+    if sizes.width * sizes.height * sizes.frames > _MAX_IMAGE_PIXELS:
+        raise UnsupportedFileError("The image has too many pixels.")
+
+
+def _convert_cleaned_image(image: Image.Image, original: bytes, media_type: str) -> _ConvertedImage:
+    """
+    @param image: The image without metadata.
+    @param original: The file of the same image.
+    """
+    # Cameras store how the photo has to be rotated, so width and height may be swapped.
+    rotation: Final = read_rotation(image)
+    width, height = (image.height, image.width) if rotation in _SWAPPING_ROTATIONS else image.size
+    sizes: Final = [
+        (target_width, max(1, round(height * target_width / width))) for target_width in _target_widths(width)
+    ]
+    if sizes[-1][1] > _MAX_WEBP_HEIGHT:
+        raise UnsupportedFileError("The image is too tall for its width.")
+    transform: Final = _srgb_transform(image)
+    durations: Final[list[int]] = []
+    # Each frame is decoded only once, and resized to all sizes before the next one is decoded.
+    resized_frames: Final[list[list[Image.Image]]] = [[] for _ in sizes]
+    for frame in itertools.islice(ImageSequence.Iterator(image), _first_frame(image), _frame_count(image)):
+        durations.append(int(frame.info.get("duration", 0)))
+        upright = _srgb_frame(frame, transform)
+        if rotation is not None:
+            upright = upright.transpose(_ROTATIONS[rotation])
+        for frames, size in zip(resized_frames, sizes, strict=True):
+            frames.append(upright.resize(size, Image.Resampling.LANCZOS))  # type: ignore[reportUnknownMemberType]
+    return _ConvertedImage(
+        original=original,
+        media_type=media_type,
+        width=width,
+        height=height,
+        variants=[_variant(image, frames, durations, size) for frames, size in zip(resized_frames, sizes, strict=True)],
+    )
 
 
 def _variant_name(file_id: UUID, width: int) -> str:
@@ -214,7 +303,8 @@ def _variant_name(file_id: UUID, width: int) -> str:
 
 
 async def store_image(session: AsyncSession, data: bytes, *, name: str, uploaded_by: int | None) -> UUID:
-    """Stores an image and its smaller WebP versions, and returns its ID. Animations are kept.
+    """Stores an image and its smaller WebP versions, and returns its ID. Animations are kept. Metadata, such as the
+    place where a photo was taken, is never written to the disk.
 
     If the transaction of the session is rolled back, the written files stay on the disk without being used.
 
@@ -226,7 +316,7 @@ async def store_image(session: AsyncSession, data: bytes, *, name: str, uploaded
     file_id: Final = uuid4()
 
     def write_files() -> None:
-        _ = _write(_originals_directory() / str(file_id), io.BytesIO(data))
+        _ = _write(_originals_directory() / str(file_id), io.BytesIO(converted.original))
         for variant in converted.variants:
             _ = _write(_public_directory() / _variant_name(file_id, variant.width), io.BytesIO(variant.data))
 
@@ -236,7 +326,7 @@ async def store_image(session: AsyncSession, data: bytes, *, name: str, uploaded
             id=file_id,
             name=name,
             media_type=converted.media_type,
-            size=len(data),
+            size=len(converted.original),
             uploaded_by=uploaded_by,
         ),
     )

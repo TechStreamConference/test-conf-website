@@ -1,8 +1,10 @@
 """Tests storing and serving files with a real PostgreSQL database and the file system."""
 
 import io
+import struct
 from pathlib import Path
 from typing import Final
+from typing import Literal
 from uuid import uuid4
 
 import pytest
@@ -10,6 +12,8 @@ import sqlalchemy as sa
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from PIL import Image
+from PIL import ImageCms
+from PIL.PngImagePlugin import PngInfo
 from sqlalchemy.exc import DatabaseError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
@@ -26,17 +30,12 @@ from backend.models.tables import StoredImage
 
 from .people import add_user
 
-pytestmark: Final = pytest.mark.integration
+pytestmark: Final = [pytest.mark.integration, pytest.mark.usefixtures("files_directory")]
 
 _EXIF_ORIENTATION = 0x0112
 _EXIF_ARTIST = 0x013B
+_EXIF_X_RESOLUTION = 0x011A
 _ROTATED_BY_90_DEGREES = 6
-
-
-@pytest.fixture(autouse=True)
-def files_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setattr(SETTINGS, "files_directory", tmp_path)
-    return tmp_path
 
 
 def _image(size: tuple[int, int], image_format: str = "PNG", mode: str = "RGB", **options: object) -> bytes:
@@ -44,6 +43,22 @@ def _image(size: tuple[int, int], image_format: str = "PNG", mode: str = "RGB", 
     # The alpha channel only exists in the modes that support it.
     Image.new(mode, size, "#ff000080" if mode == "RGBA" else "red").save(output, image_format, **options)
     return output.getvalue()
+
+
+def _animation(image_format: str) -> bytes:
+    frames: Final = [Image.effect_noise((20, 20), 50) for _ in range(3)]
+    output: Final = io.BytesIO()
+    frames[0].save(output, image_format, save_all=True, append_images=frames[1:])
+    return output.getvalue()
+
+
+def _gif_with_large_frame() -> bytes:
+    """A GIF with the size 1x1 in its header and a second frame of 8000x8000 pixels."""
+    small: Final = _image((1, 1), "GIF")
+    large: Final = _image((8000, 8000), "GIF")
+    frame: Final = large[large.index(b"\x2c\x00\x00\x00\x00") :]
+    # The last byte of the small image is the end of the file.
+    return small[:-1] + frame
 
 
 def _get(url: str, headers: dict[str, str] | None = None) -> Response:
@@ -57,12 +72,11 @@ def _get(url: str, headers: dict[str, str] | None = None) -> Response:
 )
 async def test_images_are_converted_to_webp(db: AsyncSession, image_format: str, media_type: str) -> None:
     user_id: Final = await add_user(db)
-    data: Final = _image((400, 200), image_format)
 
-    file_id: Final = await store_image(db, data, name="photo", uploaded_by=user_id)
+    file_id: Final = await store_image(db, _image((400, 200), image_format), name="photo", uploaded_by=user_id)
 
     file: Final = await db.get_one(StoredFile, file_id)
-    assert (file.name, file.media_type, file.size, file.uploaded_by) == ("photo", media_type, len(data), user_id)
+    assert (file.name, file.media_type, file.uploaded_by) == ("photo", media_type, user_id)
     original: Final = await db.get_one(StoredImage, file_id)
     assert (original.width, original.height) == (400, 200)
     variants: Final = (await fetch_images(db, [file_id]))[file_id].variants
@@ -205,40 +219,70 @@ async def test_grayscale_images_with_16_bits_keep_their_brightness(db: AsyncSess
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("mode", "color_space", "is_kept"),
-    [
-        pytest.param("RGB", b"RGB ", True, id="RGB"),
-        pytest.param("CMYK", b"CMYK", False, id="CMYK"),
-    ],
-)
-async def test_only_color_profiles_for_rgb_are_kept(
-    db: AsyncSession,
-    mode: str,
-    color_space: bytes,
-    is_kept: bool,
-) -> None:
-    profile: Final = bytes(16) + color_space + bytes(108)
+async def test_colors_are_converted_from_the_profile_to_srgb(db: AsyncSession) -> None:
+    lab: Final = _profile("LAB")
+    swapped: Final = _swapped_srgb_profile()
 
-    file_id: Final = await store_image(
-        db,
-        _image((20, 20), "JPEG", mode, icc_profile=profile),
-        name="photo.jpg",
-        uploaded_by=None,
-    )
+    converted: Final = await _first_variant(db, _image((20, 20), icc_profile=swapped))
+    unfitting: Final = await _first_variant(db, _image((20, 20), icc_profile=lab))
+    broken: Final = await _first_variant(db, _image((20, 20), icc_profile=b"broken" * 30))
 
-    (variant,) = (await fetch_images(db, [file_id]))[file_id].variants
-    with Image.open(io.BytesIO(_get(variant.url).content)) as image:
-        assert image.info.get("icc_profile") == (profile if is_kept else None)
+    # This profile says that the red values are green.
+    assert converted.convert("RGB").getpixel((10, 10)) == pytest.approx((0, 255, 0), abs=10)
+    # Profiles that can't be used are ignored.
+    for image in [unfitting, broken]:
+        assert image.convert("RGB").getpixel((10, 10)) == pytest.approx((255, 0, 0), abs=10)
+    assert all("icc_profile" not in image.info for image in [converted, unfitting, broken])
+
+
+def _profile(color_space: Literal["LAB", "sRGB"]) -> bytes:
+    profile: Final = ImageCms.createProfile(color_space)  # type: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+    return ImageCms.ImageCmsProfile(profile).tobytes()  # type: ignore[reportUnknownArgumentType]
+
+
+def _swapped_srgb_profile() -> bytes:
+    """A profile for sRGB in which red and green are swapped."""
+    profile: Final = bytearray(_profile("sRGB"))
+    red, green = profile.index(b"rXYZ"), profile.index(b"gXYZ")
+    # An entry in the list of tags consists of a name, a position and a size.
+    profile[red : red + 4], profile[green : green + 4] = profile[green : green + 4], profile[red : red + 4]
+    return bytes(profile)
+
+
+async def _first_variant(db: AsyncSession, data: bytes) -> Image.Image:
+    file_id: Final = await store_image(db, data, name="photo", uploaded_by=None)
+    variants: Final = (await fetch_images(db, [file_id]))[file_id].variants
+    return Image.open(io.BytesIO(_get(variants[0].url).content))
+
+
+@pytest.mark.asyncio
+async def test_photo_with_broken_metadata_is_accepted(db: AsyncSession) -> None:
+    exif: Final = Image.Exif()
+    exif[_EXIF_ORIENTATION] = _ROTATED_BY_90_DEGREES
+    exif[_EXIF_ARTIST] = "not a number"
+    # Pillow doesn't write a resolution that is a text, so the ID of a tag with a text is changed afterwards.
+    broken_exif: Final = exif.tobytes().replace(struct.pack("<H", _EXIF_ARTIST), struct.pack("<H", _EXIF_X_RESOLUTION))
+
+    image: Final = await _first_variant(db, _image((100, 50), "JPEG", exif=broken_exif))
+
+    assert image.size == (50, 100)
 
 
 @pytest.mark.asyncio
 async def test_original_images_are_kept_but_never_served(db: AsyncSession, files_directory: Path) -> None:
-    data: Final = _image((10, 10))
+    text: Final = PngInfo()
+    text.add_text("Author", "Private name")
 
-    file_id: Final = await store_image(db, data, name="photo.png", uploaded_by=None)
+    file_id: Final = await store_image(
+        db,
+        _image((10, 10), pnginfo=text),
+        name="photo.png",
+        uploaded_by=None,
+    )
 
-    assert (files_directory / "originals" / str(file_id)).read_bytes() == data
+    original: Final = (files_directory / "originals" / str(file_id)).read_bytes()
+    assert original == _image((10, 10))
+    assert (await db.get_one(StoredFile, file_id)).size == len(original)
     for name in [str(file_id), f"{file_id}.png", f"{file_id}.webp", f"..%2Foriginals%2F{file_id}"]:
         assert _get(f"/v1/files/{name}").status_code == 404
 
@@ -254,6 +298,9 @@ async def test_original_images_are_kept_but_never_served(db: AsyncSession, files
         pytest.param(_image((10_000, 6_000), "PNG", "1"), id="too many pixels"),
         pytest.param(_image((10_000, 10_000), "PNG", "1"), id="so many pixels that Pillow warns"),
         pytest.param(_image((100, 17_000), "PNG", "1"), id="too tall for WebP"),
+        pytest.param(_gif_with_large_frame(), id="GIF with a frame that is larger than the image"),
+        pytest.param(_animation("GIF")[:-60], id="incomplete GIF"),
+        pytest.param(_animation("PNG").replace(b"fdAT", b"fdAT\xff", 1), id="PNG with a damaged frame"),
     ],
 )
 async def test_unsupported_images_are_rejected(db: AsyncSession, files_directory: Path, data: bytes) -> None:
