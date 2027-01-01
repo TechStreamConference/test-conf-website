@@ -150,18 +150,26 @@ export type EventResponseV1 = {
     subtitle: string;
     /**
      * Presskit Url
+     *
+     * The address of a ZIP file.
      */
     presskitUrl: string | null;
     /**
      * Trailer Url
+     *
+     * The address of an MP4 video.
      */
     trailerUrl: string | null;
     /**
-     * Trailer Poster Url
+     * Trailer Poster
+     *
+     * The image to show before the trailer starts.
      */
-    trailerPosterUrl: string | null;
+    trailerPoster: ImageV1 | null;
     /**
      * Trailer Subtitles Url
+     *
+     * The address of the captions of the trailer as WebVTT.
      */
     trailerSubtitlesUrl: string | null;
     /**
@@ -318,6 +326,42 @@ export type IdentityProviderErrorResponseV1 = {
      * Detail
      */
     detail?: 'The identity provider did not authenticate the user.';
+};
+
+/**
+ * ImageV1
+ *
+ * An image in several sizes, so that clients can load the one that fits.
+ */
+export type ImageV1 = {
+    /**
+     * Variants
+     *
+     * The sizes of the image as WebP, from small to large.
+     */
+    variants: Array<ImageVariantV1>;
+};
+
+/**
+ * ImageVariantV1
+ */
+export type ImageVariantV1 = {
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Width
+     *
+     * The width in pixels.
+     */
+    width: number;
+    /**
+     * Height
+     *
+     * The height in pixels.
+     */
+    height: number;
 };
 
 /**

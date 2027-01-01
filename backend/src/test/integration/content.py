@@ -38,10 +38,10 @@ def event_translation(title: str) -> EventTranslationFields:
     return EventTranslationFields(
         title=title,
         subtitle="",
-        presskit_url=None,
-        trailer_url=None,
-        trailer_poster_url=None,
-        trailer_subtitles_url=None,
+        presskit_id=None,
+        trailer_id=None,
+        trailer_poster_id=None,
+        trailer_subtitles_id=None,
         description_headline="",
         description="",
     )

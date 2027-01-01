@@ -195,10 +195,10 @@ class EventResponseV1(ApiResponseModel):
     language_details: LanguageDetailsV1
     title: str
     subtitle: str
-    presskit_url: Optional[str]
-    trailer_url: Optional[str]
-    trailer_poster_url: Optional[str]
-    trailer_subtitles_url: Optional[str]
+    presskit_url: Optional[str] = Field(description="The address of a ZIP file.")
+    trailer_url: Optional[str] = Field(description="The address of an MP4 video.")
+    trailer_poster: Optional[ImageV1] = Field(description="The image to show before the trailer starts.")
+    trailer_subtitles_url: Optional[str] = Field(description="The address of the captions of the trailer as WebVTT.")
     description_headline: str
     description: str
     start_date: date

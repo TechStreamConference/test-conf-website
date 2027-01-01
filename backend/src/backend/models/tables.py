@@ -213,7 +213,7 @@ for _table_name in ("files", "images", "image_variants"):
     make_append_only(SQLModel.metadata.tables[_table_name])
 
 
-def _translation_table(fields: type[BaseModel]) -> ChildTable:
+def _translation_table(fields: type[BaseModel], *, constraints: tuple[sa.Constraint, ...] = ()) -> ChildTable:
     """The definition of a child table with one translation per language. Every new content needs one for each
     supported display language.
     """
@@ -228,6 +228,7 @@ def _translation_table(fields: type[BaseModel]) -> ChildTable:
                 nullable=False,
             ),
         ),
+        constraints=constraints,
         required_keys=frozenset((language_tag,) for language_tag in SUPPORTED_DISPLAY_LANGUAGES),
     )
 
@@ -303,10 +304,11 @@ class EventFields(BaseModel):
 class EventTranslationFields(BaseModel):
     title: str
     subtitle: str
-    presskit_url: str | None
-    trailer_url: str | None
-    trailer_poster_url: str | None
-    trailer_subtitles_url: str | None
+    # Stored files: a `.zip`, an `.mp4`, an image that is shown before the trailer starts, and a `.vtt`.
+    presskit_id: UUID | None
+    trailer_id: UUID | None
+    trailer_poster_id: UUID | None
+    trailer_subtitles_id: UUID | None
     description_headline: str
     description: str
 
@@ -315,7 +317,17 @@ EVENT = VersionedEntity(
     name="event",
     workflow=Workflow.AUTO_PUBLISH,
     fields=EventFields,
-    children=[_translation_table(EventTranslationFields)],
+    children=[
+        _translation_table(
+            EventTranslationFields,
+            constraints=(
+                sa.ForeignKeyConstraint(["presskit_id"], ["files.id"], ondelete="RESTRICT"),
+                sa.ForeignKeyConstraint(["trailer_id"], ["files.id"], ondelete="RESTRICT"),
+                sa.ForeignKeyConstraint(["trailer_poster_id"], ["images.file_id"], ondelete="RESTRICT"),
+                sa.ForeignKeyConstraint(["trailer_subtitles_id"], ["files.id"], ondelete="RESTRICT"),
+            ),
+        ),
+    ],
 )
 
 

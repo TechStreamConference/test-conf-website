@@ -1,6 +1,7 @@
 from typing import Annotated
 from typing import Final
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -17,6 +18,8 @@ from backend.events import PublicEvent
 from backend.events import current_event
 from backend.events import fetch_public_events
 from backend.events import numbered_event
+from backend.files import fetch_file_url
+from backend.files import fetch_images
 from backend.models.responses import EventNotFoundResponseV1
 from backend.models.responses import EventResponseV1
 from backend.models.responses import InvalidSequenceNumberResponseV1
@@ -46,7 +49,7 @@ async def get_current_event(
     response: Response,
 ) -> EventResponseV1:
     event: Final = current_event(await fetch_public_events(session), utc_now())
-    return _event_response_v1(event, language_ranges, response)
+    return await _event_response_v1(session, event, language_ranges, response)
 
 
 @ROUTER.get(
@@ -82,10 +85,11 @@ async def get_event_by_year_and_sequence_number(
         )
 
     event: Final = numbered_event(await fetch_public_events(session), year, sequence_number)
-    return _event_response_v1(event, language_ranges, response)
+    return await _event_response_v1(session, event, language_ranges, response)
 
 
-def _event_response_v1(
+async def _event_response_v1(
+    session: AsyncSession,
     event: PublicEvent | None,
     language_ranges: list[str],
     response: Response,
@@ -108,10 +112,14 @@ def _event_response_v1(
         language_details=language_details_v1_from_selection(selection, event.language_names),
         title=translation.title,
         subtitle=translation.subtitle,
-        presskit_url=translation.presskit_url,
-        trailer_url=translation.trailer_url,
-        trailer_poster_url=translation.trailer_poster_url,
-        trailer_subtitles_url=translation.trailer_subtitles_url,
+        presskit_url=await _file_url(session, translation.presskit_id),
+        trailer_url=await _file_url(session, translation.trailer_id),
+        trailer_poster=(
+            (await fetch_images(session, [poster_id]))[poster_id]
+            if (poster_id := translation.trailer_poster_id) is not None
+            else None
+        ),
+        trailer_subtitles_url=await _file_url(session, translation.trailer_subtitles_id),
         description_headline=translation.description_headline,
         description=translation.description,
         start_date=fields.start_date,
@@ -122,3 +130,7 @@ def _event_response_v1(
         call_for_papers_start=fields.call_for_papers_start,
         call_for_papers_end=fields.call_for_papers_end,
     )
+
+
+async def _file_url(session: AsyncSession, file_id: UUID | None) -> str | None:
+    return None if file_id is None else await fetch_file_url(session, file_id)

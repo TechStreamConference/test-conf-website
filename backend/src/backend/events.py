@@ -1,5 +1,7 @@
 """Finding events that the public may see."""
 
+from collections.abc import Iterable
+from collections.abc import Mapping
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Final
@@ -7,6 +9,7 @@ from typing import Literal
 from typing import NamedTuple
 from typing import Self
 from typing import final
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,9 +20,29 @@ from backend.models.tables import EVENT
 from backend.models.tables import ContentLanguage
 from backend.models.tables import EventFields
 from backend.models.tables import EventTranslationFields
+from backend.models.tables import StoredFile
+from backend.models.tables import StoredImage
+from backend.revisions import ChildRow
+from backend.revisions import RevisionContent
+from backend.revisions import WrittenRevision
+from backend.revisions import add_revision
 from backend.utils import utc_now
+from backend.workflows import RevisionAction
+from backend.workflows import RevisionState
+
+# The media types that the files of an event must have, by the name of their field.
+_FILE_MEDIA_TYPES = {
+    "presskit_id": "application/zip",
+    "trailer_id": "video/mp4",
+    "trailer_subtitles_id": "text/vtt",
+}
 
 _EVENT_TRANSLATIONS = EVENT.child_views["translation"]
+
+
+@final
+class InvalidEventFileError(Exception):
+    """A file of an event doesn't exist or is of the wrong kind."""
 
 
 @final
@@ -103,3 +126,51 @@ def numbered_event(
     if sequence_number == "latest":
         return events_of_year[-1] if events_of_year else None
     return next((event for event in events_of_year if event.sequence_number == sequence_number), None)
+
+
+async def add_event_revision(
+    session: AsyncSession,
+    event_id: int,
+    fields: EventFields,
+    translations: Mapping[ContentLanguageTag, EventTranslationFields],
+    *,
+    state: RevisionState,
+    action: RevisionAction,
+    created_by: int | None,
+) -> WrittenRevision:
+    """Changes the content of an event. Raises `InvalidEventFileError` if a file doesn't exist or is of the wrong kind,
+    and otherwise the same errors as `add_revision`.
+    """
+    await _require_valid_files(session, translations.values())
+    return await add_revision(
+        session,
+        EVENT,
+        event_id,
+        state=state,
+        action=action,
+        created_by=created_by,
+        content=RevisionContent(
+            fields=fields,
+            children={
+                "translation": [
+                    ChildRow(key={"language_tag": language_tag}, fields=translation)
+                    for language_tag, translation in translations.items()
+                ],
+            },
+        ),
+    )
+
+
+async def _require_valid_files(session: AsyncSession, translations: Iterable[EventTranslationFields]) -> None:
+    for translation in translations:
+        for name, media_type in _FILE_MEDIA_TYPES.items():
+            file_id: UUID | None = getattr(translation, name)
+            if file_id is None:
+                continue
+            file = await session.get(StoredFile, file_id)
+            if file is None or file.media_type != media_type:
+                message = f"`{name}` has to be a stored file of the type `{media_type}`."
+                raise InvalidEventFileError(message)
+        poster_id = translation.trailer_poster_id
+        if poster_id is not None and await session.get(StoredImage, poster_id) is None:
+            raise InvalidEventFileError("`trailer_poster_id` has to be a stored image.")
