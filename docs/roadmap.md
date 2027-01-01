@@ -56,7 +56,7 @@ The targets are calculated from the deadline. They are not estimates.
 - Speakers can copy an old profile. It needs no approval if nothing was changed.
 - Users get notifications on the website and by email. They can turn off the emails. Each email links to this setting.
 - Applicants are notified when we receive, accept or reject their application. Panel guests are notified too.
-- Admins can remove or block speakers, and change or cancel accepted talks.
+- Admins can remove or ban speakers, and change or cancel accepted talks.
 - Users can delete their account. Their talks stay online without personal data.
 - There is a privacy policy page.
 - Admins can upload all files, such as trailers, press kits and logos.
@@ -166,7 +166,7 @@ Normal pull request to `main`. Can start at any time, must be approved before bl
 - [ ] 7.5 Panel discussions and guests (M)
 - [ ] 7.6 Add team members and people without an account (M)
 - [ ] 7.7 Invite people without an account to register (M)
-- [ ] 7.8 Remove or block users, manage admins (M)
+- [ ] 7.8 Remove or ban users, manage admins (M)
 - [ ] 7.9 Edit global values, such as the footer text (S)
 - [ ] 7.10 Translate old profiles and talks into English, with the help of AI (M)
 
