@@ -6,10 +6,10 @@ from uuid import uuid4
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models.tables import ADMINISTRATOR
-from backend.models.tables import PARTICIPATION_BLOCK
+from backend.models.tables import PARTICIPATION_BAN
 from backend.models.tables import Account
 from backend.models.tables import AdministratorFields
-from backend.models.tables import ParticipationBlockFields
+from backend.models.tables import ParticipationBanFields
 from backend.models.tables import PermissionLevel
 from backend.models.tables import User
 from backend.revisions import RevisionContent
@@ -50,22 +50,22 @@ async def make_administrator(session: AsyncSession, user_id: int, level: Permiss
     )
 
 
-async def block_participation(session: AsyncSession, user_id: int) -> None:
+async def ban_from_participation(session: AsyncSession, user_id: int) -> None:
     _ = await add_revision(
         session,
-        PARTICIPATION_BLOCK,
+        PARTICIPATION_BAN,
         user_id,
         state=RevisionState.PUBLISHED,
         action=RevisionAction.CREATED,
         created_by=None,
-        content=RevisionContent(fields=ParticipationBlockFields(note="Reason")),
+        content=RevisionContent(fields=ParticipationBanFields(note="Reason")),
     )
 
 
-async def unblock_participation(session: AsyncSession, user_id: int) -> None:
+async def end_participation_ban(session: AsyncSession, user_id: int) -> None:
     _ = await add_revision(
         session,
-        PARTICIPATION_BLOCK,
+        PARTICIPATION_BAN,
         user_id,
         state=RevisionState.REMOVED,
         action=RevisionAction.REMOVED,

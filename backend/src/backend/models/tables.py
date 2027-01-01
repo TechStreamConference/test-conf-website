@@ -304,16 +304,16 @@ ADMINISTRATOR = VersionedEntity(
 
 
 @final
-class ParticipationBlockFields(BaseModel):
+class ParticipationBanFields(BaseModel):
     note: str | None  # Internal text for admins, such as the reason.
 
 
 # Bans a user from taking part in all current and future events. The identity is the user.
-PARTICIPATION_BLOCK = VersionedEntity(
-    name="participation_block",
+PARTICIPATION_BAN = VersionedEntity(
+    name="participation_ban",
     workflow=Workflow.AUTO_PUBLISH,
     identity=ExternalIdentity(
         sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False),
     ),
-    fields=ParticipationBlockFields,
+    fields=ParticipationBanFields,
 )

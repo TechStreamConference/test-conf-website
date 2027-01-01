@@ -21,7 +21,7 @@ from backend.models.tables import Account
 from backend.models.tables import AdministratorFields
 from backend.models.tables import PermissionLevel
 from backend.models.tables import User
-from backend.participation_blocks import is_participation_blocked
+from backend.participation_bans import is_banned_from_participation
 from backend.revisions import RevisionContent
 from backend.revisions import add_revision
 from backend.workflows import RevisionAction
@@ -140,7 +140,7 @@ async def seed_administrators(session: AsyncSession, administrators: list[Seeded
         current_level = await fetch_permission_level(session, user_id)
         if current_level in {PermissionLevel.OWNER, administrator.permission_level}:
             continue
-        if await is_participation_blocked(session, user_id):
+        if await is_banned_from_participation(session, user_id):
             message = (
                 f"The user with the ZITADEL user ID `{administrator.zitadel_user_id}` is banned from taking part in "
                 + "events, so they can't become an administrator. End the ban first."

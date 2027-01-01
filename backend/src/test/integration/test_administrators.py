@@ -32,7 +32,7 @@ from backend.versioned_entities import ALLOW_REVISION_CHANGES_SETTING
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
 
-from .people import block_participation
+from .people import ban_from_participation
 
 pytestmark: Final = pytest.mark.integration
 
@@ -303,7 +303,7 @@ async def test_lock_blocks_only_conflicting_transactions(
 async def test_seeding_never_promotes_banned_users(db: AsyncSession) -> None:
     user_id: Final = await _seed(db, "a", _ADMIN)
     await _remove(db, user_id)
-    await block_participation(db, user_id)
+    await ban_from_participation(db, user_id)
 
     with pytest.raises(RuntimeError, match="banned"):
         _ = await _seed(db, "a", _ADMIN)
