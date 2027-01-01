@@ -76,7 +76,7 @@ Bans and admin rights affect the whole website, so they are on the page "Users".
 - Create panel discussions and choose their moderators and panelists.
 - Edit or cancel a talk, also after it was accepted.
 
-**Canceling a talk:** a dialog asks for the reason and lists the people of the talk with checkboxes. All are selected by default. The selected people are notified immediately. If the talk is in the public schedule, it stays visible there until the next version of the schedule is published.
+**Canceling a talk:** a dialog asks for the reason and lists the people of the talk with checkboxes. All are selected by default. The selected people are notified immediately. If the talk is in the public schedule, it disappears there immediately, and its time stays empty until the next version of the schedule is published. The dialog says so.
 
 **Changes by admins** to talks and profiles are public immediately if the talk or profile is public. The person is notified and sees what was changed. The admin can turn this off for each change, for example for a typo.
 
