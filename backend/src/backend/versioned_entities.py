@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from datetime import date
 from enum import Enum
 from enum import StrEnum
+from typing import Annotated
 from typing import Any
 from typing import Final
 from typing import NamedTuple
@@ -185,8 +186,8 @@ def _without_none(annotation: object) -> tuple[object, bool]:
     return annotation, False
 
 
-def _max_length(field: FieldInfo) -> int | None:
-    for item in field.metadata:
+def _max_length(metadata: Iterable[object]) -> int | None:
+    for item in metadata:
         if isinstance(item, StringConstraints | annotated_types.MaxLen) and item.max_length is not None:
             return item.max_length
     return None
@@ -195,6 +196,11 @@ def _max_length(field: FieldInfo) -> int | None:
 def _field_column(table_name: str, name: str, field: FieldInfo) -> tuple[_AnyColumn, list[sa.CheckConstraint]]:
     """Derives the column of a field from its type and its constraints."""
     annotation, nullable = _without_none(field.annotation)
+    metadata: Final = [*field.metadata]
+    if typing.get_origin(annotation) is Annotated:
+        # In `Annotated[T, ...] | None`, the constraints belong to the type and not to the field.
+        annotation, *constraints = typing.get_args(annotation)
+        metadata.extend(constraints)
     checks: Final[list[sa.CheckConstraint]] = []
     column_type: sa.types.TypeEngine[Any]
     if annotation is bool:
@@ -202,7 +208,7 @@ def _field_column(table_name: str, name: str, field: FieldInfo) -> tuple[_AnyCol
     elif annotation is int:
         column_type = sa.Integer()
     elif annotation is str:
-        max_length: Final = _max_length(field)
+        max_length: Final = _max_length(metadata)
         column_type = sa.Text() if max_length is None else sa.String(max_length)
     elif annotation is AwareDatetime:
         column_type = sa.DateTime(timezone=True)

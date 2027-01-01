@@ -218,9 +218,14 @@ for _table_name in ("files", "images", "image_variants"):
 
 
 # The address of a website. Other schemes are not permitted, because an address such as `javascript:...` could run code
-# in the browser of a visitor. User names in front of the host are not permitted either, because they can hide which
-# website is opened.
-WebUrl = Annotated[str, StringConstraints(pattern=r"^https?://[^\s/?#@:]+(:[0-9]+)?([/?#]\S*)?$")]
+# in the browser of a visitor. User names in front of the host and backslashes, which browsers treat like slashes, are
+# not permitted either, because they can hide which website is opened.
+WebUrl = Annotated[
+    str,
+    StringConstraints(
+        pattern=(r"^(?i:https?)://[^\s\\/?#@:\x00-\x1f\x7f-\x9f]+(:[0-9]+)?([/?#][^\s\\\x00-\x1f\x7f-\x9f]*)?$"),
+    ),
+]
 
 
 def _translation_table(
@@ -306,9 +311,9 @@ STATIC_PAGE = VersionedEntity(
 class EventFields(BaseModel):
     start_date: date
     end_date: date
-    discord_url: str | None
-    twitch_url: str | None
-    youtube_channel_url: str | None
+    discord_url: WebUrl | None
+    twitch_url: WebUrl | None
+    youtube_channel_url: WebUrl | None
     publish_date: AwareDatetime | None
     call_for_papers_start: AwareDatetime | None
     call_for_papers_end: AwareDatetime | None
@@ -513,28 +518,40 @@ CONTRIBUTOR_RELEASE = VersionedEntity(
 )
 
 
-# WARNING: Changing the `SocialLinkType` enum requires also creating a database
-#          migration to update the check constraint in the database.
-@final
-class SocialLinkType(StrEnum):
-    """The website or service that a link leads to."""
+# The shape of an SVG icon: the content of the attribute `d` of a `<path>`, which can't contain scripts.
+SvgPath = Annotated[str, StringConstraints(pattern=r"^[Mm][MmLlHhVvCcSsQqTtAaZz0-9eE ,.+-]*$")]
 
-    DISCORD = auto()
-    FACEBOOK = auto()
-    GIT = auto()
-    GITHUB = auto()
-    GITLAB = auto()
-    INSTAGRAM = auto()
-    LINKEDIN = auto()
-    TWITCH = auto()
-    WEB = auto()
-    X = auto()
-    YOUTUBE = auto()
+
+@final
+class SocialLinkTypeFields(BaseModel):
+    name: str  # The name of the website or service, such as "GitHub". It is not translated.
+    icon_path: SvgPath
+    icon_width: int = Field(gt=0)
+    icon_height: int = Field(gt=0)
+
+
+@final
+class SocialLinkTypeHostFields(BaseModel):
+    """A known host has no data besides its name."""
+
+
+# The website or service that a link of a person leads to. Links of a removed type are hidden until it is restored.
+SOCIAL_LINK_TYPE = VersionedEntity(
+    name="social_link_type",
+    workflow=Workflow.AUTO_PUBLISH,
+    fields=SocialLinkTypeFields,
+    required_fields=frozenset({"name"}),
+    children=[
+        # The hosts that the links usually have, such as `youtube.com` and `youtu.be`. Types that can have any host have
+        # none.
+        ChildTable(name="host", fields=SocialLinkTypeHostFields, key=(sa.Column("host", sa.Text),)),
+    ],
+)
 
 
 @final
 class SocialLinkFields(BaseModel):
-    type: SocialLinkType
+    social_link_type_id: int
     url: WebUrl
 
 
@@ -554,4 +571,11 @@ SOCIAL_LINK = VersionedEntity(
         ),
     ),
     fields=SocialLinkFields,
+    constraints=[
+        sa.ForeignKeyConstraint(
+            ["social_link_type_id"],
+            ["social_link_type_identities.id"],
+            ondelete="RESTRICT",
+        ),
+    ],
 )

@@ -16,11 +16,13 @@ from backend.events import fetch_public_events
 from backend.events import public_event_ids
 from backend.files import fetch_images
 from backend.models.responses import ContributorV1
+from backend.models.responses import IconV1
 from backend.models.responses import SocialLinkV1
 from backend.models.tables import CONTRIBUTOR_RELEASE
 from backend.models.tables import EVENT_CONTRIBUTOR
 from backend.models.tables import PARTICIPATION_BAN
 from backend.models.tables import SOCIAL_LINK
+from backend.models.tables import SOCIAL_LINK_TYPE
 from backend.models.tables import ContributorKind
 from backend.models.tables import EventContributorTranslationFields
 from backend.translations import fetch_translated
@@ -31,7 +33,6 @@ from backend.workflows import RevisionState
 _IDENTITIES = EVENT_CONTRIBUTOR.identities
 _CURRENT_ENTRIES = EVENT_CONTRIBUTOR.default_view
 _HISTORY = EVENT_CONTRIBUTOR.history_view
-_SOCIAL_LINKS = SOCIAL_LINK.default_view
 _RELEASES = CONTRIBUTOR_RELEASE.default_view
 
 
@@ -161,21 +162,39 @@ async def fetch_public_contributors(
 
 async def _fetch_social_links(
     session: AsyncSession,
-    contributor_ids: sa.Select[int],
+    contributor_ids: sa.Select[tuple[int]],
 ) -> defaultdict[int, list[SocialLinkV1]]:
-    """The approved links of the people behind the contributors, by the ID of the contributor."""
+    """The approved links of the people behind the contributors, by the ID of the contributor. Links whose type was
+    removed are left out.
+    """
+    links: Final = SOCIAL_LINK.default_view
+    types: Final = SOCIAL_LINK_TYPE.default_view
     rows: Final = await session.execute(
         sa
-        .select(_IDENTITIES.c.id, _SOCIAL_LINKS.c.type, _SOCIAL_LINKS.c.url)
+        .select(
+            _IDENTITIES.c.id.label("contributor_id"),
+            links.c.social_link_id,
+            links.c.url,
+            types.c.name,
+            types.c.icon_path,
+            types.c.icon_width,
+            types.c.icon_height,
+        )
         .join(SOCIAL_LINK.identities, SOCIAL_LINK.identities.c.user_id == _IDENTITIES.c.user_id)
-        .join(_SOCIAL_LINKS, _SOCIAL_LINKS.c.social_link_id == SOCIAL_LINK.identities.c.id)
-        .where(_IDENTITIES.c.id.in_(contributor_ids))
-        .order_by(_SOCIAL_LINKS.c.type, _SOCIAL_LINKS.c.social_link_id),
+        .join(links, links.c.social_link_id == SOCIAL_LINK.identities.c.id)
+        .join(types, types.c.social_link_type_id == links.c.social_link_type_id)
+        .where(_IDENTITIES.c.id.in_(contributor_ids)),
     )
-    links: Final[defaultdict[int, list[SocialLinkV1]]] = defaultdict(list)
-    for contributor_id, link_type, url in rows:
-        links[contributor_id].append(SocialLinkV1(type=link_type, url=url))
-    return links
+    links_by_contributor: Final[defaultdict[int, list[SocialLinkV1]]] = defaultdict(list)
+    for row in sorted(rows.mappings(), key=lambda row: (row["name"].casefold(), row["social_link_id"])):
+        links_by_contributor[row["contributor_id"]].append(
+            SocialLinkV1(
+                type_name=row["name"],
+                icon=IconV1(path=row["icon_path"], width=row["icon_width"], height=row["icon_height"]),
+                url=row["url"],
+            ),
+        )
+    return links_by_contributor
 
 
 async def fetch_public_contributor(

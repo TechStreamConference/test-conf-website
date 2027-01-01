@@ -15,6 +15,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend import events
+from backend import social_links
 from backend.config import SETTINGS
 from backend.content_languages import SUPPORTED_DISPLAY_LANGUAGES
 from backend.models.tables import EVENT
@@ -31,6 +32,7 @@ from backend.models.tables import StoredImage
 from backend.models.tables import User
 from backend.revisions import ChildRow
 from backend.revisions import MissingChildRowsError
+from backend.revisions import RevisionContent
 from backend.seed import content
 from backend.seed.content import seed_translated_content
 from backend.seed.dev import seed_dev
@@ -135,3 +137,35 @@ async def test_seeding_never_overwrites_existing_content() -> None:
         await seed_prod(session)
 
     session.execute.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("seeder", _SEEDERS.values(), ids=_SEEDERS.keys())
+async def test_seeders_provide_every_type_of_links(seeder: _Seeder) -> None:
+    with patch.object(social_links, "add_revision", wraps=social_links.add_revision) as add_revision:
+        await seeder(_session())
+
+    contents: Final[list[RevisionContent]] = [call.kwargs["content"] for call in add_revision.await_args_list]
+    hosts: Final = {
+        content.fields.model_dump()["name"]: {row.key["host"] for row in content.children["host"]}
+        for content in contents
+    }
+    assert hosts == {
+        "Bluesky": {"bsky.app"},
+        "Codeberg": {"codeberg.org"},
+        "Discord": {"discord.com", "discord.gg"},
+        "Facebook": {"facebook.com"},
+        "Git": set(),
+        "GitHub": {"github.com"},
+        "GitLab": set(),
+        "Instagram": {"instagram.com"},
+        "LinkedIn": {"linkedin.com"},
+        "Mastodon": set(),
+        "Threads": {"threads.com", "threads.net"},
+        "TikTok": {"tiktok.com"},
+        "Twitch": {"twitch.tv"},
+        "Website": set(),
+        "X": {"twitter.com", "x.com"},
+        "Xing": {"xing.com"},
+        "YouTube": {"youtu.be", "youtube.com"},
+    }

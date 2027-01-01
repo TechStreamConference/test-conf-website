@@ -14,7 +14,6 @@ from pydantic.alias_generators import to_camel
 from backend.locales import Bcp47Locale
 from backend.models.content_language_types import ContentLanguageTag
 from backend.models.dependency_status import DependencyStatus
-from backend.models.tables import SocialLinkType
 from backend.timezones import IanaTimezone
 
 # class name should include the api version since the typescript generator uses the same name.
@@ -219,9 +218,21 @@ class MediaPartnersResponseV1(ApiResponseModel):
 
 
 @final
+class IconV1(ApiResponseModel):
+    """The shape of an icon with a single color, which fits into an SVG with the view box `0 0 <width> <height>`."""
+
+    path: str = Field(description="The value of the attribute `d` of a `<path>` element.")
+    width: int = Field(description="The width of the view box.")
+    height: int = Field(description="The height of the view box.")
+
+
+@final
 class SocialLinkV1(ApiResponseModel):
-    type: SocialLinkType = Field(description="The website or service that the link leads to.")
-    url: str
+    """A link to a website or a profile of a person."""
+
+    type_name: str = Field(description="The name of the website or service that the link leads to, such as `GitHub`.")
+    icon: IconV1 = Field(description="The icon of the website or service.")
+    url: str = Field(description="An address with `http` or `https`.")
 
 
 @final
@@ -235,7 +246,10 @@ class ContributorV1(ApiResponseModel):
     short_bio: str
     bio: str
     social_links: list[SocialLinkV1] = Field(
-        description="Sorted by type. They are the same at all events. There can be several links of the same type.",
+        description=(
+            "Sorted by the name of the type. They are the same at all events. There can be several links of the same "
+            + "type."
+        ),
     )
 
 

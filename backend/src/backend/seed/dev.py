@@ -35,7 +35,6 @@ from backend.models.tables import GlobalKey
 from backend.models.tables import GlobalValueFields
 from backend.models.tables import GlobalValueTranslationFields
 from backend.models.tables import SocialLinkFields
-from backend.models.tables import SocialLinkType
 from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
 from backend.models.tables import SupporterFields
@@ -52,6 +51,7 @@ from backend.seed.files import create_presskit
 from backend.seed.files import draw_poster
 from backend.seed.images import draw_logo
 from backend.seed.images import draw_photo
+from backend.seed.social_link_types import seed_social_link_types
 from backend.versioned_entities import VersionedEntity
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
@@ -102,9 +102,10 @@ async def seed_dev(session: AsyncSession, *, num_users: int, seed: int) -> None:
         language: Faker(locale) for language, locale in _FAKER_LOCALES_BY_CONTENT_LANGUAGE.items()
     }
 
-    people: Final = await _seed_people(session, num_users, rng=rng, faker=fakers_by_language["de"])
     await _seed_global_values(session)
     await _seed_static_pages(session)
+    link_type_ids: Final = await seed_social_link_types(session)
+    people: Final = await _seed_people(session, num_users, link_type_ids, rng=rng, faker=fakers_by_language["de"])
     events: Final = await _seed_events_data(
         session,
         rng=rng,
@@ -126,7 +127,14 @@ class _Person(NamedTuple):
     photo_id: UUID
 
 
-async def _seed_people(session: AsyncSession, num_users: int, *, rng: random.Random, faker: Faker) -> list[_Person]:
+async def _seed_people(
+    session: AsyncSession,
+    num_users: int,
+    link_type_ids: dict[str, int],
+    *,
+    rng: random.Random,
+    faker: Faker,
+) -> list[_Person]:
     """Adds users without accounts."""
     people: Final[list[_Person]] = []
     for _ in range(num_users):
@@ -139,13 +147,19 @@ async def _seed_people(session: AsyncSession, num_users: int, *, rng: random.Ran
         photo = draw_photo(name, rng.choice(_PHOTO_COLORS))
         photo_id = await store_image(session, photo, name="photo.png", uploaded_by=user.id)
         people.append(_Person(user.id, name, photo_id))
-        await _seed_social_links(session, user.id, rng=rng)
+        await _seed_social_links(session, user.id, link_type_ids, rng=rng)
     return people
 
 
-async def _seed_social_links(session: AsyncSession, user_id: int, *, rng: random.Random) -> None:
+async def _seed_social_links(
+    session: AsyncSession,
+    user_id: int,
+    link_type_ids: dict[str, int],
+    *,
+    rng: random.Random,
+) -> None:
     """Adds up to four links to a user. The last one waits for approval."""
-    link_types: Final = rng.sample(list(SocialLinkType), rng.randint(0, 4))
+    link_types: Final = rng.sample(list(link_type_ids), rng.randint(0, 4))
     for index, link_type in enumerate(link_types, start=1):
         _ = await add_revision(
             session,
@@ -155,7 +169,10 @@ async def _seed_social_links(session: AsyncSession, user_id: int, *, rng: random
             action=RevisionAction.CREATED,
             created_by=user_id,
             content=RevisionContent(
-                fields=SocialLinkFields(type=link_type, url=f"https://example.com/{link_type}/{user_id}"),
+                fields=SocialLinkFields(
+                    social_link_type_id=link_type_ids[link_type],
+                    url=f"https://example.com/{link_type.lower()}/{user_id}",
+                ),
             ),
         )
 
