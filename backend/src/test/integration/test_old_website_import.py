@@ -427,9 +427,15 @@ async def test_an_unknown_type_of_links_stops_the_import_before_anything_is_writ
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("environment", "anonymized", "is_allowed"),
-    [("prod", True, False), ("prod", False, True), ("staging", True, True)],
+    [
+        ("prod", True, False),
+        ("production", True, False),
+        ("prod", False, True),
+        ("staging", True, True),
+        ("dev", True, True),
+    ],
 )
-async def test_production_refuses_anonymized_data(
+async def test_anonymized_data_is_only_imported_for_development(
     empty_db: AsyncSession,
     directory: Path,
     files_directory: Path,

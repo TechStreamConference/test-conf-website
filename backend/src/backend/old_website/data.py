@@ -45,8 +45,11 @@ _FILE_NAME_PATTERN = r"[A-Za-z0-9_-]+\.[a-z0-9]+"
 # The name of a file in the directory with the images, or `DRAWN_IMAGE`.
 ImageName = Annotated[str, StringConstraints(pattern=rf"^({DRAWN_IMAGE}|{_FILE_NAME_PATTERN})$")]
 
-# The name of a file in the directory with the files of events.
-EventFileName = Annotated[str, StringConstraints(pattern=rf"^{_FILE_NAME_PATTERN}$")]
+# The names of files in the directory with the files of events.
+PressKitName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]+\.zip$")]
+TrailerName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]+\.mp4$")]
+TrailerPosterName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]+\.(gif|jpeg|jpg|png|webp)$")]
+TrailerSubtitlesName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]+\.vtt$")]
 
 # The language that all content of the old website has.
 OLD_LANGUAGE = "de"
@@ -151,11 +154,11 @@ class OldPanel(_OldTalkBase):
 class OldEventTranslation(_OldData):
     title: str
     subtitle: str
-    # A `.zip`, an `.mp4`, an image that is shown before the trailer starts, and a `.vtt`.
-    presskit: EventFileName | None
-    trailer: EventFileName | None
-    trailer_poster: EventFileName | None
-    trailer_subtitles: EventFileName | None
+    presskit: PressKitName | None
+    trailer: TrailerName | None
+    # An image that is shown before the trailer starts.
+    trailer_poster: TrailerPosterName | None
+    trailer_subtitles: TrailerSubtitlesName | None
     description_headline: str
     description: str
 

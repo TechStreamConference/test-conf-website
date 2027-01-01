@@ -17,6 +17,9 @@ ROOT_ENV_FILE = _REPO_ROOT / ".env"
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
+# The environments whose database may contain development data.
+DEVELOPMENT_DATA_ENVIRONMENTS = frozenset({"dev", "staging"})
+
 
 @final
 class Settings(BaseSettings):

@@ -172,6 +172,15 @@ def test_invalid_data_is_rejected(change: Callable[[_Json], None], message: str)
         _ = OldWebsiteData.model_validate(data)
 
 
+@pytest.mark.parametrize("field", ["presskit", "trailer", "trailer_poster", "trailer_subtitles"])
+def test_event_files_of_a_wrong_kind_are_rejected(field: str) -> None:
+    data: Final = _data()
+    data["events"][0]["translations"]["de"][field] = "file.txt"
+
+    with pytest.raises(ValidationError, match="String should match pattern"):
+        _ = OldWebsiteData.model_validate(data)
+
+
 @pytest.mark.parametrize("name", ["../photo.png", "/photo.png", "directory/photo.png", "..", ""])
 def test_image_names_cannot_leave_the_directory(name: str) -> None:
     with pytest.raises(ValidationError):

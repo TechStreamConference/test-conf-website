@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.config import DEVELOPMENT_DATA_ENVIRONMENTS
 from backend.config import SETTINGS
 from backend.content_languages import SUPPORTED_DISPLAY_LANGUAGES
 from backend.events import add_event_revision
@@ -63,8 +64,6 @@ from backend.versioned_entities import VersionedEntity
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
 
-_PRODUCTION_ENVIRONMENT = "prod"
-
 _PHOTO_COLOR = "#0f766e"
 _LOGO_COLOR = "#1d4ed8"
 _DARK_LOGO_COLOR = "#fde047"
@@ -84,7 +83,7 @@ class DatabaseNotEmptyError(Exception):
 
 @final
 class AnonymizedDataError(Exception):
-    """Made-up people must not be imported in production."""
+    """Made-up people must only be imported into databases that may contain development data."""
 
 
 @final
@@ -109,8 +108,8 @@ async def import_old_website(session: AsyncSession, directory: Path) -> None:
     @param directory: A directory with the format of `backend.old_website.data`.
     """
     data: Final = OldWebsiteData.read(directory)
-    if data.anonymized and SETTINGS.environment == _PRODUCTION_ENVIRONMENT:
-        raise AnonymizedDataError("The data is anonymized, so it can't be imported in production.")
+    if data.anonymized and SETTINGS.environment not in DEVELOPMENT_DATA_ENVIRONMENTS:
+        raise AnonymizedDataError("The data is anonymized, so it can only be imported for development.")
     missing_files: Final = data.missing_files(directory)
     if missing_files:
         message = f"The directory `{directory}` lacks the files {[str(path) for path in missing_files]}."
