@@ -270,7 +270,7 @@ async def me(
             speaker=Role.SPEAKER in permissions.roles,
             team_member=Role.TEAM_MEMBER in permissions.roles,
         ),
-        participation_blocked=permissions.participation_blocked,
+        participation_banned=permissions.participation_banned,
         regional_settings=regional_settings,
         regional_settings_change=regional_settings_change,
         preferred_display_language=(

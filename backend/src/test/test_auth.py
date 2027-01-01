@@ -74,7 +74,7 @@ def _authenticated(*, user_id: int = 42, session_id: int = 1) -> AuthenticatedSe
 @pytest.fixture
 def no_roles(monkeypatch: pytest.MonkeyPatch) -> None:
     """Gives every user no roles, without reading the database."""
-    permissions: Final = UserPermissions(roles=frozenset(), participation_blocked=False)
+    permissions: Final = UserPermissions(roles=frozenset(), participation_banned=False)
     monkeypatch.setattr("backend.routes.v1.auth.fetch_permissions", AsyncMock(return_value=permissions))
 
 
@@ -376,7 +376,7 @@ async def test_me_maps_current_account() -> None:
         "email": "user@example.com",
         "username": "test-user",
         "roles": {"owner": False, "admin": False, "speaker": False, "teamMember": False},
-        "participationBlocked": False,
+        "participationBanned": False,
         "regionalSettings": None,
         "regionalSettingsChange": None,
         "preferredDisplayLanguage": None,

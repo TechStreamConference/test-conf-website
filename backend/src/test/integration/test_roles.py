@@ -47,7 +47,7 @@ def _admins_only(user: Annotated[AuthenticatedSession, Depends(RequireAnyRole(Ro
 
 @_GUARDED_APP.get("/owners-or-speakers")
 def _owners_or_speakers(
-    user: Annotated[AuthenticatedSession, Depends(RequireAnyRole(Role.OWNER, Role.SPEAKER))],
+    user: Annotated[AuthenticatedSession, Depends(RequireAnyRole(Role.SPEAKER, Role.OWNER))],
 ) -> int:
     return user.account.user_id
 
@@ -114,7 +114,7 @@ async def test_me_returns_the_administrator_roles(
     me: Final = await _me(db, user_id)
 
     assert me.roles == expected
-    assert me.participation_blocked is False
+    assert me.participation_banned is False
 
 
 @pytest.mark.asyncio

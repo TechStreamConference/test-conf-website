@@ -37,7 +37,7 @@ class UserPermissions(NamedTuple):
     # Contains `ADMIN` for every owner.
     roles: frozenset[Role]
     # Whether the user is banned from taking part in events.
-    participation_blocked: bool
+    participation_banned: bool
 
 
 async def fetch_permissions(session: AsyncSession, user_id: int) -> UserPermissions:
@@ -49,7 +49,7 @@ async def fetch_permissions(session: AsyncSession, user_id: int) -> UserPermissi
             roles.add(Role.ADMIN)
         case None:
             pass
-    return UserPermissions(roles=frozenset(roles), participation_blocked=False)
+    return UserPermissions(roles=frozenset(roles), participation_banned=False)
 
 
 @final

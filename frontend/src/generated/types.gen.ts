@@ -423,11 +423,11 @@ export type MeResponseV1 = {
      */
     roles: RolesV1;
     /**
-     * Participation Blocked
+     * Participation Banned
      *
      * Whether the user is banned from taking part in events. A banned user is neither a speaker nor a team member.
      */
-    participationBlocked: boolean;
+    participationBanned: boolean;
     /**
      * Regional Settings
      */

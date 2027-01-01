@@ -287,7 +287,7 @@ class MeResponseV1(ApiResponseModel):
     email: str
     username: str
     roles: RolesV1
-    participation_blocked: bool = Field(
+    participation_banned: bool = Field(
         description=(
             "Whether the user is banned from taking part in events. "
             + "A banned user is neither a speaker nor a team member."
