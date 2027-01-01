@@ -1,6 +1,8 @@
 """Tests the administrators and their seeding against a real PostgreSQL database."""
 
 import asyncio
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Final
 
 import pytest
@@ -8,6 +10,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import SQLModel
 from sqlmodel import col
 
 from backend.administrators import fetch_permission_level
@@ -22,6 +25,8 @@ from backend.revisions import RevisionContent
 from backend.revisions import add_revision
 from backend.seed.administrators import SeededAdministrator
 from backend.seed.administrators import seed_administrators
+from backend.seed.cli import Environment
+from backend.seed.cli import _run  # type: ignore[reportPrivateUsage]
 from backend.session import find_or_create_user
 from backend.versioned_entities import ALLOW_REVISION_CHANGES_SETTING
 from backend.workflows import RevisionAction
@@ -103,6 +108,38 @@ async def test_seeding_twice_never_takes_rights_away(
     assert await fetch_permission_level(db, user_id) == expected
     assert await ADMINISTRATOR.latest_revision(db, user_id) == revisions
     assert await fetch_permission_level(db, other_id) == _ADMIN
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("environment", list(Environment))
+async def test_second_run_of_a_seeder_only_adds_administrators(db: AsyncSession, environment: Environment) -> None:
+    async def count_rows() -> dict[str, int]:
+        return {
+            name: (await db.execute(sa.select(sa.func.count()).select_from(table))).scalar_one()
+            for name, table in SQLModel.metadata.tables.items()
+        }
+
+    @asynccontextmanager
+    async def open_session() -> AsyncGenerator[AsyncSession]:
+        yield db
+
+    before: Final = await count_rows()
+
+    await _run(
+        environment=environment,
+        administrators=[SeededAdministrator("new", _OWNER)],
+        num_users=10,
+        seed=12345,
+        session_factory_override=open_session,
+    )
+
+    assert await fetch_permission_level(db, await _user_id(db, "new")) == _OWNER
+    after: Final = await count_rows()
+    assert {name: after[name] - before[name] for name in after if after[name] != before[name]} == {
+        "users": 1,
+        "accounts": 1,
+        "administrator_revisions": 1,
+    }
 
 
 @pytest.mark.asyncio

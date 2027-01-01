@@ -22,6 +22,9 @@ from backend.seed.prod import seed_prod
 
 app: Final = typer.Typer(no_args_is_help=True)
 
+# The environments whose database may contain development data.
+_DEVELOPMENT_DATA_ENVIRONMENTS = frozenset({"dev", "staging"})
+
 
 @final
 class Environment(StrEnum):
@@ -35,14 +38,27 @@ def run(
     num_users: int = 10,
     seed: int = 12345,
 ) -> None:
-    if environment is Environment.DEV and SETTINGS.environment == "prod":
-        raise typer.BadParameter("The development data can't be added to the production database.")
+    if environment is Environment.DEV and SETTINGS.environment not in _DEVELOPMENT_DATA_ENVIRONMENTS:
+        message: Final = (
+            f"The development data can only be added if `ENVIRONMENT` is {sorted(_DEVELOPMENT_DATA_ENVIRONMENTS)}, "
+            + f"but it is `{SETTINGS.environment}`."
+        )
+        raise typer.BadParameter(message)
     lists: Final = AdministratorLists()
+    allow_example_id: Final = SETTINGS.environment == "dev"
     match environment:
         case Environment.DEV:
-            administrators = parse_administrators("SEED_ADMINISTRATORS_DEV", lists.seed_administrators_dev)
+            administrators = parse_administrators(
+                "SEED_ADMINISTRATORS_DEV",
+                lists.seed_administrators_dev,
+                allow_example_id=allow_example_id,
+            )
         case Environment.PROD:
-            administrators = parse_administrators("SEED_ADMINISTRATORS_PROD", lists.seed_administrators_prod)
+            administrators = parse_administrators(
+                "SEED_ADMINISTRATORS_PROD",
+                lists.seed_administrators_prod,
+                allow_example_id=allow_example_id,
+            )
     asyncio.run(
         _run(
             environment=environment,

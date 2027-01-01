@@ -28,6 +28,9 @@ from backend.workflows import RevisionState
 
 _ENTRY_PATTERN = re.compile(rf"(?P<id>[0-9]+):(?P<level>{'|'.join(PermissionLevel)})")
 
+# The ID in `.env.example`, which belongs to nobody.
+_EXAMPLE_ZITADEL_USER_ID = "123456789012345678"
+
 
 @final
 class SeededAdministrator(NamedTuple):
@@ -47,11 +50,13 @@ class AdministratorLists(BaseSettings):
     seed_administrators_prod: Optional[str] = Field(default=None)
 
 
-def parse_administrators(name: str, value: str | None) -> list[SeededAdministrator]:
+def parse_administrators(name: str, value: str | None, *, allow_example_id: bool) -> list[SeededAdministrator]:
     """Parses a list such as `123:owner,456:admin`.
 
     @param name: The name of the setting, which the error messages contain.
-    @raises ValueError: If the list is missing, empty or malformed, contains a user twice, or contains no owner.
+    @param allow_example_id: Whether the list may contain the ID of `.env.example`. Nobody can log in with it.
+    @raises ValueError: If the list is missing, empty or malformed, contains a user twice, contains no owner, or
+        contains the example ID although it is not permitted.
     """
     if value is None or not value.strip():
         missing_message: Final = (
@@ -68,6 +73,14 @@ def parse_administrators(name: str, value: str | None) -> list[SeededAdministrat
             )
             raise ValueError(message)
         administrators.append(SeededAdministrator(match["id"], PermissionLevel(match["level"])))
+    if not allow_example_id and any(
+        administrator.zitadel_user_id == _EXAMPLE_ZITADEL_USER_ID for administrator in administrators
+    ):
+        example_message: Final = (
+            f"`{name}` still contains the example ID `{_EXAMPLE_ZITADEL_USER_ID}`. "
+            + "Replace it with a real ZITADEL user ID."
+        )
+        raise ValueError(example_message)
     if len({administrator.zitadel_user_id for administrator in administrators}) != len(administrators):
         duplicate_message: Final = f"`{name}` contains a user more than once."
         raise ValueError(duplicate_message)
