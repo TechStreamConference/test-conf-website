@@ -13,10 +13,14 @@ from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.models import tables
 from backend.models.tables import SCHEDULE
 from backend.models.tables import TALK
 from backend.models.tables import ScheduleEntryKind
+from backend.revisions import MissingChildRowsError
+from backend.revisions import MissingValuesError
 from backend.revisions import add_identity
+from backend.revisions import add_revision
 from backend.schedules import InvalidTalksError
 from backend.schedules import OverlappingEntriesError
 from backend.schedules import PauseBlock
@@ -238,24 +242,82 @@ async def test_a_talk_is_in_the_schedule_only_once(db: AsyncSession) -> None:
     assert exc_info.value.talk_ids == {talk_id}
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "titles",
+    ("titles", "error"),
     [
-        pytest.param({}, id="no title"),
-        pytest.param({"de": "Pause"}, id="no English title"),
-        pytest.param({"en": "Break"}, id="no German title"),
-        pytest.param({"de": "Pause", "en": " "}, id="blank title"),
+        pytest.param({}, MissingChildRowsError, id="no title"),
+        pytest.param({"de": "Pause"}, MissingChildRowsError, id="no English title"),
+        pytest.param({"en": "Break"}, MissingChildRowsError, id="no German title"),
+        pytest.param({"de": "Pause", "en": " "}, MissingValuesError, id="blank title"),
     ],
 )
-def test_a_pause_needs_a_german_and_an_english_title(titles: dict[str, str]) -> None:
-    with pytest.raises(ValidationError, match="title"):
-        _ = PauseBlock(track=1, starts_at=_START, minutes=30, titles=titles)
+async def test_a_schedule_without_all_titles_of_pauses_can_only_be_a_draft(
+    db: AsyncSession,
+    titles: dict[str, str],
+    error: type[Exception],
+) -> None:
+    event_id: Final = await _add_event(db)
+    entries: Final[list[ScheduleEntry]] = [
+        _pause(0),
+        PauseBlock(track=1, starts_at=_START + timedelta(hours=1), minutes=30, titles=titles),
+    ]
+
+    assert await _save(db, event_id, entries, _DRAFT)
+    with pytest.raises(error):
+        _ = await _save(db, event_id, entries)
+    with pytest.raises(error):
+        await _publish_draft(db, event_id)
 
 
-@pytest.mark.parametrize("update", [{"track": 0}, {"minutes": 0}, {"starts_at": _START.replace(tzinfo=None)}])
+async def _publish_draft(db: AsyncSession, event_id: int) -> None:
+    """Publishes the latest version by copying its content."""
+    _ = await add_revision(
+        db,
+        SCHEDULE,
+        event_id,
+        state=_PUBLISHED,
+        action=RevisionAction.PUBLISHED,
+        created_by=None,
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_schedule_from_before_a_new_display_language_can_be_read_but_not_published_again(
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    event_id: Final = await _add_event(db)
+    entries: Final[list[ScheduleEntry]] = [
+        PauseBlock(track=1, starts_at=_START, minutes=30, titles={"de": "Pause", "en": "Break"}),
+    ]
+    assert await _save(db, event_id, entries, _DRAFT)
+    await _publish_draft(db, event_id)
+    monkeypatch.setattr(tables, "SUPPORTED_DISPLAY_LANGUAGES", frozenset({"de", "en", "es"}))
+
+    assert await fetch_published_schedule(db, event_id) == entries
+
+    assert await _save(db, event_id, entries, _DRAFT)
+    with pytest.raises(MissingChildRowsError) as exc_info:
+        await _publish_draft(db, event_id)
+    assert exc_info.value.missing_keys == {(1, "es")}
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"track": 0},
+        {"track": 101},
+        {"minutes": 0},
+        {"minutes": 1441},
+        {"minutes": 10**12},
+        {"starts_at": _START.replace(tzinfo=None)},
+    ],
+)
 def test_times_and_tracks_have_to_make_sense(update: dict[str, object]) -> None:
     values: Final = {"kind": "talk", "talk_id": 1, "track": 1, "starts_at": _START, "minutes": 30}
     _ = TalkEntry.model_validate(values)
+    _ = TalkEntry.model_validate({**values, "track": 100, "minutes": 1440})
 
     with pytest.raises(ValidationError):
         _ = TalkEntry.model_validate({**values, **update})

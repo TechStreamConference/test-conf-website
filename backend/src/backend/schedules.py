@@ -19,7 +19,6 @@ from pydantic import Field
 from pydantic import field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.content_languages import SUPPORTED_DISPLAY_LANGUAGES
 from backend.models.content_language_types import ContentLanguageTag
 from backend.models.tables import SCHEDULE
 from backend.models.tables import TALK
@@ -34,11 +33,14 @@ from backend.revisions import add_revision
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
 
+_MAX_TRACK = 100
+_MAX_MINUTES = 24 * 60
+
 
 class _EntryBase(BaseModel):
-    track: int = Field(ge=1)
+    track: int = Field(ge=1, le=_MAX_TRACK)
     starts_at: AwareDatetime
-    minutes: int = Field(gt=0)
+    minutes: int = Field(gt=0, le=_MAX_MINUTES)
 
     @field_validator("starts_at")
     @classmethod
@@ -62,18 +64,9 @@ class TalkEntry(_EntryBase):
 @final
 class PauseBlock(_EntryBase):
     kind: Literal[ScheduleEntryKind.PAUSE] = ScheduleEntryKind.PAUSE
+    # Titles can be missing or empty in a draft. A published version has one in every display language that was
+    # supported when it was published.
     titles: Mapping[ContentLanguageTag, str]
-
-    @field_validator("titles")
-    @classmethod
-    def _require_titles(cls, titles: Mapping[ContentLanguageTag, str]) -> Mapping[ContentLanguageTag, str]:
-        missing: Final = sorted(SUPPORTED_DISPLAY_LANGUAGES - titles.keys())
-        if missing:
-            message: Final = f"A pause block needs a title in the languages {missing}."
-            raise ValueError(message)
-        if not all(title.strip() for title in titles.values()):
-            raise ValueError("The title of a pause block must not be empty.")
-        return titles
 
 
 type ScheduleEntry = Annotated[TalkEntry | PauseBlock, Field(discriminator="kind")]
@@ -123,7 +116,7 @@ async def add_schedule_revision(
 
     Raises `OverlappingEntriesError` if entries on the same track overlap, `InvalidTalksError` if a talk doesn't belong
     to the event, `RepeatedTalksError` if a talk is in the schedule more than once, and otherwise the same errors as
-    `add_revision`.
+    `add_revision`. A published version needs the titles of all pause blocks.
     """
     # The order of the entries has no meaning, so the same entries always get the same numbers.
     sorted_entries: Final = sorted(entries, key=lambda entry: (entry.starts_at, entry.track))

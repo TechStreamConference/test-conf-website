@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from datetime import date
 from datetime import datetime
 from enum import StrEnum
@@ -18,6 +19,7 @@ from sqlmodel import SQLModel
 from backend.content_languages import SUPPORTED_DISPLAY_LANGUAGES
 from backend.models.content_language_types import CONTENT_LANGUAGE_TAG_PATTERN
 from backend.utils import utc_now
+from backend.versioned_entities import ChildRows
 from backend.versioned_entities import ChildTable
 from backend.versioned_entities import EnumIdentity
 from backend.versioned_entities import ExternalIdentity
@@ -754,6 +756,16 @@ class SchedulePauseTitleFields(BaseModel):
     title: str
 
 
+def _required_pause_titles(children: Mapping[str, ChildRows]) -> frozenset[tuple[object, ...]]:
+    """Every pause needs a title in all supported display languages."""
+    return frozenset(
+        (*entry_key, language_tag)
+        for entry_key, entry in children["entry"].items()
+        if entry["kind"] == ScheduleEntryKind.PAUSE
+        for language_tag in SUPPORTED_DISPLAY_LANGUAGES
+    )
+
+
 # The whole program of one event. The identity is the event. Read and write it with the functions of
 # `backend.schedules`.
 SCHEDULE = VersionedEntity(
@@ -783,6 +795,8 @@ SCHEDULE = VersionedEntity(
         ChildTable(
             name="pause_title",
             fields=SchedulePauseTitleFields,
+            required_fields=frozenset({"title"}),
+            find_required_keys=_required_pause_titles,
             key=(
                 sa.Column("entry_number", sa.Integer, nullable=False),
                 sa.Column(
