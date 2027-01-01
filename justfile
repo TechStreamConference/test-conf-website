@@ -174,6 +174,10 @@ backend-seed-prod:
 backend-seed-dev num-users="10" seed="12345":
     uv run --directory {{ backend_dir }} -m backend.seed.cli dev --num-users {{ num-users }} --seed {{ seed }}
 
+# Exports the public data of a backup of the old website into a new directory. Only with the option `--anonymized`, the directory may be in a Git repository.
+backend-export-old-website backup directory *options:
+    uv run --directory {{ backend_dir }} -m backend.old_website.export_cli {{ options }} {{ quote(absolute_path(backup)) }} {{ quote(absolute_path(directory)) }}
+
 # Imports the exported data of the old website from the given directory into a database without any events. Only for development: on a server, the import has to run in the container, see `ops/deployment-setup.md`.
 backend-import-old-website directory:
     uv run --directory {{ backend_dir }} -m backend.old_website.import_cli {{ quote(absolute_path(directory)) }}
