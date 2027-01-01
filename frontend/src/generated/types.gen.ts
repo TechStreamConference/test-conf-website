@@ -825,7 +825,7 @@ export type TeamMembersResponseV1 = {
     /**
      * Team Members
      *
-     * Sorted by name. Empty before the team members of the event are public.
+     * The team members who are public already, sorted by name.
      */
     teamMembers: Array<ContributorV1>;
 };

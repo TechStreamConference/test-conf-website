@@ -12,6 +12,7 @@ from typing import Self
 from typing import final
 from uuid import UUID
 
+import sqlalchemy as sa
 from fastapi import status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -97,8 +98,20 @@ class PublicEvent(NamedTuple):
         )
 
 
+def public_event_ids() -> sa.Select[tuple[int]]:
+    """Selects the IDs of all events whose publish date is reached. No date means hidden."""
+    view: Final = EVENT.default_view
+    return sa.select(view.c.event_id).where(view.c.publish_date <= utc_now())
+
+
+def public_poster_ids() -> sa.Select[tuple[UUID | None]]:
+    """Selects the preview images of the trailers of all public events."""
+    view: Final = EVENT.child_views["translation"]
+    return sa.select(view.c.trailer_poster_id).where(view.c.event_id.in_(public_event_ids()))
+
+
 async def fetch_public_events(session: AsyncSession) -> list[PublicEvent]:
-    """All events whose publish date is reached, sorted by their start date. No date means hidden."""
+    """All public events, sorted by their start date."""
     view: Final = EVENT.child_views["translation"]
     events: Final[list[PublicEvent]] = []
     for event in await fetch_translated(
@@ -106,7 +119,7 @@ async def fetch_public_events(session: AsyncSession) -> list[PublicEvent]:
         EVENT,
         EventFields,
         EventTranslationFields,
-        view.c.publish_date <= utc_now(),
+        view.c.event_id.in_(public_event_ids()),
         order_by=[view.c.start_date],
     ):
         events.append(PublicEvent.after(events[-1] if events else None, event))

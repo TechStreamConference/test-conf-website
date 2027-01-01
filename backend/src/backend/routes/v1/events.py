@@ -22,7 +22,6 @@ from backend.events import require_current_event
 from backend.events import require_numbered_event
 from backend.files import fetch_file_url
 from backend.files import fetch_images
-from backend.models.responses import EventNotFoundResponseV1
 from backend.models.responses import EventResponseV1
 from backend.models.responses import MediaPartnersResponseV1
 from backend.models.responses import SponsorsResponseV1

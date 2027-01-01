@@ -17,14 +17,15 @@ from backend.events import add_event_revision
 from backend.files import store_file
 from backend.files import store_image
 from backend.models.content_language_types import ContentLanguageTag
+from backend.models.tables import CONTRIBUTOR_RELEASE
 from backend.models.tables import EVENT
 from backend.models.tables import EVENT_CONTRIBUTOR
 from backend.models.tables import GLOBAL_VALUE
 from backend.models.tables import MEDIA_PARTNER
-from backend.models.tables import SPEAKER_RELEASE
 from backend.models.tables import SPONSOR
 from backend.models.tables import STATIC_PAGE
 from backend.models.tables import ContributorKind
+from backend.models.tables import ContributorReleaseFields
 from backend.models.tables import EventContributorFields
 from backend.models.tables import EventContributorTranslationFields
 from backend.models.tables import EventFields
@@ -32,7 +33,6 @@ from backend.models.tables import EventTranslationFields
 from backend.models.tables import GlobalKey
 from backend.models.tables import GlobalValueFields
 from backend.models.tables import GlobalValueTranslationFields
-from backend.models.tables import SpeakerReleaseFields
 from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
 from backend.models.tables import SupporterFields
@@ -178,17 +178,17 @@ async def _seed_contributors(
             columns={"copied_from": None},
             state=RevisionState.PENDING if is_waiting else RevisionState.APPROVED,
         )
-        if not is_team_member and not is_waiting and index < len(shuffled) - 1:
+        if not is_waiting and index < len(shuffled) - 1:
             _ = await add_revision(
                 session,
-                SPEAKER_RELEASE,
+                CONTRIBUTOR_RELEASE,
                 contributor_id,
                 state=RevisionState.PUBLISHED,
                 action=RevisionAction.CREATED,
                 created_by=None,
                 content=RevisionContent(
-                    fields=SpeakerReleaseFields(
-                        # The speakers are announced in groups.
+                    fields=ContributorReleaseFields(
+                        # People are announced in groups.
                         visible_from=_date_to_datetime(start_date - timedelta(days=rng.choice([60, 45, 30]))),
                     ),
                 ),

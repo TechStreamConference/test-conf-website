@@ -128,7 +128,7 @@ export const getMediaPartnersOfEventV1 = <ThrowOnError extends boolean = false>(
 /**
  * Get a file
  *
- * Retrieve an image, a video, captions or a press kit. Other responses contain the addresses of the files. A file never changes, so clients can cache it forever.
+ * Retrieve an image, a video, captions or a press kit. Other responses contain the addresses of the files. An image is only found while something public shows it, so clients can cache it for one hour and have to ask again afterwards. With `If-None-Match`, the response is 304 if the client has the image already. Other files can be cached forever. A file never changes.
  */
 export const getFileV1 = <ThrowOnError extends boolean = false>(options: Options<GetFileV1Data, ThrowOnError>): RequestResult<GetFileV1Responses, GetFileV1Errors, ThrowOnError> => (options.client ?? client).get<GetFileV1Responses, GetFileV1Errors, ThrowOnError>({ url: '/v1/files/{name}', ...options });
 

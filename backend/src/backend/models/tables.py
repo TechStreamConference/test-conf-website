@@ -483,15 +483,15 @@ EVENT_CONTRIBUTOR = VersionedEntity(
 
 
 @final
-class SpeakerReleaseFields(BaseModel):
+class ContributorReleaseFields(BaseModel):
     visible_from: AwareDatetime
 
 
-# The date from which the public may see a speaker at one event. The identity is the contributor. A speaker without a
-# release is hidden. It is not part of the profile, because setting it must not replace a change of the profile that
-# waits for approval.
-SPEAKER_RELEASE = VersionedEntity(
-    name="speaker_release",
+# The date from which the public may see a speaker or a team member at one event. The identity is the contributor.
+# Contributors without a release are hidden. It is not part of the profile, because setting it must not replace a change
+# of the profile that waits for approval.
+CONTRIBUTOR_RELEASE = VersionedEntity(
+    name="contributor_release",
     workflow=Workflow.AUTO_PUBLISH,
     identity=ExternalIdentity(
         sa.Column(
@@ -501,5 +501,5 @@ SPEAKER_RELEASE = VersionedEntity(
             nullable=False,
         ),
     ),
-    fields=SpeakerReleaseFields,
+    fields=ContributorReleaseFields,
 )

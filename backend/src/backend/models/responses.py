@@ -236,9 +236,7 @@ class SpeakersResponseV1(ApiResponseModel):
 
 @final
 class TeamMembersResponseV1(ApiResponseModel):
-    team_members: list[ContributorV1] = Field(
-        description="Sorted by name. Empty before the team members of the event are public.",
-    )
+    team_members: list[ContributorV1] = Field(description="The team members who are public already, sorted by name.")
 
 
 @final

@@ -2,22 +2,23 @@
 
 from datetime import datetime
 from typing import Final
+from uuid import UUID
 from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models.tables import ADMINISTRATOR
+from backend.models.tables import CONTRIBUTOR_RELEASE
 from backend.models.tables import EVENT_CONTRIBUTOR
 from backend.models.tables import PARTICIPATION_BAN
-from backend.models.tables import SPEAKER_RELEASE
 from backend.models.tables import Account
 from backend.models.tables import AdministratorFields
 from backend.models.tables import ContributorKind
+from backend.models.tables import ContributorReleaseFields
 from backend.models.tables import EventContributorFields
 from backend.models.tables import EventContributorTranslationFields
 from backend.models.tables import ParticipationBanFields
 from backend.models.tables import PermissionLevel
-from backend.models.tables import SpeakerReleaseFields
 from backend.models.tables import User
 from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
@@ -93,6 +94,7 @@ async def add_contributor(
     name: str = "Name",
     state: RevisionState = RevisionState.APPROVED,
     languages: tuple[str, ...] = ("de", "en"),
+    photo_id: UUID | None = None,
 ) -> int:
     """Adds a speaker or a team member with a complete profile and returns the ID of the contributor."""
     contributor_id: Final = await add_identity(
@@ -102,7 +104,7 @@ async def add_contributor(
         event_id=event_id,
         kind=kind,
     )
-    await change_profile(session, contributor_id, name, state=state, languages=languages)
+    await change_profile(session, contributor_id, name, state=state, languages=languages, photo_id=photo_id)
     return contributor_id
 
 
@@ -113,8 +115,9 @@ async def change_profile(
     *,
     state: RevisionState = RevisionState.APPROVED,
     languages: tuple[str, ...] = ("de", "en"),
+    photo_id: UUID | None = None,
 ) -> None:
-    """Adds a revision with a complete profile."""
+    """Adds a revision with a complete profile, which has a new photo unless there is a `photo_id`."""
     _ = await add_revision(
         session,
         EVENT_CONTRIBUTOR,
@@ -123,7 +126,7 @@ async def change_profile(
         action=RevisionAction.EDITED,
         created_by=None,
         content=RevisionContent(
-            fields=EventContributorFields(name=name, photo_id=await add_image(session)),
+            fields=EventContributorFields(name=name, photo_id=photo_id or await add_image(session)),
             children={
                 "translation": [
                     ChildRow(
@@ -153,14 +156,14 @@ async def change_contributor_state(session: AsyncSession, contributor_id: int, s
     )
 
 
-async def release_speaker(session: AsyncSession, contributor_id: int, visible_from: datetime) -> None:
-    """Sets the date from which the speaker is public."""
+async def release_contributor(session: AsyncSession, contributor_id: int, visible_from: datetime) -> None:
+    """Sets the date from which the speaker or team member is public."""
     _ = await add_revision(
         session,
-        SPEAKER_RELEASE,
+        CONTRIBUTOR_RELEASE,
         contributor_id,
         state=RevisionState.PUBLISHED,
         action=RevisionAction.EDITED,
         created_by=None,
-        content=RevisionContent(fields=SpeakerReleaseFields(visible_from=visible_from)),
+        content=RevisionContent(fields=ContributorReleaseFields(visible_from=visible_from)),
     )

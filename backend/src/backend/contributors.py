@@ -12,23 +12,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.events import PublicEvent
 from backend.events import fetch_public_events
+from backend.events import public_event_ids
 from backend.files import fetch_images
 from backend.models.responses import ContributorV1
+from backend.models.tables import CONTRIBUTOR_RELEASE
 from backend.models.tables import EVENT_CONTRIBUTOR
 from backend.models.tables import PARTICIPATION_BAN
-from backend.models.tables import SPEAKER_RELEASE
 from backend.models.tables import ContributorKind
 from backend.models.tables import EventContributorTranslationFields
 from backend.translations import fetch_translated
 from backend.utils import alphabetical_key
-from backend.utils import is_reached
 from backend.utils import utc_now
 from backend.workflows import RevisionState
 
 _IDENTITIES = EVENT_CONTRIBUTOR.identities
 _CURRENT_ENTRIES = EVENT_CONTRIBUTOR.default_view
 _HISTORY = EVENT_CONTRIBUTOR.history_view
-_SPEAKER_RELEASES = SPEAKER_RELEASE.default_view
+_RELEASES = CONTRIBUTOR_RELEASE.default_view
 
 
 @final
@@ -85,6 +85,30 @@ async def fetch_pending_changes(session: AsyncSession, event_id: int) -> list[Pe
     return [PendingChange(contributor_id, revision) for contributor_id, revision in rows.tuples()]
 
 
+def _released_contributor_ids() -> sa.Select[tuple[int]]:
+    """Selects the speakers and team members whose own public date is reached, and who are not banned. The public may
+    see their approved profile if the event is public, too.
+    """
+    return (
+        sa
+        .select(_IDENTITIES.c.id)
+        .join(_RELEASES, _RELEASES.c.event_contributor_id == _IDENTITIES.c.id)
+        .where(
+            _RELEASES.c.visible_from <= utc_now(),
+            _IDENTITIES.c.user_id.not_in(sa.select(PARTICIPATION_BAN.default_view.c.user_id)),
+        )
+    )
+
+
+def public_photo_ids() -> sa.Select[tuple[UUID | None]]:
+    """Selects the photos in the profiles of all public speakers and team members."""
+    return sa.select(_CURRENT_ENTRIES.c.photo_id).where(
+        _CURRENT_ENTRIES.c.event_contributor_id.in_(
+            _released_contributor_ids().where(_IDENTITIES.c.event_id.in_(public_event_ids())),
+        ),
+    )
+
+
 async def fetch_public_contributors(
     session: AsyncSession,
     event: PublicEvent,
@@ -95,23 +119,14 @@ async def fetch_public_contributors(
 ) -> list[ContributorV1]:
     """The speakers or the team members of an event that the public may see, sorted by name.
 
-    Their profile is approved, and they were neither removed from the event nor banned. Speakers also need a public date
-    of their own that is reached. Team members are public from `team_members_visible_from` of the event.
+    Their profile is approved and their own public date is reached. They were neither removed from the event nor banned.
 
     @param contributor_id: Only fetches this contributor, if they are public.
     """
-    if kind is ContributorKind.TEAM_MEMBER and not is_reached(event.fields.team_members_visible_from):
-        return []
-    contributor_ids = sa.select(_IDENTITIES.c.id).where(
+    contributor_ids = _released_contributor_ids().where(
         _IDENTITIES.c.event_id == event.event_id,
         _IDENTITIES.c.kind == kind,
-        _IDENTITIES.c.user_id.not_in(sa.select(PARTICIPATION_BAN.default_view.c.user_id)),
     )
-    if kind is ContributorKind.SPEAKER:
-        contributor_ids = contributor_ids.join(
-            _SPEAKER_RELEASES,
-            _SPEAKER_RELEASES.c.event_contributor_id == _IDENTITIES.c.id,
-        ).where(_SPEAKER_RELEASES.c.visible_from <= utc_now())
     if contributor_id is not None:
         contributor_ids = contributor_ids.where(_IDENTITIES.c.id == contributor_id)
     contributors: Final = await fetch_translated(

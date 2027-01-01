@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 import unicodedata
+from collections.abc import Mapping
 from datetime import UTC
 from datetime import datetime
 from typing import Annotated
@@ -12,6 +13,9 @@ from pydantic import BaseModel
 
 _BROWSER_SECRET_BYTES = 32
 _SESSION_TOKEN_BYTES = 32
+
+# Letters that Unicode doesn't split into a base letter and an accent.
+_BASE_LETTERS = str.maketrans({"ł": "l", "ø": "o", "đ": "d", "æ": "ae"})
 
 
 # An ID in the address of a route. Larger numbers don't fit into the ID columns of the database.
@@ -26,7 +30,9 @@ def utc_now() -> datetime:
 def alphabetical_key(text: str) -> str:
     """A key that sorts texts without regard to case and accents, so that `Änne` comes before `Zoe`."""
     decomposed: Final = unicodedata.normalize("NFKD", text.casefold())
-    return "".join(character for character in decomposed if not unicodedata.combining(character))
+    return "".join(
+        character for character in decomposed.translate(_BASE_LETTERS) if not unicodedata.combining(character)
+    )
 
 
 def generate_browser_secret() -> str:
@@ -58,7 +64,11 @@ def qualified_type_name(exception: BaseException) -> str:
     return f"{exception_type.__module__}.{exception_type.__qualname__}"
 
 
-def create_http_exception(status_code: int, body: BaseModel) -> HTTPException:
+def create_http_exception(
+    status_code: int,
+    body: BaseModel,
+    headers: Mapping[str, str] | None = None,
+) -> HTTPException:
     """
     Create an `HTTPException` with a detail payload derived from a Pydantic model.
     Note: FastAPI wraps `exc.detail` into a top-level `{"detail": exc.detail}`. If the
@@ -70,4 +80,5 @@ def create_http_exception(status_code: int, body: BaseModel) -> HTTPException:
     return HTTPException(
         status_code=status_code,
         detail=detail,
+        headers=dict(headers) if headers is not None else None,
     )

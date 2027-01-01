@@ -5,6 +5,7 @@ import struct
 from pathlib import Path
 from typing import Final
 from typing import Literal
+from unittest.mock import AsyncMock
 from unittest.mock import Mock
 from uuid import uuid4
 
@@ -28,15 +29,23 @@ from backend.files import store_image
 from backend.main import app
 from backend.models.tables import StoredFile
 from backend.models.tables import StoredImage
+from backend.routes.v1 import files as files_route
 
 from .people import add_user
 
 pytestmark: Final = [pytest.mark.integration, pytest.mark.usefixtures("files_directory")]
 
+
 _EXIF_ORIENTATION = 0x0112
 _EXIF_ARTIST = 0x013B
 _EXIF_X_RESOLUTION = 0x011A
 _ROTATED_BY_90_DEGREES = 6
+
+
+@pytest.fixture(autouse=True)
+def all_images_are_public(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are about the content of the images, not about who uses them."""
+    monkeypatch.setattr(files_route, "is_public_image", AsyncMock(return_value=True))
 
 
 def _image(size: tuple[int, int], image_format: str = "PNG", mode: str = "RGB", **options: object) -> bytes:
