@@ -32,6 +32,8 @@ from backend.versioned_entities import ALLOW_REVISION_CHANGES_SETTING
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
 
+from .people import ban_from_participation
+
 pytestmark: Final = pytest.mark.integration
 
 _ADMIN = PermissionLevel.ADMIN
@@ -295,3 +297,15 @@ async def test_lock_blocks_only_conflicting_transactions(
         assert (waiting not in done) is waits
         await first.rollback()
         await asyncio.wait_for(waiting, timeout=5)
+
+
+@pytest.mark.asyncio
+async def test_seeding_never_promotes_banned_users(db: AsyncSession) -> None:
+    user_id: Final = await _seed(db, "a", _ADMIN)
+    await _remove(db, user_id)
+    await ban_from_participation(db, user_id)
+
+    with pytest.raises(RuntimeError, match="banned"):
+        _ = await _seed(db, "a", _ADMIN)
+
+    assert await fetch_permission_level(db, user_id) is None

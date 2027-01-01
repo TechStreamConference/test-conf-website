@@ -21,6 +21,7 @@ from backend.models.tables import Account
 from backend.models.tables import AdministratorFields
 from backend.models.tables import PermissionLevel
 from backend.models.tables import User
+from backend.participation_bans import is_banned_from_participation
 from backend.revisions import RevisionContent
 from backend.revisions import add_revision
 from backend.workflows import RevisionAction
@@ -130,6 +131,8 @@ async def seed_administrators(session: AsyncSession, administrators: list[Seeded
     """Makes every listed user an admin or owner. Never takes rights away: users who already have the same or a higher
     level, and users who are not listed, stay as they are. A listed user whose rights were removed or reduced
     gets them back.
+
+    @raises RuntimeError: If a user who would get rights is banned from taking part in events.
     """
     await lock_administrators(session, shared=False)
     for administrator in administrators:
@@ -137,6 +140,12 @@ async def seed_administrators(session: AsyncSession, administrators: list[Seeded
         current_level = await fetch_permission_level(session, user_id)
         if current_level in {PermissionLevel.OWNER, administrator.permission_level}:
             continue
+        if await is_banned_from_participation(session, user_id):
+            message = (
+                f"The user with the ZITADEL user ID `{administrator.zitadel_user_id}` is banned from taking part in "
+                + "events, so they can't become an administrator. End the ban first."
+            )
+            raise RuntimeError(message)
         if current_level is not None:
             action = RevisionAction.EDITED
         elif await ADMINISTRATOR.latest_revision(session, user_id) is None:
