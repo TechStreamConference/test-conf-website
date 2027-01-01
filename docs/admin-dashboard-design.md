@@ -96,6 +96,12 @@ People without an account can't be notified.
 
 Nothing is translated or published without an admin. New profiles and talks are not affected: they need both languages from the start.
 
+## Dates of an event
+
+Admins change the dates of an event in its settings.
+
+The editor shows a warning if the spotlight date of an event is before its publish date, or if the event has a spotlight date but no publish date. Until the event is public, the front page keeps showing the previous event.
+
 ## Files of an event
 
 In the settings of an event, admins can upload, replace, download and delete these files:
