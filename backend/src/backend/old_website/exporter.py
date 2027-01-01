@@ -3,15 +3,16 @@
 from collections import defaultdict
 from collections.abc import Collection
 from collections.abc import Iterable
-from collections.abc import Sequence
 from datetime import UTC
 from datetime import date
 from datetime import datetime
 from datetime import timedelta
 from itertools import pairwise
+from pathlib import PurePosixPath
 from typing import Annotated
 from typing import Final
 from typing import final
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from pydantic import AfterValidator
@@ -20,21 +21,20 @@ from pydantic import StringConstraints
 
 from backend.models.tables import EventContributorTranslationFields
 from backend.models.tables import EventFields
-from backend.models.tables import EventTranslationFields
 from backend.models.tables import ScheduleEntryKind
-from backend.models.tables import SocialLinkFields
-from backend.models.tables import SocialLinkType
 from backend.models.tables import SupporterTranslationFields
 from backend.models.tables import TagFields
 from backend.models.tables import TagTranslationFields
 from backend.models.tables import TalkTranslationFields
 from backend.old_website.backup import Backup
 from backend.old_website.backup import InvalidBackupError
+from backend.old_website.data import OLD_LANGUAGE
 from backend.old_website.data import OldContributor
 from backend.old_website.data import OldEvent
+from backend.old_website.data import OldEventTranslation
 from backend.old_website.data import OldPanel
 from backend.old_website.data import OldPerson
-from backend.old_website.data import OldSpeaker
+from backend.old_website.data import OldSocialLink
 from backend.old_website.data import OldSupporter
 from backend.old_website.data import OldTag
 from backend.old_website.data import OldTalk
@@ -48,6 +48,9 @@ _OLD_TIMEZONE = ZoneInfo("Europe/Berlin")
 
 # The only talk with guests that is no panel. Its guests presented it together with its owner.
 JOINT_TALK_IDS = frozenset({58})
+
+# The types of links that have another name on the new website.
+_NEW_LINK_TYPE_NAMES = {"Web": "Website"}
 
 _TRACK = 1
 _MIN_PAUSE = timedelta(minutes=45)
@@ -246,13 +249,13 @@ class _Exporter:
             if self._is_public(event.publish_date)
         ]
         people: Final = {
-            profile.person
-            for event in events
-            for profile in [*(speaker.profile for speaker in event.speakers), *event.team_members]
+            contributor.person for event in events for contributor in [*event.speakers, *event.team_members]
         }
         return OldWebsiteData(
             tags=[
-                OldTag(key=tag.id, fields=_tag_colors(tag.color_index), translations={"de": _tag_text(tag.text)})
+                OldTag(
+                    key=tag.id, fields=_tag_colors(tag.color_index), translations={OLD_LANGUAGE: _tag_text(tag.text)}
+                )
                 for tag in self._rows("Tag", _TagRow)
             ],
             talk_durations=sorted(
@@ -276,26 +279,22 @@ class _Exporter:
     def _people(self, user_ids: Collection[int]) -> list[OldPerson]:
         """The people with their links. The old website showed only the latest approved link of each type."""
         types: Final = {
-            link_type.id: SocialLinkType(link_type.name.lower())
+            link_type.id: _NEW_LINK_TYPE_NAMES.get(link_type.name, link_type.name)
             for link_type in self._rows("SocialMediaType", _LinkTypeRow)
         }
-        urls: Final[defaultdict[int, dict[SocialLinkType, str]]] = defaultdict(dict)
+        urls: Final[defaultdict[int, dict[str, str]]] = defaultdict(dict)
         for link in sorted(self._rows("SocialMediaLink", _LinkRow), key=lambda link: (link.updated_at, link.id)):
             if link.approved:
                 urls[link.user_id][types[link.social_media_type_id]] = link.url
         return [
             OldPerson(
                 key=user_id,
-                social_links=[SocialLinkFields(type=link_type, url=url) for link_type, url in urls[user_id].items()],
+                social_links=[OldSocialLink(type_name=type_name, url=url) for type_name, url in urls[user_id].items()],
             )
             for user_id in sorted(user_ids)
         ]
 
     def _event(self, event: _EventRow) -> OldEvent:
-        speakers: Final = self._contributors("Speaker", event.id)
-        team_members: Final = self._contributors("TeamMember", event.id)
-        sponsors: Final = self._supporters("Sponsor", event.id)
-        media_partners: Final = self._supporters("MediaPartner", event.id)
         talks: Final = self._talks(event.id) if self._is_public(event.schedule_visible_from) else []
         return OldEvent(
             fields=EventFields(
@@ -308,48 +307,60 @@ class _Exporter:
                 call_for_papers_start=event.call_for_papers_start,
                 call_for_papers_end=event.call_for_papers_end,
                 frontpage_spotlight_date=event.frontpage_date,
-                sponsors_visible_from=_latest_date(sponsors),
-                media_partners_visible_from=_latest_date(media_partners),
-                team_members_visible_from=_latest_date(team_members),
                 schedule_visible_from=event.schedule_visible_from,
             ),
             translations={
-                "de": EventTranslationFields(
+                OLD_LANGUAGE: OldEventTranslation(
                     title=event.title,
                     subtitle=event.subtitle,
-                    presskit_url=event.presskit_url,
-                    trailer_url=event.trailer_url,
-                    trailer_poster_url=event.trailer_poster_url,
-                    trailer_subtitles_url=event.trailer_subtitles_url,
+                    presskit=_file_name(event.presskit_url),
+                    trailer=_file_name(event.trailer_url),
+                    trailer_poster=_file_name(event.trailer_poster_url),
+                    trailer_subtitles=_file_name(event.trailer_subtitles_url),
                     description_headline=event.description_headline,
                     description=event.description,
                 ),
             },
-            sponsors=[_supporter(sponsor) for sponsor in sponsors],
-            media_partners=[_supporter(media_partner) for media_partner in media_partners],
-            speakers=[
-                OldSpeaker(profile=_contributor(speaker), visible_from=speaker.visible_from)
-                for speaker in speakers
-                if speaker.visible_from is not None
-            ],
-            team_members=[_contributor(team_member) for team_member in team_members],
+            sponsors=self._supporters("Sponsor", event.id),
+            media_partners=self._supporters("MediaPartner", event.id),
+            speakers=self._contributors("Speaker", event.id),
+            team_members=self._contributors("TeamMember", event.id),
             talks=[self._talk(talk) for talk in talks],
             schedule=self._schedule(talks),
         )
 
-    def _contributors(self, table: str, event_id: int) -> list[_ContributorRow]:
+    def _contributors(self, table: str, event_id: int) -> list[OldContributor]:
         """The latest public profile of each person."""
-        latest: Final[dict[int, _ContributorRow]] = {}
+        latest: Final[dict[int, OldContributor]] = {}
         for row in sorted(self._rows(table, _ContributorRow), key=lambda row: row.id):
-            if row.event_id == event_id and row.is_approved and self._is_public(row.visible_from):
-                latest[row.user_id] = row
+            if row.event_id != event_id or not row.is_approved:
+                continue
+            if row.visible_from is not None and self._is_public(row.visible_from):
+                latest[row.user_id] = OldContributor(
+                    person=row.user_id,
+                    name=row.name,
+                    photo=row.photo,
+                    visible_from=row.visible_from,
+                    translations={
+                        OLD_LANGUAGE: EventContributorTranslationFields(short_bio=row.short_bio, bio=row.bio)
+                    },
+                )
         return list(latest.values())
 
-    def _supporters(self, table: str, event_id: int) -> list[_SupporterRow]:
+    def _supporters(self, table: str, event_id: int) -> list[OldSupporter]:
         return [
-            row
+            OldSupporter(
+                name=row.name,
+                url=row.url,
+                logo=row.logo,
+                dark_logo=row.logo_alternative,
+                visible_from=row.visible_from,
+                translations={
+                    OLD_LANGUAGE: SupporterTranslationFields(alternative_text=row.alt_text, copyright=row.copyright),
+                },
+            )
             for row in self._rows(table, _SupporterRow)
-            if row.event_id == event_id and self._is_public(row.visible_from)
+            if row.event_id == event_id and row.visible_from is not None and self._is_public(row.visible_from)
         ]
 
     def _talks(self, event_id: int) -> list[_TalkRow]:
@@ -365,17 +376,18 @@ class _Exporter:
 
     def _talk(self, talk: _TalkRow) -> OldTalk | OldPanel:
         guests: Final = self._guests[talk.id]
-        translations: Final = {"de": TalkTranslationFields(title=talk.title, description=talk.description)}
+        translations: Final = {OLD_LANGUAGE: TalkTranslationFields(title=talk.title, description=talk.description)}
         tags: Final = sorted(self._tags[talk.id])
         possible_durations: Final = sorted(self._durations[talk.id])
-        recording_urls: Final = [talk.youtube_url] if talk.youtube_url else []
+        # Some old talks have an empty link.
+        recording_url: Final = talk.youtube_url or None
         if guests and talk.id not in self._joint_talk_ids:
             return OldPanel(
                 key=talk.id,
                 translations=translations,
                 tags=tags,
                 possible_durations=possible_durations,
-                recording_urls=recording_urls,
+                recording_url=recording_url,
                 moderators=[talk.user_id],
                 panelists=guests,
             )
@@ -384,7 +396,7 @@ class _Exporter:
             translations=translations,
             tags=tags,
             possible_durations=possible_durations,
-            recording_urls=recording_urls,
+            recording_url=recording_url,
             presenters=[talk.user_id, *guests],
         )
 
@@ -428,28 +440,9 @@ def _old_date(time: datetime) -> date:
     return time.astimezone(_OLD_TIMEZONE).date()
 
 
-def _latest_date(rows: Sequence[_ContributorRow] | Sequence[_SupporterRow]) -> datetime | None:
-    """The old website had a date for each row, but events have one date for all."""
-    return max((row.visible_from for row in rows if row.visible_from is not None), default=None)
-
-
-def _contributor(row: _ContributorRow) -> OldContributor:
-    return OldContributor(
-        person=row.user_id,
-        name=row.name,
-        photo=row.photo,
-        translations={"de": EventContributorTranslationFields(short_bio=row.short_bio, bio=row.bio)},
-    )
-
-
-def _supporter(row: _SupporterRow) -> OldSupporter:
-    return OldSupporter(
-        name=row.name,
-        url=row.url,
-        logo=row.logo,
-        dark_logo=row.logo_alternative,
-        translations={"de": SupporterTranslationFields(alternative_text=row.alt_text, copyright=row.copyright)},
-    )
+def _file_name(address: str | None) -> str | None:
+    """The name of the file at an address of the old website."""
+    return PurePosixPath(urlsplit(address).path).name if address else None
 
 
 def _tag_colors(color_index: int) -> TagFields:

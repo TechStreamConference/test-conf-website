@@ -1,8 +1,10 @@
 """Tests the export of the old website's data with made-up backups."""
 
+import json
 from collections.abc import Mapping
 from datetime import UTC
 from datetime import datetime
+from datetime import timedelta
 from pathlib import Path
 from typing import Final
 
@@ -10,23 +12,36 @@ import pytest
 from pydantic import ValidationError
 from typer import Typer
 from typer.testing import CliRunner
+from typer.testing import Result
 
+from backend.models.tables import EventContributorTranslationFields
+from backend.models.tables import EventFields
 from backend.models.tables import ScheduleEntryKind
-from backend.models.tables import SocialLinkType
+from backend.models.tables import TagFields
+from backend.models.tables import TagTranslationFields
+from backend.models.tables import TalkTranslationFields
+from backend.old_website.anonymizer import LINK_TYPE_NAMES
 from backend.old_website.anonymizer import anonymize
 from backend.old_website.backup import Backup
 from backend.old_website.backup import InvalidBackupError
 from backend.old_website.backup import read_backup
 from backend.old_website.data import DRAWN_IMAGE
+from backend.old_website.data import EVENT_FILES_DIRECTORY_NAME
 from backend.old_website.data import IMAGES_DIRECTORY_NAME
+from backend.old_website.data import OldContributor
 from backend.old_website.data import OldEvent
+from backend.old_website.data import OldEventTranslation
 from backend.old_website.data import OldPanel
+from backend.old_website.data import OldPerson
+from backend.old_website.data import OldSocialLink
+from backend.old_website.data import OldTag
 from backend.old_website.data import OldTalk
 from backend.old_website.data import OldWebsiteData
 from backend.old_website.export_cli import main
 from backend.old_website.exporter import export_public_data
 from backend.schedules import PauseBlock
 from backend.schedules import TalkEntry
+from backend.seed import social_link_types
 
 from .old_website import COLUMNS
 from .old_website import Tables
@@ -139,7 +154,12 @@ def _tables() -> dict[str, list[_Row]]:
         "PossibleTalkDuration": [{"id": 1, "talk_id": 1, "duration": 60}, {"id": 2, "talk_id": 1, "duration": 30}],
         "Talk": [_talk(1, 1, youtube_url="https://secret.example.com/recording"), _talk(2, 1)],
         "Guest": [{"talk_id": 2, "user_id": 2}, {"talk_id": 2, "user_id": 3}],
-        "TalkHasTag": [{"id": key, "talk_id": 1, "tag_id": tag} for key, tag in enumerate((2, 1, 2), start=1)],
+        "TalkHasTag": [
+            {"id": 1, "talk_id": 1, "tag_id": 2},
+            {"id": 2, "talk_id": 1, "tag_id": 1},
+            {"id": 3, "talk_id": 1, "tag_id": 2},
+            {"id": 4, "talk_id": 2, "tag_id": 1},
+        ],
         "TimeSlot": [_time_slot(1, "2029-07-01 12:00:00", 60), _time_slot(2, "2029-07-01 13:45:00", 45)],
     }
 
@@ -266,15 +286,15 @@ def test_export_converts_all_data(path: Path) -> None:
     ]
     # Includes the duration that is only possible for a talk.
     assert data.talk_durations == [30, 45, 60]
-    assert [speaker.profile.name for speaker in event.speakers] == [f"Secret Person {key}" for key in (1, 2, 3)]
+    assert [speaker.name for speaker in event.speakers] == [f"Secret Person {key}" for key in (1, 2, 3)]
     assert [team_member.photo for team_member in event.team_members] == ["secret4.png"]
     assert [(sponsor.logo, sponsor.dark_logo) for sponsor in event.sponsors] == [("logo.png", "dark.png")]
     assert [media_partner.name for media_partner in event.media_partners] == ["Supporter 2"]
     assert isinstance(talk, OldTalk)
     assert (talk.presenters, talk.tags, talk.possible_durations) == ([1], [1, 2], [30, 60])
-    assert talk.recording_urls == ["https://secret.example.com/recording"]
+    assert talk.recording_url == "https://secret.example.com/recording"
     assert isinstance(panel, OldPanel)
-    assert (panel.moderators, panel.panelists, panel.recording_urls) == ([1], [2, 3], [])
+    assert (panel.moderators, panel.panelists, panel.recording_url) == ([1], [2, 3], None)
 
 
 def test_only_named_talks_with_guests_are_no_panels(path: Path) -> None:
@@ -296,6 +316,7 @@ def test_long_gaps_between_live_talks_of_a_day_become_pause_blocks(path: Path) -
     tables: Final = _tables()
     tables["Talk"] = [_talk(key, 1) for key in range(1, 7)]
     tables["Guest"] = []
+    tables["TalkHasTag"] = [{"id": key, "talk_id": key, "tag_id": 1} for key in range(1, 7)]
     tables["TimeSlot"] = [
         _time_slot(1, "2029-07-01 12:00:00", 60),
         _time_slot(2, "2029-07-01 13:44:00", 16),  # After a gap of 44 minutes.
@@ -374,7 +395,7 @@ def test_latest_public_profile_is_exported(path: Path, table: str) -> None:
     data: Final = _export(path, {"Event": [_event()], table: profiles})
     (event,) = data.events
 
-    exported: Final = [speaker.profile for speaker in event.speakers] + event.team_members
+    exported: Final = event.speakers + event.team_members
     assert [profile.translations["de"].bio for profile in exported] == ["Secret bio 2"]
     assert [person.key for person in data.people] == [1]
 
@@ -389,10 +410,45 @@ def test_only_public_supporters_are_exported(path: Path, table: str) -> None:
     ]
     event: Final = _export_event(path, {"Event": [_event()], table: supporters})
 
-    assert [supporter.name for supporter in event.sponsors + event.media_partners] == ["Supporter 1", "Supporter 2"]
-    # All of them get the latest public date.
-    date: Final = datetime(2029, 3, 1, 11, tzinfo=UTC)
-    assert (event.fields.sponsors_visible_from or event.fields.media_partners_visible_from) == date
+    assert [(supporter.name, supporter.visible_from) for supporter in event.sponsors + event.media_partners] == [
+        ("Supporter 1", datetime(2029, 1, 1, 11, tzinfo=UTC)),
+        ("Supporter 2", datetime(2029, 3, 1, 11, tzinfo=UTC)),
+    ]
+
+
+@pytest.mark.parametrize("table", ["Speaker", "TeamMember"])
+def test_each_person_keeps_their_own_public_date(path: Path, table: str) -> None:
+    profiles: Final = [_profile(1, 1), _profile(2, 2, visible_from="2029-03-01 12:00:00")]
+    event: Final = _export_event(path, {"Event": [_event()], table: profiles})
+
+    assert [contributor.visible_from for contributor in event.speakers + event.team_members] == [
+        datetime(2029, 1, 1, 11, tzinfo=UTC),
+        datetime(2029, 3, 1, 11, tzinfo=UTC),
+    ]
+
+
+def test_names_of_event_files_are_exported(path: Path) -> None:
+    event: Final = _export_event(
+        path,
+        {
+            "Event": [
+                _event(
+                    presskit_url="https://example.com/api/Press-Kit-2029.zip",
+                    trailer_url="/trailer.mp4",
+                    trailer_poster_url="/trailer.png",
+                    trailer_subtitles_url=None,
+                ),
+            ],
+        },
+    )
+
+    texts: Final = event.translations["de"]
+    assert (texts.presskit, texts.trailer, texts.trailer_poster, texts.trailer_subtitles) == (
+        "Press-Kit-2029.zip",
+        "trailer.mp4",
+        "trailer.png",
+        None,
+    )
 
 
 def test_latest_approved_link_of_each_type_is_exported(path: Path) -> None:
@@ -405,9 +461,9 @@ def test_latest_approved_link_of_each_type_is_exported(path: Path) -> None:
     ]
     data: Final = _export(path, {**_tables(), "SocialMediaLink": links})
 
-    assert [(link.type, link.url) for person in data.people for link in person.social_links] == [
-        (SocialLinkType.WEB, "https://example.com/new"),
-        (SocialLinkType.GITHUB, "https://example.com/github"),
+    assert [(link.type_name, link.url) for person in data.people for link in person.social_links] == [
+        ("Website", "https://example.com/new"),
+        ("GitHub", "https://example.com/github"),
     ]
 
 
@@ -448,12 +504,12 @@ def test_anonymized_data_keeps_the_structure(path: Path) -> None:
     assert anonymized.tags == data.tags
     assert anonymized_event.fields == event.fields
     assert len(anonymized.people) == len(data.people)
-    assert len({speaker.profile.name for speaker in anonymized_event.speakers}) == len(event.speakers)
+    assert len({speaker.name for speaker in anonymized_event.speakers}) == len(event.speakers)
     assert [(entry.starts_at, entry.minutes) for entry in anonymized_event.schedule] == [
         (entry.starts_at, entry.minutes) for entry in event.schedule
     ]
-    assert {(talk.format, len(talk.people), len(talk.recording_urls)) for talk in anonymized_event.talks} == {
-        (talk.format, len(talk.people), len(talk.recording_urls)) for talk in event.talks
+    assert {(talk.format, len(talk.people), talk.recording_url is None) for talk in anonymized_event.talks} == {
+        (talk.format, len(talk.people), talk.recording_url is None) for talk in event.talks
     }
     assert [bool(talk.possible_durations) for talk in sorted(anonymized_event.talks, key=lambda talk: talk.format)] == [
         False,
@@ -464,17 +520,282 @@ def test_anonymized_data_keeps_the_structure(path: Path) -> None:
     ]
 
 
-def test_anonymized_data_depends_only_on_the_seed(path: Path) -> None:
+_PEOPLE_COUNT = 30
+_RELEASE = datetime(2029, 1, 1, tzinfo=UTC)
+_START = datetime(2029, 7, 1, tzinfo=UTC)
+
+
+def _contributors() -> list[OldContributor]:
+    """All people, each with another public date."""
+    return [
+        OldContributor(
+            person=key,
+            name=f"Person {key}",
+            photo=DRAWN_IMAGE,
+            visible_from=_RELEASE + timedelta(days=_PEOPLE_COUNT - key),
+            translations={"de": EventContributorTranslationFields(short_bio="", bio="")},
+        )
+        for key in range(1, _PEOPLE_COUNT + 1)
+    ]
+
+
+def _data_with_many_people() -> OldWebsiteData:
+    """Each person gives a talk, in the order of the keys. After that, the first person gives a panel and a joint talk
+    with all others. All talks and people have the same number of links and the same possible durations.
+    """
+    first, *others = range(1, _PEOPLE_COUNT + 1)
+    panel_key: Final = _PEOPLE_COUNT + 1
+    joint_talk_key: Final = _PEOPLE_COUNT + 2
+    texts: Final = {"de": TalkTranslationFields(title="Title", description="Description")}
+    return OldWebsiteData(
+        tags=[
+            OldTag(
+                key=1,
+                fields=TagFields(light_color="#000000", dark_color="#ffffff"),
+                translations={"de": TagTranslationFields(text="Tag")},
+            ),
+        ],
+        talk_durations=[30, 45, 60, 90],
+        people=[
+            OldPerson(
+                key=key,
+                social_links=[
+                    OldSocialLink(type_name=name, url="https://example.com/") for name in LINK_TYPE_NAMES[:2]
+                ],
+            )
+            for key in range(1, _PEOPLE_COUNT + 1)
+        ],
+        events=[
+            OldEvent(
+                fields=EventFields(
+                    start_date=_START.date(),
+                    end_date=_START.date(),
+                    discord_url=None,
+                    twitch_url=None,
+                    youtube_channel_url=None,
+                    publish_date=_RELEASE,
+                    call_for_papers_start=None,
+                    call_for_papers_end=None,
+                    frontpage_spotlight_date=None,
+                    schedule_visible_from=_RELEASE,
+                ),
+                translations={
+                    "de": OldEventTranslation(
+                        title="Event",
+                        subtitle="",
+                        presskit="presskit.zip",
+                        trailer="trailer.mp4",
+                        trailer_poster="poster.png",
+                        trailer_subtitles="captions.vtt",
+                        description_headline="",
+                        description="",
+                    ),
+                },
+                sponsors=[],
+                media_partners=[],
+                speakers=_contributors(),
+                team_members=_contributors(),
+                talks=[
+                    *(
+                        OldTalk(
+                            key=key,
+                            translations=texts,
+                            tags=[1],
+                            possible_durations=[30, 60],
+                            recording_url=None,
+                            presenters=[key],
+                        )
+                        for key in range(1, _PEOPLE_COUNT + 1)
+                    ),
+                    OldPanel(
+                        key=panel_key,
+                        translations=texts,
+                        tags=[1],
+                        possible_durations=[30, 60],
+                        recording_url=None,
+                        moderators=[first],
+                        panelists=others,
+                    ),
+                    OldTalk(
+                        key=joint_talk_key,
+                        translations=texts,
+                        tags=[1],
+                        possible_durations=[30, 60],
+                        recording_url=None,
+                        presenters=[first, *others],
+                    ),
+                ],
+                schedule=[
+                    TalkEntry(
+                        kind=ScheduleEntryKind.TALK,
+                        talk_id=key,
+                        track=1,
+                        starts_at=_START + timedelta(minutes=key),
+                        minutes=1,
+                    )
+                    for key in range(1, joint_talk_key + 1)
+                ],
+            ),
+        ],
+    )
+
+
+def test_anonymized_data_has_no_trace_of_the_old_order() -> None:
+    data: Final = anonymize(_data_with_many_people(), seed=1)
+    (event,) = data.events
+    talks: Final = {talk.key: talk for talk in event.talks}
+    # The times stay real, so the schedule still has the old order.
+    scheduled_talks: Final = [talks[entry.talk_id] for entry in event.schedule if isinstance(entry, TalkEntry)]
+    *single_talks, panel, joint_talk = scheduled_talks
+    new_people: Final = [person for talk in single_talks for person in talk.people]
+    new_talks: Final = [talk.key for talk in single_talks]
+    assert isinstance(panel, OldPanel)
+    assert isinstance(joint_talk, OldTalk)
+    owner: Final = new_people[0]
+    sorted_people: Final = sorted(new_people)
+    sorted_guests: Final = [person for person in sorted_people if person != owner]
+
+    assert sorted_people == list(range(1, _PEOPLE_COUNT + 1))
+    assert new_people != sorted_people
+    assert new_talks != sorted(new_talks)
+    assert new_talks != new_people
+    # Nothing that is a list has the old order either.
+    assert [person.key for person in data.people] == sorted_people
+    assert [speaker.person for speaker in event.speakers] == sorted_people
+    assert [team_member.person for team_member in event.team_members] == sorted_people
+    assert list(talks) == sorted(talks)
+    assert (panel.moderators, panel.panelists) == ([owner], sorted_guests)
+    assert joint_talk.presenters == [owner, *sorted_guests]
+
+
+def test_anonymized_people_of_an_event_have_the_same_public_date() -> None:
+    (event,) = anonymize(_data_with_many_people(), seed=1).events
+
+    for contributors in (event.speakers, event.team_members):
+        assert {contributor.visible_from for contributor in contributors} == {_RELEASE}
+
+
+def test_anonymized_people_have_a_made_up_number_of_links() -> None:
+    people: Final = anonymize(_data_with_many_people(), seed=1).people
+
+    assert len({len(person.social_links) for person in people}) > 1
+
+
+def test_anonymized_talks_have_made_up_possible_durations() -> None:
+    (event,) = anonymize(_data_with_many_people(), seed=1).events
+
+    assert len({tuple(talk.possible_durations) for talk in event.talks}) > 1
+    assert len({len(talk.possible_durations) for talk in event.talks}) > 1
+
+
+def test_anonymized_data_lacks_the_files_of_events() -> None:
+    data: Final = _data_with_many_people()
+
+    assert len(data.event_file_names) == 4
+    assert anonymize(data, seed=1).event_file_names == frozenset()
+
+
+def test_only_anonymized_data_is_marked(path: Path) -> None:
     data: Final = _export(path, _tables())
 
-    assert anonymize(data, seed=1) == anonymize(data, seed=1)
-    assert anonymize(data, seed=1) != anonymize(data, seed=2)
+    assert data.anonymized is False
+    assert anonymize(data, seed=1).anonymized is True
+
+
+def test_the_seed_decides_the_texts_but_not_the_new_keys() -> None:
+    data: Final = _data_with_many_people()
+
+    def texts(anonymized: OldWebsiteData) -> list[str]:
+        """The names and bios in the order of the new keys."""
+        (event,) = anonymized.events
+        return [f"{speaker.name}: {speaker.translations['de'].bio}" for speaker in event.speakers]
+
+    def old_order(anonymized: OldWebsiteData) -> list[int]:
+        """The new keys of the talks in their old order."""
+        (event,) = anonymized.events
+        return [entry.talk_id for entry in event.schedule if isinstance(entry, TalkEntry)]
+
+    first, second = [anonymize(data, seed=1) for _ in range(2)]
+
+    assert texts(first) == texts(second)
+    assert texts(first) != texts(anonymize(data, seed=2))
+    assert old_order(first) != old_order(second)
+
+
+def test_made_up_links_have_types_that_every_server_has() -> None:
+    path: Final = Path(social_link_types.__file__).parent / "data" / "social-link-types.json"
+
+    assert {entry["name"] for entry in json.loads(path.read_text(encoding="utf-8"))}.issuperset(LINK_TYPE_NAMES)
+
+
+def _invoke(*arguments: str) -> Result:
+    app: Final = Typer()
+    _ = app.command()(main)
+    return CliRunner().invoke(app, arguments)
 
 
 def _run(*arguments: str) -> int:
-    app: Final = Typer()
-    _ = app.command()(main)
-    return CliRunner().invoke(app, arguments).exit_code
+    return _invoke(*arguments).exit_code
+
+
+def _tables_with_event_files() -> Tables:
+    return {**_tables(), "Event": [_event(presskit_url="/api/presskit.zip", trailer_url="/trailer.mp4")]}
+
+
+def test_command_reports_missing_event_files(path: Path, tmp_path: Path) -> None:
+    write_backup(path, _tables_with_event_files(), _IMAGES)
+    target: Final = tmp_path / "export"
+    (target / EVENT_FILES_DIRECTORY_NAME).mkdir(parents=True)
+    _ = (target / EVENT_FILES_DIRECTORY_NAME / "trailer.mp4").write_bytes(b"Trailer")
+
+    result: Final = _invoke(str(path), str(target))
+
+    assert result.exit_code == 0
+    assert "presskit.zip" in result.output
+    assert "trailer.mp4" not in result.output
+    data: Final = OldWebsiteData.read(target)
+    assert data.anonymized is False
+    assert data.missing_files(target) == [Path(EVENT_FILES_DIRECTORY_NAME, "presskit.zip")]
+    assert (target / EVENT_FILES_DIRECTORY_NAME / "trailer.mp4").read_bytes() == b"Trailer"
+
+
+def test_command_leaves_event_files_out_of_anonymized_data(path: Path, tmp_path: Path) -> None:
+    write_backup(path, _tables_with_event_files(), _IMAGES)
+    target: Final = tmp_path / "export"
+
+    result: Final = _invoke(str(path), str(target), "--anonymized")
+
+    assert result.exit_code == 0
+    assert "presskit.zip" not in result.output
+    data: Final = OldWebsiteData.read(target)
+    assert data.anonymized is True
+    assert data.event_file_names == frozenset()
+    assert [file.name for file in target.iterdir()] == ["data.json"]
+
+
+def test_command_keeps_anonymized_data_apart_from_real_event_files(path: Path, tmp_path: Path) -> None:
+    write_backup(path, _tables_with_event_files(), _IMAGES)
+    target: Final = tmp_path / "export"
+    (target / EVENT_FILES_DIRECTORY_NAME).mkdir(parents=True)
+
+    assert _run(str(path), str(target), "--anonymized") != 0
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Test-Conf-Presskit-2024.zip",
+        "Test-Conf-Presskit-2025.zip",
+        "Test-Conf-Presskit-2026.zip",
+        "trailer2024.mp4",
+        "trailer2024.png",
+        "trailer2024.vtt",
+        "directory `files`",
+    ],
+)
+def test_help_lists_the_event_files(name: str) -> None:
+    assert main.__doc__ is not None
+    assert name in " ".join(main.__doc__.split())
 
 
 def test_command_writes_data_and_images(path: Path, tmp_path: Path) -> None:
