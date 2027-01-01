@@ -28,6 +28,7 @@ Administration          to-dos and list of events
 │   ├── People          speakers and team members
 │   ├── Talks           talks and panel discussions
 │   ├── Schedule        planning of the times
+│   ├── Supporters      sponsors and media partners
 │   ├── Video links     VDO.Ninja links
 │   └── Settings        texts, dates, links and files of the event
 ├── Users               all users, bans, admins
@@ -48,7 +49,8 @@ The backend calculates the to-dos from the data. Nobody has to create them or ch
 - someone was not asked yet
 - the schedule has changes that are not published
 - an approved talk has no time yet
-- an approved speaker has no public date
+- an approved speaker or team member has no public date
+- a sponsor or media partner has no public date
 
 The status shows the important dates of the event and some numbers, such as "12 of 20 time slots accepted".
 
@@ -62,7 +64,7 @@ Social links belong to a person, not to an event. If a person does not take part
 
 ## People
 
-- Set the public date for one or several speakers at once.
+- Set the public date for one or several speakers and team members at once.
 - Add team members, and people without an account.
 - Invite people without an account to register.
 - Edit a profile, or remove a person from the event.
@@ -82,6 +84,14 @@ If the person has a change that still waits for a review, the page shows it, so 
 
 - edit the waiting version and approve it in one step, or
 - decide about it first, and then make their own change.
+
+## Sponsors and media partners
+
+- Add, edit or remove sponsors and media partners.
+- Set the public date for one or several of them at once. Without a date, they are hidden.
+- Change their order. Visitors see them in this order.
+
+Sponsors and media partners are two separate lists, each with its own order. Admins can change the order by dragging, or with buttons for moving an entry up or down. The buttons are needed for keyboards, screen readers and phones.
 
 ## Translations of old profiles and talks
 
