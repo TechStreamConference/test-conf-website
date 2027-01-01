@@ -47,7 +47,7 @@ from backend.models.tables import TagTranslationFields
 from backend.models.tables import TalkDurationFields
 from backend.models.tables import TalkTranslationFields
 from backend.models.tables import User
-from backend.recordings import set_recordings
+from backend.recordings import set_recording
 from backend.revisions import RevisionContent
 from backend.revisions import add_identity
 from backend.revisions import add_revision
@@ -291,12 +291,12 @@ async def _seed_talks(
 
 
 async def _seed_recordings(session: AsyncSession, talks: list[_SeededTalk]) -> None:
-    """Adds recordings to all talks except for the first one. The second talk has two."""
-    for index, talk in enumerate(talks[1:]):
-        _ = await set_recordings(
+    """Adds recordings to all talks except for the first one."""
+    for talk in talks[1:]:
+        _ = await set_recording(
             session,
             talk.talk_id,
-            [f"https://example.com/recordings/{talk.talk_id}/{part}" for part in range(1, 3 if index == 0 else 2)],
+            f"https://example.com/recordings/{talk.talk_id}",
             action=RevisionAction.CREATED,
             created_by=None,
         )

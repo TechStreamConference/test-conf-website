@@ -824,30 +824,15 @@ SCHEDULE = VersionedEntity(
 
 
 @final
-class TalkRecordingsFields(BaseModel):
-    """The recordings of a talk have no data besides their links."""
-
-
-@final
 class TalkRecordingFields(BaseModel):
     url: WebUrl
 
 
-# The videos of a talk after the event. The identity is the talk. They are not part of its content, because adding them
-# must not replace a change of the talk that waits for approval.
-TALK_RECORDINGS = VersionedEntity(
-    name="talk_recordings",
-    plural="talk_recordings",
+# The video of a talk after the event. The identity is the talk. It is not part of its content, because adding it must
+# not replace a change of the talk that waits for approval.
+TALK_RECORDING = VersionedEntity(
+    name="talk_recording",
     workflow=Workflow.AUTO_PUBLISH,
     identity=ExternalIdentity(_reference_column("talk_id", "talk_identities.id")),
-    fields=TalkRecordingsFields,
-    children=[
-        ChildTable(
-            name="link",
-            fields=TalkRecordingFields,
-            # The display order, from 0.
-            key=(sa.Column("position", sa.Integer, nullable=False),),
-            requires_rows=True,
-        ),
-    ],
+    fields=TalkRecordingFields,
 )

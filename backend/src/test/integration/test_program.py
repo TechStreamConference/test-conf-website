@@ -21,11 +21,15 @@ from backend.models.responses import ScheduleResponseV1
 from backend.models.responses import TalkV1
 from backend.models.tables import TAG
 from backend.models.tables import TALK
-from backend.models.tables import TALK_RECORDINGS
+from backend.models.tables import TALK_RECORDING
 from backend.models.tables import ContributorKind
 from backend.models.tables import ScheduleEntryKind
+from backend.models.tables import TagFields
+from backend.models.tables import TagTranslationFields
 from backend.models.tables import TalkTranslationFields
-from backend.recordings import set_recordings
+from backend.recordings import set_recording
+from backend.revisions import ChildRow
+from backend.revisions import RevisionContent
 from backend.revisions import add_revision
 from backend.schedules import PauseBlock
 from backend.schedules import ScheduleEntry
@@ -49,7 +53,7 @@ from .people import add_user
 from .people import ban_from_participation
 from .people import change_contributor_state
 from .people import end_participation_ban
-from .people import release_speaker
+from .people import release_contributor
 
 pytestmark: Final = [pytest.mark.integration, pytest.mark.usefixtures("files_directory")]
 
@@ -93,7 +97,7 @@ async def _add_speaker(
         state=state,
     )
     if visible_from is not None:
-        await release_speaker(db, contributor_id, visible_from)
+        await release_contributor(db, contributor_id, visible_from)
     return _Speaker(user_id, contributor_id)
 
 
@@ -364,7 +368,7 @@ async def test_a_talk_appears_when_its_last_presenter_becomes_public(db: AsyncSe
     talk_id: Final = await _add_scheduled(db, event_id, await _talk(db, [second, first]))
     await _assert_visible(api, talk_id, visible=False)
 
-    await release_speaker(db, second.contributor_id, _PAST)
+    await release_contributor(db, second.contributor_id, _PAST)
 
     await _assert_visible(api, talk_id, visible=True)
     assert _people((await _fetch(api))[0]) == [["Second", "First"]]
@@ -406,6 +410,39 @@ async def test_talks_stay_without_the_names_of_removed_and_banned_people(
 
 
 @pytest.mark.asyncio
+async def test_people_removed_from_one_event_stay_visible_in_their_talks_at_other_events(
+    db: AsyncSession,
+    api: httpx.AsyncClient,
+) -> None:
+    event_id: Final = await _add_event(db)
+    other_event_id: Final = await add_event(
+        db,
+        event_fields(date(_YEAR - 1, 5, 1)).model_copy(update={"schedule_visible_from": _PAST}),
+    )
+    speaker: Final = await _add_speaker(db, event_id)
+    other_contributor_id: Final = await add_contributor(
+        db,
+        speaker.user_id,
+        other_event_id,
+        ContributorKind.SPEAKER,
+        name="Name",
+    )
+    await release_contributor(db, other_contributor_id, _PAST)
+    talk_id: Final = await _add_scheduled(db, event_id, await _talk(db, [speaker]))
+    other_talk_id: Final = await _add_scheduled(
+        db,
+        other_event_id,
+        (await _talk(db, [speaker], minutes=8)).model_copy(update={"presenters": [other_contributor_id]}),
+    )
+
+    await change_contributor_state(db, speaker.contributor_id, _REMOVED)
+
+    for shown_talk_id, names in [(talk_id, []), (other_talk_id, ["Name"])]:
+        response = await api.get(f"talks/{shown_talk_id}", params={"language": "de"})
+        assert _people(ScheduledTalkV1.model_validate(response.raise_for_status().json())) == [names]
+
+
+@pytest.mark.asyncio
 async def test_a_talk_waits_again_for_presenters_who_come_back(db: AsyncSession, api: httpx.AsyncClient) -> None:
     event_id: Final = await _add_event(db)
     removed: Final = await _add_speaker(db, event_id, "Removed", visible_from=None)
@@ -422,7 +459,7 @@ async def test_a_talk_waits_again_for_presenters_who_come_back(db: AsyncSession,
     await change_contributor_state(db, removed.contributor_id, _APPROVED)
     await _assert_visible(api, talk_id, visible=False)
 
-    await release_speaker(db, removed.contributor_id, _PAST)
+    await release_contributor(db, removed.contributor_id, _PAST)
     await _assert_visible(api, talk_id, visible=True)
     assert _people((await _fetch(api))[0]) == [["Removed"]]
 
@@ -453,8 +490,8 @@ async def test_the_schedule_contains_everything_that_visitors_need(db: AsyncSess
     )
     pause: Final = PauseBlock(track=1, starts_at=_START, minutes=60, titles={"de": "Pause", "en": "Break"})
     await _publish(db, event_id, [_entry(video_id, 90, ScheduleEntryKind.EXTRA_VIDEO), _entry(talk_id, 60), pause])
-    urls: Final = ["https://example.com/2", "https://example.com/1"]
-    _ = await set_recordings(db, talk_id, urls, action=RevisionAction.CREATED, created_by=None)
+    url: Final = "https://example.com/recording"
+    _ = await set_recording(db, talk_id, url, action=RevisionAction.CREATED, created_by=None)
 
     response: Final = await api.get("event/schedule", params={"language": "es"})
     first, second, third = ScheduleResponseV1.model_validate(response.raise_for_status().json()).entries
@@ -469,12 +506,12 @@ async def test_the_schedule_contains_everything_that_visitors_need(db: AsyncSess
     assert second.talk.language_details.language_tag == "es"
     assert [(tag.text, tag.language_tag) for tag in second.talk.tags] == [("Cebra", "es"), ("Monkey", "en")]
     assert (second.talk.tags[0].light_color, second.talk.tags[0].dark_color) == ("#000000", "#ffffff")
-    assert second.talk.recording_urls == urls
+    assert second.talk.recording_url == url
     assert [presenter.id for presenter in second.talk.presenters] == [speaker.contributor_id]
     assert second.talk.presenters[0].photo.variants
     assert isinstance(third, ScheduledTalkV1)
     assert third.kind is ScheduleEntryKind.EXTRA_VIDEO
-    assert third.talk.recording_urls == []
+    assert third.talk.recording_url is None
     assert third.talk.language_details.is_language_fallback is True
 
 
@@ -497,27 +534,64 @@ async def test_notes_for_the_organizers_are_never_returned(
 
 
 @pytest.mark.asyncio
-async def test_recordings_and_tags_can_be_removed(db: AsyncSession, api: httpx.AsyncClient) -> None:
+async def test_a_recording_can_be_replaced_and_removed(db: AsyncSession, api: httpx.AsyncClient) -> None:
     event_id: Final = await _add_event(db)
     talk: Final = await _talk(db, [await _add_speaker(db, event_id)])
     talk_id: Final = await _add_scheduled(db, event_id, talk)
-    _ = await set_recordings(db, talk_id, ["https://example.com/"], action=RevisionAction.CREATED, created_by=None)
+    _ = await set_recording(db, talk_id, "https://example.com/", action=RevisionAction.CREATED, created_by=None)
+    _ = await set_recording(db, talk_id, "https://example.com/new", action=RevisionAction.EDITED, created_by=None)
     before: Final = (await _fetch(api))[0]
 
-    await _remove(db, TALK_RECORDINGS, talk_id)
-    await _remove(db, TAG, next(iter(talk.tag_ids)))
+    await _remove(db, TALK_RECORDING, talk_id)
 
     after: Final = (await _fetch(api))[0]
     assert isinstance(before, ScheduledTalkV1)
     assert isinstance(after, ScheduledTalkV1)
-    assert (len(before.talk.recording_urls), len(before.talk.tags)) == (1, 1)
-    assert (after.talk.recording_urls, after.talk.tags) == ([], [])
+    assert (before.talk.recording_url, after.talk.recording_url) == ("https://example.com/new", None)
+
+
+@pytest.mark.asyncio
+async def test_talks_keep_removed_tags_with_their_last_text_and_colors(
+    db: AsyncSession,
+    api: httpx.AsyncClient,
+) -> None:
+    event_id: Final = await _add_event(db)
+    talk: Final = await _talk(db, [await _add_speaker(db, event_id)])
+    _ = await _add_scheduled(db, event_id, talk)
+    tag_id: Final = next(iter(talk.tag_ids))
+    _ = await add_revision(
+        db,
+        TAG,
+        tag_id,
+        state=RevisionState.PUBLISHED,
+        action=RevisionAction.EDITED,
+        created_by=None,
+        content=RevisionContent(
+            fields=TagFields(light_color="#111111", dark_color="#eeeeee"),
+            children={
+                "translation": [
+                    ChildRow(key={"language_tag": language}, fields=TagTranslationFields(text=text))
+                    for language, text in [("de", "Neu"), ("en", "New")]
+                ],
+            },
+        ),
+    )
+    before: Final = (await _fetch(api))[0]
+
+    await _remove(db, TAG, tag_id)
+
+    after: Final = (await _fetch(api))[0]
+    assert after == before
+    assert isinstance(after, ScheduledTalkV1)
+    assert [(tag.id, tag.text, tag.light_color, tag.dark_color) for tag in after.talk.tags] == [
+        (tag_id, "Neu", "#111111", "#eeeeee"),
+    ]
 
 
 @pytest.mark.asyncio
 async def test_recordings_have_to_be_web_addresses(db: AsyncSession) -> None:
     with pytest.raises(ValidationError):
-        _ = await set_recordings(db, 1, ["javascript:alert(1)"], action=RevisionAction.CREATED, created_by=None)
+        _ = await set_recording(db, 1, "javascript:alert(1)", action=RevisionAction.CREATED, created_by=None)
 
 
 @pytest.mark.asyncio
@@ -526,7 +600,7 @@ async def test_adding_recordings_keeps_a_change_that_waits_for_approval(db: Asyn
     talk: Final = await _talk(db, [await _add_speaker(db, event_id)])
     talk_id: Final = await add_talk(db, event_id, talk, state=_PENDING, created_by=None)
 
-    _ = await set_recordings(db, talk_id, ["https://example.com/"], action=RevisionAction.CREATED, created_by=None)
+    _ = await set_recording(db, talk_id, "https://example.com/", action=RevisionAction.CREATED, created_by=None)
 
     assert await TALK.latest_revision(db, talk_id) == 1
 

@@ -1,17 +1,13 @@
 """The recordings of talks."""
 
-from collections import defaultdict
-from collections.abc import Sequence
 from typing import Final
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models.tables import TALK
-from backend.models.tables import TALK_RECORDINGS
+from backend.models.tables import TALK_RECORDING
 from backend.models.tables import TalkRecordingFields
-from backend.models.tables import TalkRecordingsFields
-from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
 from backend.revisions import WrittenRevision
 from backend.revisions import add_revision
@@ -19,48 +15,33 @@ from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
 
 
-async def set_recordings(
+async def set_recording(
     session: AsyncSession,
     talk_id: int,
-    urls: Sequence[str],
+    url: str,
     *,
     action: RevisionAction,
     created_by: int | None,
 ) -> WrittenRevision:
-    """Replaces the links to the recordings of a talk. They are public together with the talk.
-
-    @param urls: At least one link, in the display order.
-    """
+    """Sets or replaces the link to the recording of a talk. It is public as soon as the talk is public."""
     return await add_revision(
         session,
-        TALK_RECORDINGS,
+        TALK_RECORDING,
         talk_id,
         state=RevisionState.PUBLISHED,
         action=action,
         created_by=created_by,
-        content=RevisionContent(
-            fields=TalkRecordingsFields(),
-            children={
-                "link": [
-                    ChildRow(key={"position": position}, fields=TalkRecordingFields(url=url))
-                    for position, url in enumerate(urls)
-                ],
-            },
-        ),
+        content=RevisionContent(fields=TalkRecordingFields(url=url)),
     )
 
 
-async def fetch_recordings(session: AsyncSession, event_id: int) -> defaultdict[int, list[str]]:
-    """The links to the recordings of all talks of an event, by the ID of the talk."""
-    links: Final = TALK_RECORDINGS.child_views["link"]
-    rows: Final = await session.execute(
+async def fetch_recordings(session: AsyncSession, event_id: int) -> dict[int, str]:
+    """The links to the recordings of the talks of an event, by the ID of the talk."""
+    recordings: Final = TALK_RECORDING.default_view
+    result: Final = await session.execute(
         sa
-        .select(links.c.talk_id, links.c.url)
-        .join(TALK.identities, TALK.identities.c.id == links.c.talk_id)
-        .where(TALK.identities.c.event_id == event_id)
-        .order_by(links.c.talk_id, links.c.position),
+        .select(recordings.c.talk_id, recordings.c.url)
+        .join(TALK.identities, TALK.identities.c.id == recordings.c.talk_id)
+        .where(TALK.identities.c.event_id == event_id),
     )
-    recordings: Final[defaultdict[int, list[str]]] = defaultdict(list)
-    for talk_id, url in rows:
-        recordings[talk_id].append(url)
-    return recordings
+    return {row.talk_id: row.url for row in result}

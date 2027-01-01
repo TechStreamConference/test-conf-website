@@ -44,18 +44,26 @@ export type ContributorV1 = {
     languageDetails: LanguageDetailsV1;
     /**
      * Name
+     *
+     * The name that the person chose for this event.
      */
     name: string;
     /**
      * Photo
+     *
+     * The photo that the person chose for this event.
      */
     photo: ImageV1;
     /**
      * Short Bio
+     *
+     * A short text about the person.
      */
     shortBio: string;
     /**
      * Bio
+     *
+     * A long text about the person.
      */
     bio: string;
     /**
@@ -412,10 +420,14 @@ export type ImageV1 = {
 
 /**
  * ImageVariantV1
+ *
+ * An image in one size.
  */
 export type ImageVariantV1 = {
     /**
      * Url
+     *
+     * The address of the WebP file. Its content never changes.
      */
     url: string;
     /**
@@ -572,6 +584,8 @@ export type MeResponseV1 = {
 
 /**
  * MediaPartnersResponseV1
+ *
+ * The media partners of an event.
  */
 export type MediaPartnersResponseV1 = {
     /**
@@ -590,6 +604,108 @@ export type NotAuthenticatedResponseV1 = {
      * Detail
      */
     detail?: 'Not authenticated.';
+};
+
+/**
+ * PanelV1
+ *
+ * A panel discussion.
+ */
+export type PanelV1 = {
+    /**
+     * Id
+     *
+     * The ID of the talk.
+     */
+    id: number;
+    /**
+     * Language Details
+     *
+     * The language of the title and the description.
+     */
+    languageDetails: LanguageDetailsV1;
+    /**
+     * Title
+     *
+     * The title of the talk.
+     */
+    title: string;
+    /**
+     * Description
+     *
+     * The description of the talk.
+     */
+    description: string;
+    /**
+     * Tags
+     *
+     * The topics of the talk in alphabetical order.
+     */
+    tags: Array<TagV1>;
+    /**
+     * Recording Url
+     *
+     * The video of the talk, if there is one. The link is public as soon as the talk is public and the link is entered, even before the talk or the premiere starts.
+     */
+    recordingUrl: string | null;
+    /**
+     * Format
+     */
+    format: 'panel';
+    /**
+     * Moderators
+     *
+     * Only those who are public already.
+     */
+    moderators: Array<SpeakerSummaryV1>;
+    /**
+     * Panelists
+     *
+     * Only those who are public already.
+     */
+    panelists: Array<SpeakerSummaryV1>;
+};
+
+/**
+ * PauseBlockV1
+ *
+ * A longer break. Short breaks between two entries are only gaps.
+ */
+export type PauseBlockV1 = {
+    /**
+     * Track
+     *
+     * Counts from 1. Entries on the same track never overlap.
+     */
+    track: number;
+    /**
+     * Starts At
+     *
+     * The time when the entry starts.
+     */
+    startsAt: string;
+    /**
+     * Minutes
+     *
+     * The length of the entry.
+     */
+    minutes: number;
+    /**
+     * Kind
+     */
+    kind: 'pause';
+    /**
+     * Title
+     *
+     * The name of the break, such as "Lunch Break".
+     */
+    title: string;
+    /**
+     * Language Tag
+     *
+     * The language of the title.
+     */
+    languageTag: ContentLanguageTag;
 };
 
 /**
@@ -759,6 +875,60 @@ export type RolesV1 = {
 };
 
 /**
+ * ScheduleResponseV1
+ *
+ * The program of an event.
+ */
+export type ScheduleResponseV1 = {
+    /**
+     * Entries
+     *
+     * Sorted by their start and their track. Empty before the schedule of the event is public.
+     */
+    entries: Array<ScheduledTalkV1 | PauseBlockV1>;
+};
+
+/**
+ * ScheduledTalkV1
+ *
+ * A talk or a panel with its time.
+ */
+export type ScheduledTalkV1 = {
+    /**
+     * Track
+     *
+     * Counts from 1. Entries on the same track never overlap.
+     */
+    track: number;
+    /**
+     * Starts At
+     *
+     * The time when the entry starts.
+     */
+    startsAt: string;
+    /**
+     * Minutes
+     *
+     * The length of the entry.
+     */
+    minutes: number;
+    /**
+     * Kind
+     *
+     * An extra video is not part of the live stream. It starts with its premiere.
+     */
+    kind: 'talk' | 'extra_video';
+    /**
+     * Talk
+     */
+    talk: ({
+        format: 'talk';
+    } & TalkV1) | ({
+        format: 'panel';
+    } & PanelV1);
+};
+
+/**
  * SocialLinkV1
  *
  * A link to a website or a profile of a person.
@@ -795,7 +965,35 @@ export type SpeakerNotFoundResponseV1 = {
 };
 
 /**
+ * SpeakerSummaryV1
+ *
+ * The data of a speaker that belongs next to a talk.
+ */
+export type SpeakerSummaryV1 = {
+    /**
+     * Id
+     *
+     * The ID of the speaker, as in the list of the speakers of the event.
+     */
+    id: number;
+    /**
+     * Name
+     *
+     * The name of the speaker.
+     */
+    name: string;
+    /**
+     * Photo
+     *
+     * The photo of the speaker.
+     */
+    photo: ImageV1;
+};
+
+/**
  * SpeakersResponseV1
+ *
+ * The speakers of an event.
  */
 export type SpeakersResponseV1 = {
     /**
@@ -808,6 +1006,8 @@ export type SpeakersResponseV1 = {
 
 /**
  * SponsorsResponseV1
+ *
+ * The sponsors of an event.
  */
 export type SponsorsResponseV1 = {
     /**
@@ -836,14 +1036,20 @@ export type SupporterV1 = {
     languageDetails: LanguageDetailsV1;
     /**
      * Name
+     *
+     * The name of the company or group.
      */
     name: string;
     /**
      * Url
+     *
+     * The address of its website.
      */
     url: string;
     /**
      * Logo
+     *
+     * The logo for the light theme.
      */
     logo: ImageV1;
     /**
@@ -867,6 +1073,108 @@ export type SupporterV1 = {
 };
 
 /**
+ * TagV1
+ *
+ * A topic of a talk.
+ */
+export type TagV1 = {
+    /**
+     * Id
+     *
+     * The ID of the tag. It is the same in all languages.
+     */
+    id: number;
+    /**
+     * Text
+     *
+     * The name of the topic.
+     */
+    text: string;
+    /**
+     * Language Tag
+     *
+     * The language of the text. It can differ from the language of the talk.
+     */
+    languageTag: ContentLanguageTag;
+    /**
+     * Light Color
+     *
+     * The color for the light theme, such as `#1d4ed8`.
+     */
+    lightColor: string;
+    /**
+     * Dark Color
+     *
+     * The color for the dark theme.
+     */
+    darkColor: string;
+};
+
+/**
+ * TalkNotFoundResponseV1
+ */
+export type TalkNotFoundResponseV1 = {
+    /**
+     * Detail
+     */
+    detail?: 'Talk not found.';
+};
+
+/**
+ * TalkV1
+ *
+ * A talk by one or more presenters.
+ */
+export type TalkV1 = {
+    /**
+     * Id
+     *
+     * The ID of the talk.
+     */
+    id: number;
+    /**
+     * Language Details
+     *
+     * The language of the title and the description.
+     */
+    languageDetails: LanguageDetailsV1;
+    /**
+     * Title
+     *
+     * The title of the talk.
+     */
+    title: string;
+    /**
+     * Description
+     *
+     * The description of the talk.
+     */
+    description: string;
+    /**
+     * Tags
+     *
+     * The topics of the talk in alphabetical order.
+     */
+    tags: Array<TagV1>;
+    /**
+     * Recording Url
+     *
+     * The video of the talk, if there is one. The link is public as soon as the talk is public and the link is entered, even before the talk or the premiere starts.
+     */
+    recordingUrl: string | null;
+    /**
+     * Format
+     */
+    format: 'talk';
+    /**
+     * Presenters
+     *
+     * Presenters who were removed from the event or banned are left out, so the list can be empty.
+     */
+    presenters: Array<SpeakerSummaryV1>;
+};
+
+/**
  * TeamMemberNotFoundResponseV1
  */
 export type TeamMemberNotFoundResponseV1 = {
@@ -878,6 +1186,8 @@ export type TeamMemberNotFoundResponseV1 = {
 
 /**
  * TeamMembersResponseV1
+ *
+ * The team members of an event.
  */
 export type TeamMembersResponseV1 = {
     /**
@@ -1788,6 +2098,148 @@ export type GetPrivacyPolicyV1Responses = {
 };
 
 export type GetPrivacyPolicyV1Response = GetPrivacyPolicyV1Responses[keyof GetPrivacyPolicyV1Responses];
+
+export type GetScheduleOfCurrentEventV1Data = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Language
+         *
+         * The preferred content language, e.g. `de` or `de-AT`. It is matched by its primary language subtag. Without it, the display language stored for the logged-in user is preferred, and otherwise the language is negotiated from the `Accept-Language` header.
+         */
+        language?: string | null;
+    };
+    url: '/v1/event/schedule';
+};
+
+export type GetScheduleOfCurrentEventV1Errors = {
+    /**
+     * Not Found
+     */
+    404: EventNotFoundResponseV1;
+    /**
+     * Unprocessable Content
+     */
+    422: UnsupportedLanguageTagResponseV1;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorResponseV1;
+};
+
+export type GetScheduleOfCurrentEventV1Error = GetScheduleOfCurrentEventV1Errors[keyof GetScheduleOfCurrentEventV1Errors];
+
+export type GetScheduleOfCurrentEventV1Responses = {
+    /**
+     * Successful Response
+     */
+    200: ScheduleResponseV1;
+};
+
+export type GetScheduleOfCurrentEventV1Response = GetScheduleOfCurrentEventV1Responses[keyof GetScheduleOfCurrentEventV1Responses];
+
+export type GetScheduleOfEventV1Data = {
+    body?: never;
+    path: {
+        /**
+         * Year
+         */
+        year: number;
+        /**
+         * Sequence Number
+         */
+        sequence_number: number | 'latest';
+    };
+    query?: {
+        /**
+         * Language
+         *
+         * The preferred content language, e.g. `de` or `de-AT`. It is matched by its primary language subtag. Without it, the display language stored for the logged-in user is preferred, and otherwise the language is negotiated from the `Accept-Language` header.
+         */
+        language?: string | null;
+    };
+    url: '/v1/event/{year}/{sequence_number}/schedule';
+};
+
+export type GetScheduleOfEventV1Errors = {
+    /**
+     * Bad Request
+     */
+    400: InvalidSequenceNumberResponseV1;
+    /**
+     * Not Found
+     */
+    404: EventNotFoundResponseV1;
+    /**
+     * Response 422 Get Schedule Of Event V1
+     *
+     * Unprocessable Content
+     */
+    422: UnsupportedLanguageTagResponseV1 | RequestValidationErrorResponseV1;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorResponseV1;
+};
+
+export type GetScheduleOfEventV1Error = GetScheduleOfEventV1Errors[keyof GetScheduleOfEventV1Errors];
+
+export type GetScheduleOfEventV1Responses = {
+    /**
+     * Successful Response
+     */
+    200: ScheduleResponseV1;
+};
+
+export type GetScheduleOfEventV1Response = GetScheduleOfEventV1Responses[keyof GetScheduleOfEventV1Responses];
+
+export type GetTalkV1Data = {
+    body?: never;
+    path: {
+        /**
+         * Talk Id
+         */
+        talk_id: number;
+    };
+    query?: {
+        /**
+         * Language
+         *
+         * The preferred content language, e.g. `de` or `de-AT`. It is matched by its primary language subtag. Without it, the display language stored for the logged-in user is preferred, and otherwise the language is negotiated from the `Accept-Language` header.
+         */
+        language?: string | null;
+    };
+    url: '/v1/talks/{talk_id}';
+};
+
+export type GetTalkV1Errors = {
+    /**
+     * Not Found
+     */
+    404: TalkNotFoundResponseV1;
+    /**
+     * Response 422 Get Talk V1
+     *
+     * Unprocessable Content
+     */
+    422: UnsupportedLanguageTagResponseV1 | RequestValidationErrorResponseV1;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorResponseV1;
+};
+
+export type GetTalkV1Error = GetTalkV1Errors[keyof GetTalkV1Errors];
+
+export type GetTalkV1Responses = {
+    /**
+     * Successful Response
+     */
+    200: ScheduledTalkV1;
+};
+
+export type GetTalkV1Response = GetTalkV1Responses[keyof GetTalkV1Responses];
 
 export type UpdateCurrentUserPreferencesV1Data = {
     body: UserPreferencesInputV1;

@@ -314,7 +314,12 @@ class _TalkBaseV1(ApiResponseModel):
     title: str = Field(description="The title of the talk.")
     description: str = Field(description="The description of the talk.")
     tags: list[TagV1] = Field(description="The topics of the talk in alphabetical order.")
-    recording_urls: list[str] = Field(description="The videos of the talk. Empty if there are none yet.")
+    recording_url: Optional[str] = Field(
+        description=(
+            "The video of the talk, if there is one. The link is public as soon as the talk is public and the link is "
+            + "entered, even before the talk or the premiere starts."
+        ),
+    )
 
 
 @final

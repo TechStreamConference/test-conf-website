@@ -156,21 +156,21 @@ export const getPrivacyPolicyV1 = <ThrowOnError extends boolean = false>(options
 /**
  * Get the schedule of the current event
  *
- * Retrieve the talks, panels and pause blocks of the event that is currently featured on the front page. Talks that are not public yet are left out.
+ * Retrieve the talks, panels and pause blocks of the event that is currently featured on the front page. Talks that are not public yet are left out. The link to the recording of a public talk is public as soon as it is entered, even before the talk starts.
  */
 export const getScheduleOfCurrentEventV1 = <ThrowOnError extends boolean = false>(options?: Options<GetScheduleOfCurrentEventV1Data, ThrowOnError>): RequestResult<GetScheduleOfCurrentEventV1Responses, GetScheduleOfCurrentEventV1Errors, ThrowOnError> => (options?.client ?? client).get<GetScheduleOfCurrentEventV1Responses, GetScheduleOfCurrentEventV1Errors, ThrowOnError>({ url: '/v1/event/schedule', ...options });
 
 /**
  * Get the schedule of an event
  *
- * Retrieve the talks, panels and pause blocks of the public event with this year and number. Talks that are not public yet are left out.
+ * Retrieve the talks, panels and pause blocks of the public event with this year and number. Talks that are not public yet are left out. The link to the recording of a public talk is public as soon as it is entered, even before the talk starts.
  */
 export const getScheduleOfEventV1 = <ThrowOnError extends boolean = false>(options: Options<GetScheduleOfEventV1Data, ThrowOnError>): RequestResult<GetScheduleOfEventV1Responses, GetScheduleOfEventV1Errors, ThrowOnError> => (options.client ?? client).get<GetScheduleOfEventV1Responses, GetScheduleOfEventV1Errors, ThrowOnError>({ url: '/v1/event/{year}/{sequence_number}/schedule', ...options });
 
 /**
  * Get a talk
  *
- * Retrieve a talk or a panel with its time. A talk that is not public is not found.
+ * Retrieve a talk or a panel with its time. A talk that is not public is not found. The link to the recording of a public talk is public as soon as it is entered, even before the talk starts.
  */
 export const getTalkV1 = <ThrowOnError extends boolean = false>(options: Options<GetTalkV1Data, ThrowOnError>): RequestResult<GetTalkV1Responses, GetTalkV1Errors, ThrowOnError> => (options.client ?? client).get<GetTalkV1Responses, GetTalkV1Errors, ThrowOnError>({ url: '/v1/talks/{talk_id}', ...options });
 

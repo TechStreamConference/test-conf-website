@@ -30,7 +30,7 @@ from backend.talks import ApprovedTalk
 from backend.talks import Panel
 from backend.talks import Talk
 from backend.talks import fetch_approved_talks
-from backend.translations import fetch_translated
+from backend.translations import fetch_translated_with_removed
 from backend.utils import alphabetical_key
 from backend.utils import is_reached
 
@@ -87,7 +87,7 @@ async def fetch_public_program(
                     track=entry.track,
                     starts_at=entry.starts_at,
                     minutes=entry.minutes,
-                    talk=_talk_v1(talk, speakers, tags, recordings[entry.talk_id], language_ranges),
+                    talk=_talk_v1(talk, speakers, tags, recordings.get(entry.talk_id), language_ranges),
                 ),
             )
     return program
@@ -125,7 +125,7 @@ def _talk_v1(
     talk: ApprovedTalk,
     speakers: Mapping[int, SpeakerSummaryV1],
     tags: Mapping[int, TagV1],
-    recording_urls: list[str],
+    recording_url: str | None,
     language_ranges: Sequence[str],
 ) -> TalkV1 | PanelV1:
     def public(contributor_ids: Sequence[int]) -> list[SpeakerSummaryV1]:
@@ -133,7 +133,7 @@ def _talk_v1(
 
     translation, language_details = talk.texts.translate(language_ranges)
     talk_tags: Final = sorted(
-        (tags[tag_id] for tag_id in talk.content.tag_ids if tag_id in tags),
+        (tags[tag_id] for tag_id in talk.content.tag_ids),
         key=lambda tag: alphabetical_key(tag.text),
     )
     match talk.content:
@@ -145,7 +145,7 @@ def _talk_v1(
                 title=translation.title,
                 description=translation.description,
                 tags=talk_tags,
-                recording_urls=recording_urls,
+                recording_url=recording_url,
                 presenters=public(content.presenters),
             )
         case Panel() as content:
@@ -156,7 +156,7 @@ def _talk_v1(
                 title=translation.title,
                 description=translation.description,
                 tags=talk_tags,
-                recording_urls=recording_urls,
+                recording_url=recording_url,
                 moderators=public(content.moderators),
                 panelists=public(content.panelists),
             )
@@ -167,15 +167,9 @@ async def _fetch_tags(
     tag_ids: frozenset[int],
     language_ranges: Sequence[str],
 ) -> dict[int, TagV1]:
-    """The tags that still exist, by their ID."""
+    """The tags by their ID. Removed tags are included, because the talks that use them keep them."""
     tags: Final[dict[int, TagV1]] = {}
-    for tag in await fetch_translated(
-        session,
-        TAG,
-        TagFields,
-        TagTranslationFields,
-        TAG.child_views["translation"].c.tag_id.in_(tag_ids),
-    ):
+    for tag in await fetch_translated_with_removed(session, TAG, TagFields, TagTranslationFields, tag_ids):
         translation, language_details = tag.translate(language_ranges)
         tags[tag.identity] = TagV1(
             id=tag.identity,

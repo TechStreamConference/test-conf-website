@@ -28,13 +28,18 @@ from backend.utils import create_http_exception
 
 ROUTER = APIRouter()
 
+_RECORDING_DESCRIPTION = (
+    "The link to the recording of a public talk is public as soon as it is entered, even before the talk starts."
+)
+
 
 @ROUTER.get(
     "/event/schedule",
     summary="Get the schedule of the current event",
     description=(
         "Retrieve the talks, panels and pause blocks of the event that is currently featured on the front page. "
-        + "Talks that are not public yet are left out."
+        + "Talks that are not public yet are left out. "
+        + _RECORDING_DESCRIPTION
     ),
     status_code=status.HTTP_200_OK,
     responses={
@@ -56,7 +61,8 @@ async def get_schedule_of_current_event(
     summary="Get the schedule of an event",
     description=(
         "Retrieve the talks, panels and pause blocks of the public event with this year and number. "
-        + "Talks that are not public yet are left out."
+        + "Talks that are not public yet are left out. "
+        + _RECORDING_DESCRIPTION
     ),
     status_code=status.HTTP_200_OK,
     responses={
@@ -78,7 +84,9 @@ async def get_schedule_of_event(
 @ROUTER.get(
     "/talks/{talk_id}",
     summary="Get a talk",
-    description="Retrieve a talk or a panel with its time. A talk that is not public is not found.",
+    description=(
+        "Retrieve a talk or a panel with its time. A talk that is not public is not found. " + _RECORDING_DESCRIPTION
+    ),
     status_code=status.HTTP_200_OK,
     responses={
         status.HTTP_200_OK: {"model": ScheduledTalkV1, "headers": CONTENT_LANGUAGE_RESPONSE_HEADERS},

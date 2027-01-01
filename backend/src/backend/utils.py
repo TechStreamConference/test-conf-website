@@ -27,6 +27,11 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def is_reached(moment: datetime | None) -> bool:
+    """Whether the moment is now or in the past. `False` without a moment, since content without a date is hidden."""
+    return moment is not None and moment <= utc_now()
+
+
 def alphabetical_key(text: str) -> str:
     """A key that sorts texts without regard to case and accents, so that `Änne` comes before `Zoe`."""
     decomposed: Final = unicodedata.normalize("NFKD", text.casefold())
