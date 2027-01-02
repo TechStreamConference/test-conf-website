@@ -77,7 +77,8 @@ async def _spotlight(db: AsyncSession, spotlight_dates: Callable[[int], datetime
     return [event["event_id"] for event in event_rows]
 
 
-_SAME_DAY_EVENTS_YEAR = 2099
+_YEAR_WITHOUT_SEEDED_EVENTS = 2099
+_PUBLISHED = datetime(2020, 1, 1, tzinfo=UTC)
 
 
 @pytest.mark.asyncio
@@ -164,13 +165,13 @@ async def test_event_route_keeps_events_starting_on_the_same_day_apart(
             db,
             EVENT,
             event_id,
-            event_fields(date(_SAME_DAY_EVENTS_YEAR, 5, 1)),
+            event_fields(date(_YEAR_WITHOUT_SEEDED_EVENTS, 5, 1)),
             {tag: event_translation(f"Event {event_id}") for tag in ["de", "en"]},
         )
     await db.commit()
 
     responses: Final = [
-        await api.get(f"event/{_SAME_DAY_EVENTS_YEAR}/{sequence_number}", params={"language": "en"})
+        await api.get(f"event/{_YEAR_WITHOUT_SEEDED_EVENTS}/{sequence_number}", params={"language": "en"})
         for sequence_number in [1, 2, 3]
     ]
 
@@ -202,7 +203,7 @@ async def test_unpublished_events_are_hidden_everywhere(
             db,
             EVENT,
             event_id,
-            event_fields(date(_SAME_DAY_EVENTS_YEAR, month, 1), publish_date=date_).model_copy(
+            event_fields(date(_YEAR_WITHOUT_SEEDED_EVENTS, month, 1), publish_date=date_).model_copy(
                 # The hidden event would win if the spotlight date were enough.
                 update={"frontpage_spotlight_date": datetime.now(UTC) - spotlight_age},
             ),
@@ -211,22 +212,105 @@ async def test_unpublished_events_are_hidden_everywhere(
     await db.commit()
 
     current: Final = (await api.get("event")).raise_for_status()
-    first: Final = (await api.get(f"event/{_SAME_DAY_EVENTS_YEAR}/1")).raise_for_status()
-    second: Final = await api.get(f"event/{_SAME_DAY_EVENTS_YEAR}/2")
-    latest: Final = (await api.get(f"event/{_SAME_DAY_EVENTS_YEAR}/latest")).raise_for_status()
+    first: Final = await api.get(f"event/{_YEAR_WITHOUT_SEEDED_EVENTS}/1")
+    second: Final = (await api.get(f"event/{_YEAR_WITHOUT_SEEDED_EVENTS}/2")).raise_for_status()
+    latest: Final = (await api.get(f"event/{_YEAR_WITHOUT_SEEDED_EVENTS}/latest")).raise_for_status()
     globals_: Final = GlobalsResponseV1.model_validate(
         (await api.get("globals", params={"language": "de"})).raise_for_status().json(),
     )
 
     assert EventResponseV1.model_validate(current.json()).id == public_id
-    # A hidden event doesn't count for the numbers of the public ones.
-    assert EventResponseV1.model_validate(first.json()).id == public_id
-    assert second.status_code == 404
+    # The hidden event has a number, too. Otherwise, the public one would get another number when both are public.
+    assert first.status_code == 404
+    assert EventResponseV1.model_validate(second.json()).id == public_id
     assert EventResponseV1.model_validate(latest.json()).id == public_id
     assert hidden_id not in {event.id for event in globals_.events}
     assert globals_.events[-1].id == public_id
     assert globals_.events[-1].title == f"Event {public_id} (de)"
-    assert (globals_.events[-1].year, globals_.events[-1].sequence_number) == (_SAME_DAY_EVENTS_YEAR, 1)
+    assert (globals_.events[-1].year, globals_.events[-1].sequence_number) == (_YEAR_WITHOUT_SEEDED_EVENTS, 2)
+
+
+async def _save_event(
+    db: AsyncSession,
+    event_id: int,
+    start_date: date,
+    *,
+    publish_date: datetime | None = _PUBLISHED,
+) -> None:
+    await insert_revision(
+        db,
+        EVENT,
+        event_id,
+        event_fields(start_date, publish_date=publish_date),
+        {tag: event_translation(f"Event {event_id}") for tag in ["de", "en"]},
+        # The whole test runs in one transaction, so the database would use the same time for all revisions.
+        created_at=datetime.now(UTC),
+    )
+    await db.commit()
+
+
+async def _fetch_event(api: httpx.AsyncClient, year: int, sequence_number: int | str) -> tuple[int, int, int] | None:
+    """The ID, the year and the number of the event that the route returns, or `None` if it finds no event."""
+    response: Final = await api.get(f"event/{year}/{sequence_number}")
+    if response.status_code == 404:
+        return None
+    event: Final = EventResponseV1.model_validate(response.raise_for_status().json())
+    return event.id, event.year, event.sequence_number
+
+
+@pytest.mark.asyncio
+async def test_event_numbers_stay_the_same_when_events_of_the_year_change(
+    api: httpx.AsyncClient,
+    db: AsyncSession,
+) -> None:
+    year: Final = _YEAR_WITHOUT_SEEDED_EVENTS
+    # The IDs are in another order than the numbers.
+    spring_id, autumn_id = [await add_identity(db, EVENT) for _ in range(2)]
+
+    await _save_event(db, autumn_id, date(year, 10, 1))
+    assert await _fetch_event(api, year, 1) == (autumn_id, year, 1)
+
+    # The event that is added later starts earlier.
+    await _save_event(db, spring_id, date(year, 4, 1))
+    assert await _fetch_event(api, year, 1) == (autumn_id, year, 1)
+    assert await _fetch_event(api, year, 2) == (spring_id, year, 2)
+    assert await _fetch_event(api, year, "latest") == (autumn_id, year, 1)
+
+    await _save_event(db, autumn_id, date(year, 10, 1), publish_date=None)
+    assert await _fetch_event(api, year, 1) is None
+    assert await _fetch_event(api, year, 2) == (spring_id, year, 2)
+
+    await _save_event(db, autumn_id, date(year, 3, 1))
+    assert await _fetch_event(api, year, 1) == (autumn_id, year, 1)
+    assert await _fetch_event(api, year, 2) == (spring_id, year, 2)
+    assert await _fetch_event(api, year, "latest") == (spring_id, year, 2)
+
+
+@pytest.mark.asyncio
+async def test_event_keeps_its_old_number_when_it_moves_to_another_year(
+    api: httpx.AsyncClient,
+    db: AsyncSession,
+) -> None:
+    year: Final = _YEAR_WITHOUT_SEEDED_EVENTS
+    new_id, next_year_id, other_id, moved_id = [await add_identity(db, EVENT) for _ in range(4)]
+    await _save_event(db, moved_id, date(year, 12, 1))
+    await _save_event(db, other_id, date(year, 6, 1))
+    await _save_event(db, next_year_id, date(year + 1, 6, 1))
+
+    await _save_event(db, moved_id, date(year + 1, 1, 15))
+    await _save_event(db, new_id, date(year, 7, 1))
+
+    # The old number leads to the event, and the response contains the new one.
+    assert await _fetch_event(api, year, 1) == (moved_id, year + 1, 2)
+    assert await _fetch_event(api, year + 1, 2) == (moved_id, year + 1, 2)
+    assert await _fetch_event(api, year + 1, 1) == (next_year_id, year + 1, 1)
+    assert await _fetch_event(api, year, 2) == (other_id, year, 2)
+    assert await _fetch_event(api, year, 3) == (new_id, year, 3)
+    assert await _fetch_event(api, year, "latest") == (new_id, year, 3)
+
+    await _save_event(db, moved_id, date(year, 12, 1))
+    assert await _fetch_event(api, year, 1) == (moved_id, year, 1)
+    assert await _fetch_event(api, year + 1, 2) == (moved_id, year, 1)
 
 
 @pytest.mark.asyncio

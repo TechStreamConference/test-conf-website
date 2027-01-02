@@ -35,8 +35,8 @@ def _event_summary_v1(event: PublicEvent, language_ranges: list[str]) -> EventSu
     language_tag: Final = select_content_language(language_ranges, event.translations).language_tag
     return EventSummaryV1(
         id=event.event_id,
-        year=event.year,
-        sequence_number=event.sequence_number,
+        year=event.number.year,
+        sequence_number=event.number.sequence_number,
         title=event.translations[language_tag].title,
         language_tag=language_tag,
         start_date=event.fields.start_date,

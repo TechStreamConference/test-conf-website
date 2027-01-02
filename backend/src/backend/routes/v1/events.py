@@ -54,8 +54,9 @@ async def get_current_event(
     "/event/{year}/{sequence_number}",
     summary="Get event by year and sequence number",
     description=(
-        "Retrieve a public event by its year and its number among the public events of that year. "
-        + "Events that are not published yet are not found."
+        "Retrieve a public event by its year and its number in that year. "
+        + "If the event was moved to another year, its old year and number still lead to it, and the response contains "
+        + "the new ones. Events that are not published yet are not found."
     ),
     status_code=status.HTTP_200_OK,
     responses={
@@ -168,8 +169,8 @@ async def _event_response_v1(
 
     return EventResponseV1(
         id=event.event_id,
-        year=event.year,
-        sequence_number=event.sequence_number,
+        year=event.number.year,
+        sequence_number=event.number.sequence_number,
         language_details=language_details_v1_from_selection(selection, event.language_names),
         title=translation.title,
         subtitle=translation.subtitle,

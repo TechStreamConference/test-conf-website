@@ -72,9 +72,16 @@ def _row(event: dict[str, object], translation: dict[str, object]) -> dict[str, 
     return {**event, **translation, "revision": 1, "language_name": f"Language ({translation['language_tag']})"}
 
 
-def _session_with_rows(rows: list[dict[str, object]]) -> AsyncMock:
+def _session_with_rows(rows: list[dict[str, object]], numbers: list[tuple[int, int, int]]) -> AsyncMock:
+    """A session that returns the rows of the translations first, and then the numbers of the events.
+
+    @param numbers: The ID, the year and the number in this year of each event.
+    """
     session: Final = AsyncMock()
-    session.execute.return_value = Mock(mappings=Mock(return_value=Mock(all=Mock(return_value=rows))))
+    session.execute.side_effect = [
+        Mock(mappings=Mock(return_value=Mock(all=Mock(return_value=rows)))),
+        Mock(tuples=Mock(return_value=Mock(all=Mock(return_value=numbers)))),
+    ]
     return session
 
 
@@ -85,10 +92,13 @@ async def test_current_event_returns_spotlighted_event_and_requested_translation
         date(2026, 9, 1),
         frontpage_spotlight_date=datetime(2026, 8, 1, tzinfo=UTC),
     )
-    session: Final = _session_with_rows([
-        _row(event, _translation(2, "de")),
-        _row(event, _translation(2, "en")),
-    ])
+    session: Final = _session_with_rows(
+        [
+            _row(event, _translation(2, "de")),
+            _row(event, _translation(2, "en")),
+        ],
+        [(2, 2026, 1)],
+    )
 
     result: Final = await get_current_event(session, ["en"], Response())
 
@@ -97,12 +107,12 @@ async def test_current_event_returns_spotlighted_event_and_requested_translation
     assert result.language_details.available_languages == [_language("de"), _language("en")]
     assert result.language_details.language_tag == "en"
     assert result.language_details.is_language_fallback is False
-    session.execute.assert_awaited_once()
+    assert session.execute.await_count == 2
 
 
 @pytest.mark.asyncio
 async def test_current_event_returns_not_found_when_no_event_is_applicable() -> None:
-    session: Final = _session_with_rows([])
+    session: Final = _session_with_rows([], [])
 
     with pytest.raises(HTTPException) as exc_info:
         _ = await get_current_event(session, ["de"], Response())
@@ -120,7 +130,10 @@ async def test_current_event_ignores_spotlight_dates_that_are_not_reached() -> N
         _event(3, date(2026, 5, 1), frontpage_spotlight_date=now + timedelta(days=1)),
         _event(4, date(2027, 5, 1)),
     ]
-    session: Final = _session_with_rows([_row(event, _translation(index, "de")) for index, event in enumerate(events)])
+    session: Final = _session_with_rows(
+        [_row(event, _translation(index, "de")) for index, event in enumerate(events)],
+        [(1, 2024, 1), (2, 2025, 1), (3, 2026, 1), (4, 2027, 1)],
+    )
 
     result: Final = await get_current_event(session, ["de"], Response())
 
@@ -132,11 +145,14 @@ async def test_current_event_ignores_spotlight_dates_that_are_not_reached() -> N
 async def test_event_returns_requested_numbered_event_and_translation() -> None:
     first_event: Final = _event(1, date(2024, 5, 1))
     second_event: Final = _event(2, date(2024, 9, 1))
-    session: Final = _session_with_rows([
-        _row(first_event, _translation(1, "de")),
-        _row(second_event, _translation(2, "de")),
-        _row(second_event, _translation(2, "en")),
-    ])
+    session: Final = _session_with_rows(
+        [
+            _row(first_event, _translation(1, "de")),
+            _row(second_event, _translation(2, "de")),
+            _row(second_event, _translation(2, "en")),
+        ],
+        [(1, 2024, 1), (2, 2024, 2)],
+    )
 
     result: Final = await get_event_by_year_and_sequence_number(
         session,
@@ -157,10 +173,13 @@ async def test_event_returns_requested_numbered_event_and_translation() -> None:
 async def test_event_returns_first_of_several_events_in_a_year() -> None:
     first_event: Final = _event(1, date(2024, 5, 1))
     second_event: Final = _event(2, date(2024, 9, 1))
-    session: Final = _session_with_rows([
-        _row(first_event, _translation(1, "en")),
-        _row(second_event, _translation(2, "en")),
-    ])
+    session: Final = _session_with_rows(
+        [
+            _row(first_event, _translation(1, "en")),
+            _row(second_event, _translation(2, "en")),
+        ],
+        [(1, 2024, 1), (2, 2024, 2)],
+    )
 
     result: Final = await get_event_by_year_and_sequence_number(
         session,
@@ -180,10 +199,13 @@ async def test_event_returns_first_of_several_events_in_a_year() -> None:
 @pytest.mark.asyncio
 async def test_event_latest_falls_back_to_english() -> None:
     event: Final = _event(1, date(2024, 5, 1))
-    session: Final = _session_with_rows([
-        _row(event, _translation(1, "de")),
-        _row(event, _translation(1, "en")),
-    ])
+    session: Final = _session_with_rows(
+        [
+            _row(event, _translation(1, "de")),
+            _row(event, _translation(1, "en")),
+        ],
+        [(1, 2024, 1)],
+    )
 
     result: Final = await get_event_by_year_and_sequence_number(
         session,
@@ -200,7 +222,7 @@ async def test_event_latest_falls_back_to_english() -> None:
 @pytest.mark.asyncio
 async def test_event_falls_back_to_first_available_translation() -> None:
     event: Final = _event(1, date(2024, 5, 1))
-    session: Final = _session_with_rows([_row(event, _translation(1, "de"))])
+    session: Final = _session_with_rows([_row(event, _translation(1, "de"))], [(1, 2024, 1)])
 
     result: Final = await get_event_by_year_and_sequence_number(
         session,
@@ -217,11 +239,14 @@ async def test_event_falls_back_to_first_available_translation() -> None:
 @pytest.mark.asyncio
 async def test_event_matches_regional_requests_and_does_not_depend_on_the_order_of_translations() -> None:
     event: Final = _event(1, date(2024, 5, 1))
-    session: Final = _session_with_rows([
-        _row(event, _translation(1, "es")),
-        _row(event, _translation(1, "en")),
-        _row(event, _translation(1, "de")),
-    ])
+    session: Final = _session_with_rows(
+        [
+            _row(event, _translation(1, "es")),
+            _row(event, _translation(1, "en")),
+            _row(event, _translation(1, "de")),
+        ],
+        [(1, 2024, 1)],
+    )
 
     result: Final = await get_event_by_year_and_sequence_number(
         session,
@@ -258,7 +283,7 @@ async def test_event_rejects_invalid_sequence_number() -> None:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("sequence_number", [1, "latest"])
 async def test_event_returns_not_found_when_no_event_exists(sequence_number: int | Literal["latest"]) -> None:
-    session: Final = _session_with_rows([])
+    session: Final = _session_with_rows([], [])
 
     with pytest.raises(HTTPException) as exc_info:
         _ = await get_event_by_year_and_sequence_number(
@@ -310,10 +335,13 @@ def test_event_routes_send_content_language_and_vary(
     varies_by_accept_language: bool,
 ) -> None:
     event: Final = _event(1, date(2024, 5, 1), frontpage_spotlight_date=datetime(2024, 4, 1, tzinfo=UTC))
-    session: Final = _session_with_rows([
-        _row(event, _translation(1, "de")),
-        _row(event, _translation(1, "en")),
-    ])
+    session: Final = _session_with_rows(
+        [
+            _row(event, _translation(1, "de")),
+            _row(event, _translation(1, "en")),
+        ],
+        [(1, 2024, 1)],
+    )
 
     async def override_session() -> AsyncGenerator[AsyncSession]:
         yield session

@@ -183,7 +183,7 @@ export type EventResponseV1 = {
     /**
      * Sequence Number
      *
-     * The number of the event among the public events of its year, from 1.
+     * The number of the event in its year. It never changes while the event stays in this year. The numbers can have gaps, and they don't follow the order of the start dates.
      */
     sequenceNumber: number;
     /**
@@ -279,7 +279,7 @@ export type EventSummaryV1 = {
     /**
      * Sequence Number
      *
-     * The number of the event among the public events of its year, from 1.
+     * The number of the event in its year. It never changes while the event stays in this year. The numbers can have gaps, and they don't follow the order of the start dates.
      */
     sequenceNumber: number;
     /**

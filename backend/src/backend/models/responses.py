@@ -87,7 +87,12 @@ class EventSummaryV1(ApiResponseModel):
 
     id: int
     year: int = Field(description="The year in which the event starts.")
-    sequence_number: int = Field(description="The number of the event among the public events of its year, from 1.")
+    sequence_number: int = Field(
+        description=(
+            "The number of the event in its year. It never changes while the event stays in this year. The numbers can "
+            + "have gaps, and they don't follow the order of the start dates."
+        ),
+    )
     title: str
     language_tag: ContentLanguageTag = Field(
         description="The language of the title. It can differ from the language of the other global values.",
@@ -384,7 +389,12 @@ class TalkNotFoundResponseV1(ApiResponseModel):
 class EventResponseV1(ApiResponseModel):
     id: int
     year: int = Field(description="The year in which the event starts.")
-    sequence_number: int = Field(description="The number of the event among the public events of its year, from 1.")
+    sequence_number: int = Field(
+        description=(
+            "The number of the event in its year. It never changes while the event stays in this year. The numbers can "
+            + "have gaps, and they don't follow the order of the start dates."
+        ),
+    )
     language_details: LanguageDetailsV1
     title: str
     subtitle: str

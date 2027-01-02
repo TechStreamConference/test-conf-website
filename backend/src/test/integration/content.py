@@ -78,9 +78,13 @@ async def insert_revision(
     identity: object,
     fields: BaseModel,
     translations: Mapping[str, BaseModel],
+    *,
+    created_at: datetime | None = None,
 ) -> None:
     """Inserts the next published revision in exactly the given languages, even if supported display languages are
     missing. The translations are inserted in the given order.
+
+    @param created_at: The time of the revision. Without it, all revisions of a transaction have the same time.
     """
     key: Final = {
         entity.identity_column.name: identity,
@@ -92,6 +96,7 @@ async def insert_revision(
             **fields.model_dump(),
             "state": RevisionState.PUBLISHED,
             "action": RevisionAction.EDITED,
+            **({} if created_at is None else {"created_at": created_at}),
         }),
     )
     for language_tag, translation in translations.items():

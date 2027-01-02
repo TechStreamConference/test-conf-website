@@ -150,6 +150,8 @@ For the current event, and for an event by year and number:
 - talks, with time, tags, speakers and recording
 - pause blocks
 
+The number of an event is not stored. It is calculated from the old versions of all events: the events of a year are numbered in the order in which they were first saved with a start date in this year. So a link to an event never leads to another event later, even if events are added, hidden or postponed. If an event moves to another year, it gets a new number there, and its old link still leads to it. Hidden events count, too, so the public numbers can have gaps.
+
 The existing route `/globals` also returns the list of all public events, because the footer needs it on every page.
 
 Also: the privacy policy, and files.

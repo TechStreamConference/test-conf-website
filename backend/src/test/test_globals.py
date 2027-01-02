@@ -7,6 +7,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi import Response
 
+from backend.events import EventNumber
 from backend.events import PublicEvent
 from backend.models.responses import ContentLanguageV1
 from backend.models.responses import GlobalsResponseV1
@@ -28,10 +29,11 @@ def _language(language_tag: str) -> ContentLanguageV1:
 
 def _session_with_translations(rows: list[tuple[GlobalKey, str, str, str]]) -> AsyncMock:
     session: Final = AsyncMock()
-    # The global values, and then the public events.
+    # The global values, then the public events, and then their numbers.
     session.execute.side_effect = [
         Mock(all=Mock(return_value=rows)),
         Mock(mappings=Mock(return_value=Mock(all=Mock(return_value=[])))),
+        Mock(tuples=Mock(return_value=Mock(all=Mock(return_value=[])))),
     ]
     return session
 
@@ -97,8 +99,8 @@ async def test_globals_returns_each_event_title_with_its_own_language(monkeypatc
     events: Final = [
         PublicEvent(
             event_id=index,
-            year=2027,
-            sequence_number=index,
+            number=EventNumber(2027, index),
+            all_numbers=frozenset({EventNumber(2027, index)}),
             fields=fields,
             translations={language_tag: event_translation(f"Title ({language_tag})") for language_tag in language_tags},
             language_names={},

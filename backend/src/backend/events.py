@@ -1,5 +1,6 @@
 """Finding events that the public may see."""
 
+from collections import defaultdict
 from collections.abc import Iterable
 from collections.abc import Mapping
 from collections.abc import Sequence
@@ -8,7 +9,6 @@ from typing import Any
 from typing import Final
 from typing import Literal
 from typing import NamedTuple
-from typing import Self
 from typing import final
 from uuid import UUID
 
@@ -32,7 +32,6 @@ from backend.revisions import ChildRow
 from backend.revisions import RevisionContent
 from backend.revisions import WrittenRevision
 from backend.revisions import add_revision
-from backend.translations import TranslatedEntity
 from backend.translations import fetch_translated
 from backend.utils import create_http_exception
 from backend.utils import utc_now
@@ -70,34 +69,26 @@ NUMBERED_EVENT_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 
 @final
+class EventNumber(NamedTuple):
+    """Identifies an event by a year and its number in this year. It never identifies another event later."""
+
+    year: int
+    sequence_number: int
+
+
+@final
 class PublicEvent(NamedTuple):
     """An event whose publish date is reached."""
 
     event_id: int
-    year: int
-    # Counts the public events of a year from 1, in the order of their start dates.
-    sequence_number: int
+    # The number for the year of the current start date.
+    number: EventNumber
+    # The current number, and the numbers from years in which the event was planned to start before.
+    all_numbers: frozenset[EventNumber]
     fields: EventFields
     # The translations and the names of their languages, by language tag.
     translations: dict[ContentLanguageTag, EventTranslationFields]
     language_names: dict[ContentLanguageTag, str]
-
-    @classmethod
-    def after(
-        cls,
-        previous: Self | None,
-        event: TranslatedEntity[EventFields, EventTranslationFields],
-    ) -> Self:
-        """The event that follows `previous` in the order of the start dates."""
-        year: Final = event.fields.start_date.year
-        return cls(
-            event_id=event.identity,
-            year=year,
-            sequence_number=(previous.sequence_number + 1 if previous is not None and previous.year == year else 1),
-            fields=event.fields,
-            translations=event.translations,
-            language_names=event.language_names,
-        )
 
 
 def public_event_ids() -> sa.Select[tuple[int]]:
@@ -112,20 +103,67 @@ def public_poster_ids() -> sa.Select[tuple[UUID | None]]:
     return sa.select(view.c.trailer_poster_id).where(view.c.event_id.in_(public_event_ids()))
 
 
+async def _fetch_event_numbers(session: AsyncSession) -> dict[int, frozenset[EventNumber]]:
+    """All numbers that each event ever had, by the ID of the event.
+
+    The events of a year are numbered from 1, in the order in which they were first saved with a start date in this
+    year. Revisions are never changed or deleted, so a number always belongs to the same event. Hidden events count,
+    too.
+    """
+    history: Final = EVENT.history_view
+    start_year: Final = sa.cast(sa.extract("year", history.c.start_date), sa.Integer)
+    first_saved: Final = (
+        sa
+        .select(
+            history.c.event_id,
+            start_year.label("year"),
+            sa.func.min(history.c.created_at).label("saved_at"),
+        )
+        .group_by(history.c.event_id, start_year)
+        .subquery("first_saved")
+    )
+    statement: Final = sa.select(
+        first_saved.c.event_id,
+        first_saved.c.year,
+        sa.func
+        .row_number()
+        .over(
+            partition_by=first_saved.c.year,
+            # Events that were added in the same transaction have the same time.
+            order_by=[first_saved.c.saved_at, first_saved.c.event_id],
+        )
+        .label("sequence_number"),
+    )
+    numbers: Final[defaultdict[int, set[EventNumber]]] = defaultdict(set)
+    for event_id, year, sequence_number in (await session.execute(statement)).tuples().all():
+        numbers[event_id].add(EventNumber(year, sequence_number))
+    return {event_id: frozenset(event_numbers) for event_id, event_numbers in numbers.items()}
+
+
 async def fetch_public_events(session: AsyncSession) -> list[PublicEvent]:
     """All public events, sorted by their start date."""
     view: Final = EVENT.child_views["translation"]
-    events: Final[list[PublicEvent]] = []
-    for event in await fetch_translated(
+    events: Final = await fetch_translated(
         session,
         EVENT,
         EventFields,
         EventTranslationFields,
         view.c.event_id.in_(public_event_ids()),
         order_by=[view.c.start_date],
-    ):
-        events.append(PublicEvent.after(events[-1] if events else None, event))
-    return events
+    )
+    # This has to be the second query. Then it also sees all revisions that the first one saw.
+    numbers: Final = await _fetch_event_numbers(session)
+    return [
+        PublicEvent(
+            event_id=event.identity,
+            number=next(number for number in numbers[event.identity] if number.year == event.fields.start_date.year),
+            all_numbers=numbers[event.identity],
+            fields=event.fields,
+            translations=event.translations,
+            language_names=event.language_names,
+        )
+        for event in events
+    ]
 
 
 def current_event(events: Sequence[PublicEvent], now: datetime) -> PublicEvent | None:
@@ -148,11 +186,12 @@ def numbered_event(
     year: int,
     sequence_number: int | Literal["latest"],
 ) -> PublicEvent | None:
-    """The event with the given number in a year, or the last event of this year."""
-    events_of_year: Final = [event for event in events if event.year == year]
+    """The event that has or had the given number in a year, or the last event that starts in this year."""
     if sequence_number == "latest":
+        events_of_year: Final = [event for event in events if event.number.year == year]
         return events_of_year[-1] if events_of_year else None
-    return next((event for event in events_of_year if event.sequence_number == sequence_number), None)
+    number: Final = EventNumber(year, sequence_number)
+    return next((event for event in events if number in event.all_numbers), None)
 
 
 async def require_current_event(session: AsyncSession) -> PublicEvent:
@@ -165,8 +204,8 @@ async def require_numbered_event(
     year: int,
     sequence_number: int | Literal["latest"],
 ) -> PublicEvent:
-    """The event with the given number in a year, or the last event of this year. Responds with 404 if there is none,
-    and with 400 if the number is not positive.
+    """The event that has or had the given number in a year, or the last event that starts in this year. Responds with
+    404 if there is none, and with 400 if the number is not positive.
     """
     if isinstance(sequence_number, int) and sequence_number <= 0:
         raise create_http_exception(status.HTTP_400_BAD_REQUEST, InvalidSequenceNumberResponseV1())

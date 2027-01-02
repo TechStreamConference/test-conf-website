@@ -93,7 +93,7 @@ export const getCurrentEventV1 = <ThrowOnError extends boolean = false>(options?
 /**
  * Get event by year and sequence number
  *
- * Retrieve a public event by its year and its number among the public events of that year. Events that are not published yet are not found.
+ * Retrieve a public event by its year and its number in that year. If the event was moved to another year, its old year and number still lead to it, and the response contains the new ones. Events that are not published yet are not found.
  */
 export const getEventByYearAndSequenceNumberV1 = <ThrowOnError extends boolean = false>(options: Options<GetEventByYearAndSequenceNumberV1Data, ThrowOnError>): RequestResult<GetEventByYearAndSequenceNumberV1Responses, GetEventByYearAndSequenceNumberV1Errors, ThrowOnError> => (options.client ?? client).get<GetEventByYearAndSequenceNumberV1Responses, GetEventByYearAndSequenceNumberV1Errors, ThrowOnError>({ url: '/v1/event/{year}/{sequence_number}', ...options });
 
