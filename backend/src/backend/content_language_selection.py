@@ -47,12 +47,8 @@ _MAX_ACCEPT_LANGUAGE_ENTRIES = 32
 _LANGUAGE_RANGE_PATTERN = re.compile(r"([A-Za-z]{2,3})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?")
 
 
-# OpenAPI description of the headers on a successful response with translated content.
-CONTENT_LANGUAGE_RESPONSE_HEADERS = {
-    "Content-Language": {
-        "description": "The language of the delivered content.",
-        "schema": {"type": "string"},
-    },
+# OpenAPI description of the headers on a successful response whose elements can have different languages.
+LANGUAGE_NEGOTIATION_RESPONSE_HEADERS = {
     "Vary": {
         "description": "Contains `Accept-Language` and `Cookie` if no `language` query parameter was given.",
         "schema": {"type": "string"},
@@ -64,6 +60,15 @@ CONTENT_LANGUAGE_RESPONSE_HEADERS = {
         ),
         "schema": {"type": "string"},
     },
+}
+
+# OpenAPI description of the headers on a successful response with translated content in one language.
+CONTENT_LANGUAGE_RESPONSE_HEADERS = {
+    "Content-Language": {
+        "description": "The language of the delivered content.",
+        "schema": {"type": "string"},
+    },
+    **LANGUAGE_NEGOTIATION_RESPONSE_HEADERS,
 }
 
 

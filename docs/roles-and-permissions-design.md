@@ -35,8 +35,8 @@ A `users` row is only an identifier. A user who can log in additionally has a ro
 | --- | --- |
 | Owner | The current administrators row of the user is active with level `owner`. |
 | Admin | The current administrators row of the user is active with level `admin` or `owner`. |
-| Speaker | The user is not blocked and has at least one current contributor entry of kind `speaker`, for any event. |
-| Team Member | The user is not blocked and has at least one current contributor entry of kind `team_member`, for any event. |
+| Speaker | The user is not banned and has at least one current contributor entry of kind `speaker`, for any event. |
+| Team Member | The user is not banned and has at least one current contributor entry of kind `team_member`, for any event. |
 
 A user who has logged in has no role, but may apply as a speaker while the call for papers of an event is open. Speaker and Team Member are global roles that give access to the matching dashboard. Event-specific actions need a current entry for that event.
 
@@ -62,7 +62,7 @@ administrator_revisions
 Rules:
 
 - Only owners manage administrators. An owner can promote any user with an account to admin or owner, and can demote admins and other owners.
-- A blocked user can't be promoted. An admin has to unblock them first (section 4).
+- A banned user can't be promoted. An admin has to end the ban first (section 4).
 - An owner can never demote or remove themselves. The transaction also checks, under the lock of section 7, that at least one active owner remains. Together, this guarantees that at least one owner always exists.
 
 ### Seeding the initial owners
@@ -73,16 +73,16 @@ Owners are created by the seeders. There is no "first user becomes owner" rule.
 - Only the seeder that runs needs its list. The backend does not read the lists, so they are read by the seeder code and are not part of the application `Settings`. A seeder fails with a clear error if its list is missing or empty.
 - The seeder creates the `users` and `accounts` rows. `email` and `username` stay `NOT NULL`, so the seeder writes placeholders that are unique per account, derived from the ZITADEL user ID: `<id>@placeholder.invalid` (`.invalid` is a reserved top-level domain that never resolves) and `pending-<id>`. The first login overwrites them.
 - The first revision of each seeded administrator has `created_by` NULL, because nobody granted it.
-- Seeders only add rows. They never demote or remove an owner or admin. They can be run again safely. A seeder fails with a clear error if it would promote a blocked user.
+- Seeders only add rows. They never demote or remove an owner or admin. They can be run again safely. A listed person whose rights were removed or reduced gets them back when the seeder runs again. In production, the seeder is meant to run only once. Nothing enforces this, so we empty the list after go-live. A seeder fails with a clear error if it would promote a banned user.
 
 ### Roles on every request
 
 Roles are derived from the database on every request:
 
 - Admin and owner come from the view `administrators`.
-- Speaker and team member come from the views of section 4 and the block state.
+- Speaker and team member come from the views of section 4 and the participation ban.
 
-`GET /v1/auth/me` returns the effective roles as flags in a nested object, e.g. `roles: {owner, admin, speaker, teamMember}`. The `admin` flag is also true for owners. Next to `roles`, it returns `participationBlocked`, so that the frontend can tell a blocked user apart from a user without a role. This is not a role, because it takes rights away. Routes are guarded by FastAPI dependencies for each role and for combinations of roles. For changes, the authoritative check happens inside the transaction (section 7).
+`GET /v1/auth/me` returns the effective roles as flags in a nested object, e.g. `roles: {owner, admin, speaker, teamMember}`. The `admin` flag is also true for owners. Next to `roles`, it returns `participationBanned`, so that the frontend can tell a banned user apart from a user without a role. This is not a role, because it takes rights away. Routes are guarded by FastAPI dependencies for each role and for combinations of roles. For changes, the authoritative check happens inside the transaction (section 7).
 
 ## 4. Event contributors
 
@@ -127,48 +127,51 @@ Three operations are kept apart:
 | Operation | Who | Effect |
 | --- | --- | --- |
 | Withdraw a pending change | The applicant | A new revision with the state `Draft` and the action `withdrawn`. A current entry stays as it is. |
-| Remove someone from an event | An admin | A new revision with the state `Removed`. The person loses that entry. They lose the role only if they have no other current entry of that kind. |
-| Block someone from participating | An admin | A new participation block revision (see below). It applies to all events and both kinds. |
+| Remove someone from an event | An admin | A new revision with the state `Removed`. The person loses that entry. They lose the role only if they have no other current entry of that kind. Another entry of the same person, such as the one as a team member, stays. The same transaction also removes the public date of the entry. If they are approved again later, an admin has to set a new one. |
+| Ban someone from participating | An admin | A new participation ban revision (see below). It applies to all events and both kinds. |
 
 The other changes:
 
 | Action | Effect |
 | --- | --- |
-| Apply as a speaker | The user creates the contributor if needed and adds a `Pending` revision. Only possible while the call for papers of that event is open, while the user is not blocked, and if there is neither a pending change nor a current entry. Needs an account. |
+| Apply as a speaker | The user creates the contributor if needed and adds a `Pending` revision. Only possible while the call for papers of that event is open, while the user is not banned, and if there is neither a pending change nor a current entry. Needs an account. |
 | Stub | An admin creates a `Pending` revision for any user, including a virtual user. This is the only way to create a team member entry. Admins are not bound to the call-for-papers window. |
-| Edit | The applicant adds a new `Pending` revision with the changed content. This also replaces an earlier pending revision. It is allowed outside the call-for-papers window. A blocked user can't edit. |
+| Edit | The applicant adds a new `Pending` revision with the changed content. This also replaces an earlier pending revision. It is allowed outside the call-for-papers window. A banned user can't edit. |
 | Approve | An admin adds an `Approved` revision that copies the pending one. Admins may approve their own entries. |
 | Reject | An admin adds a `Rejected` revision that copies the pending one. The applicant may apply again. |
-| Admin edit | An admin chooses for each change whether it is added as `Approved` or as `Pending`. |
-| Copy to another event | A speaker copies their current entry to another event. The new contributor gets an `Approved` revision 1 with `copied_from` set. Only possible while the call for papers of the target event is open, while the user is not blocked, and if the target has neither a pending change nor a current entry. Team members cannot do this. An admin does it for them. |
+| Admin edit | An admin changes a current entry. The change is added as `Approved`, so it is public immediately if the entry is public. |
+| Copy to another event | A speaker copies their current entry to another event. If nothing was changed, the new contributor gets an `Approved` revision 1 with `copied_from` set. If the speaker changed something, revision 1 is `Pending`, and an admin has to approve it. Only possible while the call for papers of the target event is open, while the user is not banned, and if the target has neither a pending change nor a current entry. Team members cannot do this. An admin does it for them. |
 
 A call for papers is open only if its start and end are set and the current time lies between them. A missing date counts as closed.
 
 There is no separate restore. An admin brings an entry back by adding a new `Approved` revision.
 
-### Participation blocks
+Imported profiles and talks may exist only in German. Before somebody edits, copies or restores one of them, it needs English texts, like all new content. A copied profile with added English texts counts as changed, so it needs approval.
 
-Participation blocks are the versioned entity `participation_block` with the workflow `AUTO_PUBLISH`. The identity is the user, so no identity table is generated.
+### Participation bans
+
+Participation bans are the versioned entity `participation_ban` with the workflow `AUTO_PUBLISH`. The identity is the user, so no identity table is generated.
 
 ```text
-participation_block_revisions
+participation_ban_revisions
   user_id     PK, FK -> users.id
   revision    PK
   note        NULL, internal text for admins
   state, action, created_at, created_by
 ```
 
-Blocking adds a `Published` revision, unblocking a `Removed` one. A user is blocked if they are in the default view `participation_blocks`. A blocked user can't apply, edit, copy an entry or submit talks, and the speaker and team member flags are false. `GET /v1/auth/me` returns the block state as `participationBlocked` (section 3). The public site hides a blocked user at all events, also at old ones. Their talks stay public, but without their name. The entries themselves don't change, so the user is visible again after unblocking. Admins can unblock a user at any time.
+Banning a user adds a `Published` revision, ending the ban a `Removed` one. A user is banned if they are in the default view `participation_bans`. A banned user can't apply, edit, copy an entry or submit talks, and the speaker and team member flags are false. `GET /v1/auth/me` returns whether the user is banned as `participationBanned` (section 3). The public site hides a banned user at all events, also at old ones. Their talks stay public, but without their name. The entries themselves don't change, so the user is visible again after the ban ends. Admins can end a ban at any time.
 
-Admins and owners can't be blocked. Otherwise, a blocked admin could simply unblock themselves. To block an admin, an owner has to demote them first. Together with the rule that a blocked user can't be promoted, nobody is ever blocked and an admin at the same time. Both checks happen under the `administrators` lock (section 7): blocking takes it shared, promoting takes it exclusively.
+Admins and owners can't be banned. Otherwise, a banned admin could simply end their own ban. To ban an admin, an owner has to demote them first. Together with the rule that a banned user can't be promoted, nobody is ever banned and an admin at the same time. Both checks happen under the `administrators` lock (section 7): banning takes it shared, promoting takes it exclusively.
 
 ### Talks
 
 Talks are the versioned entity `talk` with the workflow `REVIEW_AND_APPROVE`. A talk can have several speakers, so the speakers are stored in a child table of the talk revision.
 
-- Only speakers can submit talks. A talk needs a current speaker entry for its event, and the submitter must not be blocked.
+- Only speakers can submit talks. A talk needs a current speaker entry for its event, and the submitter must not be banned.
 - Speakers can only submit talks of the format `talk`. Panels are created and edited only by admins, who may add them directly as `Approved`.
-- A talk is not public before all its presenters are public. Removed and blocked presenters don't count, so removing or blocking someone does not hide their talks. The talks are shown without the name of this person. An admin unpublishes a talk explicitly with a `Removed` revision.
+- A talk is not public before all its presenters are public. Removed and banned presenters don't count, so removing or banning someone does not hide their talks. The talks are shown without the name of this person. A person counts as removed until an admin approves them again. A new application alone changes nothing. If a removed or banned person comes back and their public date is not reached or not set, their talks are hidden again until that date.
+- An admin cancels a talk explicitly with a `Removed` revision. The talk disappears from the public schedule immediately.
 
 ### Formats and speaker roles
 
@@ -222,22 +225,22 @@ The talks module has one function that turns a revision and its speaker rows int
 
 ### Public visibility
 
-A current entry is not automatically public. Each speaker has an own public date per event. Team members become public at `team_members_visible_from` of the event. Entries of blocked users are never public (section 4).
+A current entry is not automatically public. Each entry has its own public date. So somebody who is both a speaker and a team member at the same event has two dates. An entry is hidden without a date, before its date, and while the event itself is not public. Entries of banned users are never public (section 4).
 
 ## 5. Permissions
 
 | Action | Required |
 | --- | --- |
-| Apply as a speaker | Logged in, not blocked, call for papers open |
+| Apply as a speaker | Logged in, not banned, call for papers open |
 | Withdraw an own pending change | The applicant |
-| Edit an own entry (new revision) | The contributor, not blocked |
-| Copy an entry to another event | Speaker, not blocked |
-| Submit a talk | Speaker with a current entry for that event, not blocked |
-| Create stubs, approve, reject, remove from an event, unpublish talks, create and edit panels | Admin |
-| Block a user who is not an admin or owner, unblock a user | Admin |
+| Edit an own entry (new revision) | The contributor, not banned |
+| Copy an entry to another event | Speaker, not banned |
+| Submit a talk | Speaker with a current entry for that event, not banned |
+| Create stubs, approve, reject, remove from an event, cancel talks, create and edit panels | Admin |
+| Ban a user who is not an admin or owner, end a ban | Admin |
 | Create virtual users, labels and registration links | Admin |
-| Promote a user who is not blocked to admin, demote admins | Owner |
-| Promote a user who is not blocked to owner, demote another owner | Owner |
+| Promote a user who is not banned to admin, demote admins | Owner |
+| Promote a user who is not banned to owner, demote another owner | Owner |
 
 ## 6. Registration links
 
@@ -277,7 +280,7 @@ Every change that depends on a permission takes the lock that serializes changes
 | --- | --- | --- | --- |
 | Admin and owner rights | Transaction-scoped advisory lock named `administrators` | Every change of `administrator_revisions` | Every change that needs the admin or owner role |
 | One contributor | The row in `event_contributor_identities`, `FOR UPDATE` | Every new revision of that contributor | |
-| Block state of a user | The row in `users`, `FOR UPDATE` | Blocking and unblocking | Changes by that user as a participant (`FOR SHARE`) |
+| Participation ban of a user | The row in `users`, `FOR UPDATE` | Banning and ending a ban | Changes by that user as a participant (`FOR SHARE`) |
 
 Locks are always taken in this order: administrators, user, contributor. This avoids deadlocks.
 
@@ -286,4 +289,4 @@ A new contributor is created with `INSERT ... ON CONFLICT DO NOTHING` on `event_
 ## 8. Follow-up work
 
 - Epics: roles and permissions, and registration links.
-- Users are told about decisions that concern them, such as the approval or rejection of an entry, the removal from an event, a block, and the creation of a stub. This is planned in the notifications epic. Until it exists, nobody is notified.
+- Users are told about decisions that concern them, such as the approval or rejection of an entry, the removal from an event, a ban, and the creation of a stub. This is planned in the notifications epic. Until it exists, nobody is notified.

@@ -6,9 +6,17 @@ services:
     env_file:
       - ../.env
     environment:
+      # The value of the deploy script wins over the one in the `.env` file.
+      ENVIRONMENT: ${ENVIRONMENT}
       DATABASE_HOST: postgres
+      FILES_DIRECTORY: /var/lib/test-conf/files
+    volumes:
+      - files:/var/lib/test-conf/files
     healthcheck:
       test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')" ]
       timeout: 5s
       interval: 10s
       retries: 10
+
+volumes:
+  files:

@@ -13,14 +13,17 @@ from backend.locales import Bcp47Locale
 from backend.timezones import IanaTimezone
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
-_ROOT_ENV_FILE = _REPO_ROOT / ".env"
+ROOT_ENV_FILE = _REPO_ROOT / ".env"
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
+
+# The environments whose database may contain development data.
+DEVELOPMENT_DATA_ENVIRONMENTS = frozenset({"dev", "staging"})
 
 
 @final
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=_ROOT_ENV_FILE, extra="ignore")
+    model_config = SettingsConfigDict(env_file=ROOT_ENV_FILE, extra="ignore")
 
     environment: str = Field(min_length=1)
     frontend_root_uri: str = Field(min_length=1)
@@ -36,6 +39,9 @@ class Settings(BaseSettings):
     database_user: str = Field(min_length=1)
     database_password: SecretStr = Field(min_length=1)
     database_echo: bool
+
+    # Where uploaded files are stored. Has to survive a restart of the backend.
+    files_directory: Path = _REPO_ROOT / ".files"
 
     zitadel_issuer: str = Field(min_length=1)
     zitadel_client_id: str = Field(min_length=1)

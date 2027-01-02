@@ -1,0 +1,664 @@
+"""create the schema
+
+Revision ID: 45c341a210f7
+Revises:
+Create Date: 2026-12-26 15:27:25.221894
+
+"""
+
+from collections.abc import Sequence
+
+import sqlalchemy as sa
+import sqlmodel
+
+from alembic import op
+
+# revision identifiers, used by Alembic.
+revision: str = "45c341a210f7"
+down_revision: str | Sequence[str] | None = None
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
+
+# Reviewed snapshot of the permitted content languages with the name of each language in the language itself. The
+# languages are the primary language subtags of all locales with at least Basic coverage in CLDR 48.2.0, without `und`.
+# Reproduce them from the `cldr-core@48.2.0` npm package with:
+#
+#   jq -r '.effectiveCoverageLevels | to_entries[]
+#          | select(.value == "basic" or .value == "moderate" or .value == "modern")
+#          | .key | split("-")[0]' coverageLevels.json | sort -u | grep -vx und
+#
+# Reproduce the names from the `cldr-localenames-full@48.2.0` npm package with:
+#
+#   for tag in <content language tags>; do
+#     jq -r --arg tag "$tag" '"\($tag)\t\(.main[$tag].localeDisplayNames.languages[$tag])"' \
+#       "main/$tag/languages.json"
+#   done
+#
+# The snapshot doesn't follow CLDR automatically. Languages are added by later migrations and never removed just
+# because their CLDR coverage drops.
+CONTENT_LANGUAGE_NAMES = {
+    "af": "Afrikaans",
+    "ak": "Akan",
+    "am": "አማርኛ",
+    "ar": "العربية",
+    "as": "অসমীয়া",
+    "ast": "asturianu",
+    "az": "azərbaycan",
+    "ba": "башҡорт",
+    "bal": "بلۆچی",
+    "be": "беларуская",
+    "bg": "български",
+    "bgc": "हरियाणवी",
+    "bho": "भोजपुरी",
+    "blo": "anii kagɩja",
+    "bn": "বাংলা",
+    "br": "brezhoneg",
+    "brx": "बर’",
+    "bs": "bosanski",
+    "bua": "буряад",
+    "ca": "català",
+    "ceb": "Cebuano",
+    "chr": "ᏣᎳᎩ",
+    "cs": "čeština",
+    "csw": "ᓀᐦᐃᓇᐍᐏᐣ",
+    "cv": "чӑваш чӗлхи",
+    "cy": "Cymraeg",
+    "da": "dansk",
+    "de": "Deutsch",
+    "doi": "डोगरी",
+    "dsb": "dolnoserbšćina",
+    "ee": "eʋegbe",
+    "el": "Ελληνικά",
+    "en": "English",
+    "eo": "Esperanto",
+    "es": "español",
+    "et": "eesti",
+    "eu": "euskara",
+    "fa": "فارسی",
+    "ff": "Pulaar",
+    "fi": "suomi",
+    "fil": "Filipino",
+    "fo": "føroyskt",
+    "fr": "français",
+    "fy": "Frysk",
+    "ga": "Gaeilge",
+    "gaa": "Gã",
+    "gd": "Gàidhlig",
+    "gl": "galego",
+    "gu": "ગુજરાતી",
+    "ha": "Hausa",
+    "he": "עברית",
+    "hi": "हिन्दी",
+    "hr": "hrvatski",
+    "hsb": "hornjoserbšćina",
+    "ht": "Kreyòl Ayisyen",
+    "hu": "magyar",
+    "hy": "հայերեն",
+    "ia": "interlingua",
+    "id": "Indonesia",
+    "ie": "Interlingue",
+    "ig": "Igbo",
+    "ii": "ꆈꌠꉙ",
+    "is": "íslenska",
+    "it": "italiano",
+    "ja": "日本語",
+    "jv": "Jawa",
+    "ka": "ქართული",
+    "kea": "kabuverdianu",
+    "kgp": "kanhgág",
+    "kk": "қазақ тілі",
+    "km": "ខ្មែរ",
+    "kn": "ಕನ್ನಡ",
+    "ko": "한국어",
+    "kok": "कोंकणी",
+    "ks": "کٲشُر",
+    "ku": "kurdî (kurmancî)",
+    "kxv": "kuvi",
+    "ky": "кыргызча",
+    "lb": "Lëtzebuergesch",
+    "lij": "ligure",
+    "lmo": "Lombard",
+    "lo": "ລາວ",
+    "lt": "lietuvių",
+    "lv": "latviešu",
+    "mai": "मैथिली",
+    "mi": "Māori",
+    "mk": "македонски",
+    "ml": "മലയാളം",
+    "mn": "монгол",
+    "mni": "মৈতৈলোন্",
+    "mr": "मराठी",
+    "ms": "Melayu",
+    "mt": "Malti",
+    "my": "မြန်မာ",
+    "nb": "norsk bokmål",
+    "nds": "Neddersass’sch",
+    "ne": "नेपाली",
+    "nl": "Nederlands",
+    "nn": "norsk nynorsk",
+    "no": "norsk",
+    "nqo": "ߒߞߏ",
+    "nso": "Sesotho sa Leboa",
+    "oc": "occitan",
+    "om": "Oromoo",
+    "or": "ଓଡ଼ିଆ",
+    "pa": "ਪੰਜਾਬੀ",
+    "pcm": "Naijíriá Píjin",
+    "pl": "polski",
+    "pms": "piemontèis",
+    "ps": "پښتو",
+    "pt": "português",
+    "qu": "Runasimi",
+    "raj": "राजस्थानी",
+    "rm": "rumantsch",
+    "ro": "română",
+    "ru": "русский",
+    "rw": "Ikinyarwanda",
+    "sa": "संस्कृत भाषा",
+    "sah": "саха тыла",
+    "sat": "ᱥᱟᱱᱛᱟᱲᱤ",
+    "sc": "sardu",
+    "scn": "sicilianu",
+    "sd": "سنڌي",
+    "shn": "တႆး",
+    "si": "සිංහල",
+    "sk": "slovenčina",
+    "sl": "slovenščina",
+    "so": "Soomaali",
+    "sq": "shqip",
+    "sr": "српски",
+    "st": "Sesotho",
+    "su": "Basa Sunda",
+    "sv": "svenska",
+    "sw": "Kiswahili",
+    "syr": "ܣܘܪܝܝܐ",
+    "szl": "ślōnski",
+    "ta": "தமிழ்",
+    "te": "తెలుగు",
+    "tg": "тоҷикӣ",
+    "th": "ไทย",
+    "ti": "ትግርኛ",
+    "tk": "türkmen dili",
+    "tn": "Setswana",
+    "to": "lea fakatonga",
+    "tr": "Türkçe",
+    "tt": "татар",
+    "tyv": "Тыва",
+    "ug": "ئۇيغۇرچە",
+    "uk": "українська",
+    "ur": "اردو",
+    "uz": "o‘zbek",
+    "vec": "veneto",
+    "vi": "Tiếng Việt",
+    "vmw": "emakhuwa",
+    "wo": "Wolof",
+    "xh": "IsiXhosa",
+    "xnr": "कांगड़ी",
+    "yo": "Èdè Yorùbá",
+    "yrl": "nheẽgatu",
+    "yue": "粵語",
+    "za": "Vahcuengh",
+    "zh": "中文",
+    "zu": "isiZulu",
+}
+
+
+def upgrade() -> None:
+    """Upgrade schema."""
+    # ### commands auto generated by Alembic - please adjust! ###
+    op.execute("""CREATE FUNCTION "reject_append_only_changes"() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+        IF current_setting('app.allow_revision_changes', true) = 'on' THEN
+            RETURN CASE TG_OP WHEN 'DELETE' THEN OLD ELSE NEW END;
+        END IF;
+        RAISE EXCEPTION 'Rows of % are append-only', TG_TABLE_NAME;
+    END
+    $$;""")
+    content_languages = op.create_table(
+        "content_languages",
+        sa.Column("tag", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("name", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.CheckConstraint("name <> ''", name="ck_content_languages_name_not_empty"),
+        sa.CheckConstraint("tag ~ '^[a-z]{2,3}$'", name="ck_content_languages_tag_format"),
+        sa.PrimaryKeyConstraint("tag"),
+    )
+    op.bulk_insert(
+        content_languages,
+        [{"tag": tag, "name": name} for tag, name in CONTENT_LANGUAGE_NAMES.items()],
+    )
+    op.create_table("event_identities", sa.Column("id", sa.Integer(), nullable=False), sa.PrimaryKeyConstraint("id"))
+    op.create_table(
+        "oidc_login_transactions",
+        sa.Column("state_hash", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("browser_secret_hash", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("nonce", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("pkce_code_verifier", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("return_to", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("created_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
+        sa.Column("expires_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
+        sa.PrimaryKeyConstraint("state_hash"),
+    )
+    op.create_table(
+        "users",
+        sa.Column("id", sa.Integer(), nullable=False),
+        sa.Column("created_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
+        sa.PrimaryKeyConstraint("id"),
+    )
+    op.create_table(
+        "accounts",
+        sa.Column("user_id", sa.Integer(), nullable=False),
+        sa.Column("zitadel_user_id", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("email", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("username", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("created_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["user_id"],
+            ["users.id"],
+        ),
+        sa.PrimaryKeyConstraint("user_id"),
+        sa.UniqueConstraint("zitadel_user_id"),
+    )
+    op.create_table(
+        "event_revisions",
+        sa.Column("event_id", sa.Integer(), nullable=False),
+        sa.Column("revision", sa.Integer(), nullable=False),
+        sa.Column("start_date", sa.Date(), nullable=False),
+        sa.Column("end_date", sa.Date(), nullable=False),
+        sa.Column("discord_url", sa.Text(), nullable=True),
+        sa.Column("twitch_url", sa.Text(), nullable=True),
+        sa.Column("youtube_channel_url", sa.Text(), nullable=True),
+        sa.Column("publish_date", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("call_for_papers_start", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("call_for_papers_end", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("frontpage_spotlight_date", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("speakers_visible_from", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("sponsors_visible_from", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("media_partners_visible_from", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("team_members_visible_from", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("schedule_visible_from", sa.DateTime(timezone=True), nullable=True),
+        sa.Column(
+            "state",
+            sa.Enum(
+                "draft",
+                "pending",
+                "approved",
+                "rejected",
+                "published",
+                "removed",
+                name="revisionstate",
+                native_enum=False,
+            ),
+            nullable=False,
+        ),
+        sa.Column(
+            "action",
+            sa.Enum(
+                "created",
+                "edited",
+                "submitted",
+                "approved",
+                "rejected",
+                "published",
+                "withdrawn",
+                "removed",
+                "restored",
+                name="revisionaction",
+                native_enum=False,
+            ),
+            nullable=False,
+        ),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column("created_by", sa.Integer(), nullable=True),
+        sa.CheckConstraint(
+            "action IN ('created', 'edited', 'submitted', 'approved', 'rejected', 'published', 'withdrawn', 'removed', 'restored')",
+            name="ck_event_revisions_action",
+        ),
+        sa.CheckConstraint("state IN ('published', 'removed')", name="ck_event_revisions_state"),
+        sa.CheckConstraint("revision >= 1", name="ck_event_revisions_revision"),
+        sa.ForeignKeyConstraint(["created_by"], ["users.id"], ondelete="RESTRICT"),
+        sa.ForeignKeyConstraint(["event_id"], ["event_identities.id"], ondelete="RESTRICT"),
+        sa.PrimaryKeyConstraint("event_id", "revision", name="pk_event_revisions"),
+        info={"is_revision_table": True},
+    )
+    op.create_table(
+        "global_value_revisions",
+        sa.Column("key", sa.Enum("footer_text", name="globalkey", native_enum=False), nullable=False),
+        sa.Column("revision", sa.Integer(), nullable=False),
+        sa.Column(
+            "state",
+            sa.Enum(
+                "draft",
+                "pending",
+                "approved",
+                "rejected",
+                "published",
+                "removed",
+                name="revisionstate",
+                native_enum=False,
+            ),
+            nullable=False,
+        ),
+        sa.Column(
+            "action",
+            sa.Enum(
+                "created",
+                "edited",
+                "submitted",
+                "approved",
+                "rejected",
+                "published",
+                "withdrawn",
+                "removed",
+                "restored",
+                name="revisionaction",
+                native_enum=False,
+            ),
+            nullable=False,
+        ),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column("created_by", sa.Integer(), nullable=True),
+        sa.CheckConstraint(
+            "action IN ('created', 'edited', 'submitted', 'approved', 'rejected', 'published', 'withdrawn', 'removed', 'restored')",
+            name="ck_global_value_revisions_action",
+        ),
+        sa.CheckConstraint("key IN ('footer_text')", name="ck_global_value_revisions_key"),
+        sa.CheckConstraint("state IN ('published', 'removed')", name="ck_global_value_revisions_state"),
+        sa.CheckConstraint("revision >= 1", name="ck_global_value_revisions_revision"),
+        sa.ForeignKeyConstraint(["created_by"], ["users.id"], ondelete="RESTRICT"),
+        sa.PrimaryKeyConstraint("key", "revision", name="pk_global_value_revisions"),
+        info={"is_revision_table": True},
+    )
+    op.create_table(
+        "sessions",
+        sa.Column("id", sa.Integer(), nullable=False),
+        sa.Column("user_id", sa.Integer(), nullable=False),
+        sa.Column("token_hash", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("zitadel_session_id", sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+        sa.Column("created_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
+        sa.Column("last_seen_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
+        sa.Column("expires_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
+        sa.Column("absolute_expires_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
+        sa.Column("revoked_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=True),
+        sa.ForeignKeyConstraint(
+            ["user_id"],
+            ["users.id"],
+        ),
+        sa.PrimaryKeyConstraint("id"),
+        sa.UniqueConstraint("token_hash"),
+    )
+    op.create_table(
+        "static_page_revisions",
+        sa.Column("kind", sa.Enum("imprint", name="staticpagekind", native_enum=False), nullable=False),
+        sa.Column("revision", sa.Integer(), nullable=False),
+        sa.Column(
+            "state",
+            sa.Enum(
+                "draft",
+                "pending",
+                "approved",
+                "rejected",
+                "published",
+                "removed",
+                name="revisionstate",
+                native_enum=False,
+            ),
+            nullable=False,
+        ),
+        sa.Column(
+            "action",
+            sa.Enum(
+                "created",
+                "edited",
+                "submitted",
+                "approved",
+                "rejected",
+                "published",
+                "withdrawn",
+                "removed",
+                "restored",
+                name="revisionaction",
+                native_enum=False,
+            ),
+            nullable=False,
+        ),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column("created_by", sa.Integer(), nullable=True),
+        sa.CheckConstraint(
+            "action IN ('created', 'edited', 'submitted', 'approved', 'rejected', 'published', 'withdrawn', 'removed', 'restored')",
+            name="ck_static_page_revisions_action",
+        ),
+        sa.CheckConstraint("kind IN ('imprint')", name="ck_static_page_revisions_kind"),
+        sa.CheckConstraint("state IN ('published', 'removed')", name="ck_static_page_revisions_state"),
+        sa.CheckConstraint("revision >= 1", name="ck_static_page_revisions_revision"),
+        sa.ForeignKeyConstraint(["created_by"], ["users.id"], ondelete="RESTRICT"),
+        sa.PrimaryKeyConstraint("kind", "revision", name="pk_static_page_revisions"),
+        info={"is_revision_table": True},
+    )
+    op.create_table(
+        "user_display_language_preferences",
+        sa.Column("user_id", sa.Integer(), nullable=False),
+        sa.Column("language_tag", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.ForeignKeyConstraint(["language_tag"], ["content_languages.tag"], ondelete="RESTRICT"),
+        sa.ForeignKeyConstraint(
+            ["user_id"],
+            ["users.id"],
+        ),
+        sa.PrimaryKeyConstraint("user_id"),
+    )
+    op.create_table(
+        "user_preferences",
+        sa.Column("user_id", sa.Integer(), nullable=False),
+        sa.Column("timezone", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("locale", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["user_id"],
+            ["users.id"],
+        ),
+        sa.PrimaryKeyConstraint("user_id"),
+    )
+    op.create_table(
+        "event_translation_revisions",
+        sa.Column("event_id", sa.Integer(), nullable=False),
+        sa.Column("revision", sa.Integer(), nullable=False),
+        sa.Column("language_tag", sa.String(), nullable=False),
+        sa.Column("title", sa.Text(), nullable=False),
+        sa.Column("subtitle", sa.Text(), nullable=False),
+        sa.Column("presskit_url", sa.Text(), nullable=True),
+        sa.Column("trailer_url", sa.Text(), nullable=True),
+        sa.Column("trailer_poster_url", sa.Text(), nullable=True),
+        sa.Column("trailer_subtitles_url", sa.Text(), nullable=True),
+        sa.Column("description_headline", sa.Text(), nullable=False),
+        sa.Column("description", sa.Text(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["event_id", "revision"],
+            ["event_revisions.event_id", "event_revisions.revision"],
+            name="fk_event_translation_revisions_revision",
+            ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(["language_tag"], ["content_languages.tag"], ondelete="RESTRICT"),
+        sa.PrimaryKeyConstraint("event_id", "revision", "language_tag", name="pk_event_translation_revisions"),
+        info={"is_revision_table": True},
+    )
+    op.create_table(
+        "global_value_translation_revisions",
+        sa.Column("key", sa.Enum("footer_text", name="globalkey", native_enum=False), nullable=False),
+        sa.Column("revision", sa.Integer(), nullable=False),
+        sa.Column("language_tag", sa.String(), nullable=False),
+        sa.Column("value", sa.Text(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["key", "revision"],
+            ["global_value_revisions.key", "global_value_revisions.revision"],
+            name="fk_global_value_translation_revisions_revision",
+            ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(["language_tag"], ["content_languages.tag"], ondelete="RESTRICT"),
+        sa.PrimaryKeyConstraint("key", "revision", "language_tag", name="pk_global_value_translation_revisions"),
+        info={"is_revision_table": True},
+    )
+    op.create_table(
+        "regional_settings_suggestions",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("session_id", sa.Integer(), nullable=False),
+        sa.Column("timezone", sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+        sa.Column("locale", sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+        sa.Column("created_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
+        sa.CheckConstraint(
+            "timezone IS NOT NULL OR locale IS NOT NULL", name="ck_regional_settings_suggestions_non_empty"
+        ),
+        sa.ForeignKeyConstraint(["session_id"], ["sessions.id"], ondelete="CASCADE"),
+        sa.PrimaryKeyConstraint("id"),
+        sa.UniqueConstraint("session_id"),
+    )
+    op.create_table(
+        "reported_regional_settings",
+        sa.Column("session_id", sa.Integer(), nullable=False),
+        sa.Column("timezone", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("locale", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("reported_at", sqlmodel.sql.sqltypes.UTCDateTime(), nullable=False),
+        sa.ForeignKeyConstraint(["session_id"], ["sessions.id"], ondelete="CASCADE"),
+        sa.PrimaryKeyConstraint("session_id"),
+    )
+    op.create_table(
+        "static_page_translation_revisions",
+        sa.Column("kind", sa.Enum("imprint", name="staticpagekind", native_enum=False), nullable=False),
+        sa.Column("revision", sa.Integer(), nullable=False),
+        sa.Column("language_tag", sa.String(), nullable=False),
+        sa.Column("content", sa.Text(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["kind", "revision"],
+            ["static_page_revisions.kind", "static_page_revisions.revision"],
+            name="fk_static_page_translation_revisions_revision",
+            ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(["language_tag"], ["content_languages.tag"], ondelete="RESTRICT"),
+        sa.PrimaryKeyConstraint("kind", "revision", "language_tag", name="pk_static_page_translation_revisions"),
+        info={"is_revision_table": True},
+    )
+    op.execute(
+        """CREATE TRIGGER "global_value_revisions_append_only" BEFORE UPDATE OR DELETE ON "global_value_revisions" FOR EACH ROW EXECUTE PROCEDURE "reject_append_only_changes"();"""
+    )
+    op.execute(
+        """CREATE TRIGGER "global_value_revisions_append_only_truncate" BEFORE TRUNCATE ON "global_value_revisions" FOR EACH STATEMENT EXECUTE PROCEDURE "reject_append_only_changes"();"""
+    )
+    op.execute(
+        """CREATE TRIGGER "global_value_translation_revisions_append_only" BEFORE UPDATE OR DELETE ON "global_value_translation_revisions" FOR EACH ROW EXECUTE PROCEDURE "reject_append_only_changes"();"""
+    )
+    op.execute(
+        """CREATE TRIGGER "global_value_translation_revisions_append_only_truncate" BEFORE TRUNCATE ON "global_value_translation_revisions" FOR EACH STATEMENT EXECUTE PROCEDURE "reject_append_only_changes"();"""
+    )
+    op.execute(
+        """CREATE TRIGGER "static_page_revisions_append_only" BEFORE UPDATE OR DELETE ON "static_page_revisions" FOR EACH ROW EXECUTE PROCEDURE "reject_append_only_changes"();"""
+    )
+    op.execute(
+        """CREATE TRIGGER "static_page_revisions_append_only_truncate" BEFORE TRUNCATE ON "static_page_revisions" FOR EACH STATEMENT EXECUTE PROCEDURE "reject_append_only_changes"();"""
+    )
+    op.execute(
+        """CREATE TRIGGER "static_page_translation_revisions_append_only" BEFORE UPDATE OR DELETE ON "static_page_translation_revisions" FOR EACH ROW EXECUTE PROCEDURE "reject_append_only_changes"();"""
+    )
+    op.execute(
+        """CREATE TRIGGER "static_page_translation_revisions_append_only_truncate" BEFORE TRUNCATE ON "static_page_translation_revisions" FOR EACH STATEMENT EXECUTE PROCEDURE "reject_append_only_changes"();"""
+    )
+    op.execute(
+        """CREATE TRIGGER "event_revisions_append_only" BEFORE UPDATE OR DELETE ON "event_revisions" FOR EACH ROW EXECUTE PROCEDURE "reject_append_only_changes"();"""
+    )
+    op.execute(
+        """CREATE TRIGGER "event_revisions_append_only_truncate" BEFORE TRUNCATE ON "event_revisions" FOR EACH STATEMENT EXECUTE PROCEDURE "reject_append_only_changes"();"""
+    )
+    op.execute(
+        """CREATE TRIGGER "event_translation_revisions_append_only" BEFORE UPDATE OR DELETE ON "event_translation_revisions" FOR EACH ROW EXECUTE PROCEDURE "reject_append_only_changes"();"""
+    )
+    op.execute(
+        """CREATE TRIGGER "event_translation_revisions_append_only_truncate" BEFORE TRUNCATE ON "event_translation_revisions" FOR EACH STATEMENT EXECUTE PROCEDURE "reject_append_only_changes"();"""
+    )
+    op.execute("""CREATE VIEW global_values AS SELECT latest.key, latest.revision, latest.state, latest.action, latest.created_at, latest.created_by
+    FROM (SELECT DISTINCT ON (global_value_revisions.key) global_value_revisions.key AS key, global_value_revisions.revision AS revision, global_value_revisions.state AS state, global_value_revisions.action AS action, global_value_revisions.created_at AS created_at, global_value_revisions.created_by AS created_by
+    FROM global_value_revisions
+    WHERE global_value_revisions.state IN ('published', 'removed') ORDER BY global_value_revisions.key, global_value_revisions.revision DESC) AS latest
+    WHERE latest.state IN ('published');""")
+    op.execute("""CREATE VIEW global_value_history AS SELECT global_value_revisions.key, global_value_revisions.revision, global_value_revisions.state, global_value_revisions.action, global_value_revisions.created_at, global_value_revisions.created_by
+    FROM global_value_revisions;""")
+    op.execute("""CREATE VIEW global_value_translations AS SELECT global_value_translation_revisions.key, global_value_translation_revisions.revision, global_value_translation_revisions.language_tag, global_value_translation_revisions.value, current_revisions.state, current_revisions.action, current_revisions.created_at, current_revisions.created_by
+    FROM global_value_translation_revisions JOIN (SELECT latest.key AS key, latest.revision AS revision, latest.state AS state, latest.action AS action, latest.created_at AS created_at, latest.created_by AS created_by
+    FROM (SELECT DISTINCT ON (global_value_revisions.key) global_value_revisions.key AS key, global_value_revisions.revision AS revision, global_value_revisions.state AS state, global_value_revisions.action AS action, global_value_revisions.created_at AS created_at, global_value_revisions.created_by AS created_by
+    FROM global_value_revisions
+    WHERE global_value_revisions.state IN ('published', 'removed') ORDER BY global_value_revisions.key, global_value_revisions.revision DESC) AS latest
+    WHERE latest.state IN ('published')) AS current_revisions ON global_value_translation_revisions.key = current_revisions.key AND global_value_translation_revisions.revision = current_revisions.revision;""")
+    op.execute("""CREATE VIEW static_pages AS SELECT latest.kind, latest.revision, latest.state, latest.action, latest.created_at, latest.created_by
+    FROM (SELECT DISTINCT ON (static_page_revisions.kind) static_page_revisions.kind AS kind, static_page_revisions.revision AS revision, static_page_revisions.state AS state, static_page_revisions.action AS action, static_page_revisions.created_at AS created_at, static_page_revisions.created_by AS created_by
+    FROM static_page_revisions
+    WHERE static_page_revisions.state IN ('published', 'removed') ORDER BY static_page_revisions.kind, static_page_revisions.revision DESC) AS latest
+    WHERE latest.state IN ('published');""")
+    op.execute("""CREATE VIEW static_page_history AS SELECT static_page_revisions.kind, static_page_revisions.revision, static_page_revisions.state, static_page_revisions.action, static_page_revisions.created_at, static_page_revisions.created_by
+    FROM static_page_revisions;""")
+    op.execute("""CREATE VIEW static_page_translations AS SELECT static_page_translation_revisions.kind, static_page_translation_revisions.revision, static_page_translation_revisions.language_tag, static_page_translation_revisions.content, current_revisions.state, current_revisions.action, current_revisions.created_at, current_revisions.created_by
+    FROM static_page_translation_revisions JOIN (SELECT latest.kind AS kind, latest.revision AS revision, latest.state AS state, latest.action AS action, latest.created_at AS created_at, latest.created_by AS created_by
+    FROM (SELECT DISTINCT ON (static_page_revisions.kind) static_page_revisions.kind AS kind, static_page_revisions.revision AS revision, static_page_revisions.state AS state, static_page_revisions.action AS action, static_page_revisions.created_at AS created_at, static_page_revisions.created_by AS created_by
+    FROM static_page_revisions
+    WHERE static_page_revisions.state IN ('published', 'removed') ORDER BY static_page_revisions.kind, static_page_revisions.revision DESC) AS latest
+    WHERE latest.state IN ('published')) AS current_revisions ON static_page_translation_revisions.kind = current_revisions.kind AND static_page_translation_revisions.revision = current_revisions.revision;""")
+    op.execute("""CREATE VIEW events AS SELECT latest.event_id, latest.revision, latest.start_date, latest.end_date, latest.discord_url, latest.twitch_url, latest.youtube_channel_url, latest.publish_date, latest.call_for_papers_start, latest.call_for_papers_end, latest.frontpage_spotlight_date, latest.speakers_visible_from, latest.sponsors_visible_from, latest.media_partners_visible_from, latest.team_members_visible_from, latest.schedule_visible_from, latest.state, latest.action, latest.created_at, latest.created_by
+    FROM (SELECT DISTINCT ON (event_revisions.event_id) event_revisions.event_id AS event_id, event_revisions.revision AS revision, event_revisions.start_date AS start_date, event_revisions.end_date AS end_date, event_revisions.discord_url AS discord_url, event_revisions.twitch_url AS twitch_url, event_revisions.youtube_channel_url AS youtube_channel_url, event_revisions.publish_date AS publish_date, event_revisions.call_for_papers_start AS call_for_papers_start, event_revisions.call_for_papers_end AS call_for_papers_end, event_revisions.frontpage_spotlight_date AS frontpage_spotlight_date, event_revisions.speakers_visible_from AS speakers_visible_from, event_revisions.sponsors_visible_from AS sponsors_visible_from, event_revisions.media_partners_visible_from AS media_partners_visible_from, event_revisions.team_members_visible_from AS team_members_visible_from, event_revisions.schedule_visible_from AS schedule_visible_from, event_revisions.state AS state, event_revisions.action AS action, event_revisions.created_at AS created_at, event_revisions.created_by AS created_by
+    FROM event_revisions
+    WHERE event_revisions.state IN ('published', 'removed') ORDER BY event_revisions.event_id, event_revisions.revision DESC) AS latest
+    WHERE latest.state IN ('published');""")
+    op.execute("""CREATE VIEW event_history AS SELECT event_revisions.event_id, event_revisions.revision, event_revisions.start_date, event_revisions.end_date, event_revisions.discord_url, event_revisions.twitch_url, event_revisions.youtube_channel_url, event_revisions.publish_date, event_revisions.call_for_papers_start, event_revisions.call_for_papers_end, event_revisions.frontpage_spotlight_date, event_revisions.speakers_visible_from, event_revisions.sponsors_visible_from, event_revisions.media_partners_visible_from, event_revisions.team_members_visible_from, event_revisions.schedule_visible_from, event_revisions.state, event_revisions.action, event_revisions.created_at, event_revisions.created_by
+    FROM event_revisions;""")
+    op.execute("""CREATE VIEW event_translations AS SELECT event_translation_revisions.event_id, event_translation_revisions.revision, event_translation_revisions.language_tag, event_translation_revisions.title, event_translation_revisions.subtitle, event_translation_revisions.presskit_url, event_translation_revisions.trailer_url, event_translation_revisions.trailer_poster_url, event_translation_revisions.trailer_subtitles_url, event_translation_revisions.description_headline, event_translation_revisions.description, current_revisions.start_date, current_revisions.end_date, current_revisions.discord_url, current_revisions.twitch_url, current_revisions.youtube_channel_url, current_revisions.publish_date, current_revisions.call_for_papers_start, current_revisions.call_for_papers_end, current_revisions.frontpage_spotlight_date, current_revisions.speakers_visible_from, current_revisions.sponsors_visible_from, current_revisions.media_partners_visible_from, current_revisions.team_members_visible_from, current_revisions.schedule_visible_from, current_revisions.state, current_revisions.action, current_revisions.created_at, current_revisions.created_by
+    FROM event_translation_revisions JOIN (SELECT latest.event_id AS event_id, latest.revision AS revision, latest.start_date AS start_date, latest.end_date AS end_date, latest.discord_url AS discord_url, latest.twitch_url AS twitch_url, latest.youtube_channel_url AS youtube_channel_url, latest.publish_date AS publish_date, latest.call_for_papers_start AS call_for_papers_start, latest.call_for_papers_end AS call_for_papers_end, latest.frontpage_spotlight_date AS frontpage_spotlight_date, latest.speakers_visible_from AS speakers_visible_from, latest.sponsors_visible_from AS sponsors_visible_from, latest.media_partners_visible_from AS media_partners_visible_from, latest.team_members_visible_from AS team_members_visible_from, latest.schedule_visible_from AS schedule_visible_from, latest.state AS state, latest.action AS action, latest.created_at AS created_at, latest.created_by AS created_by
+    FROM (SELECT DISTINCT ON (event_revisions.event_id) event_revisions.event_id AS event_id, event_revisions.revision AS revision, event_revisions.start_date AS start_date, event_revisions.end_date AS end_date, event_revisions.discord_url AS discord_url, event_revisions.twitch_url AS twitch_url, event_revisions.youtube_channel_url AS youtube_channel_url, event_revisions.publish_date AS publish_date, event_revisions.call_for_papers_start AS call_for_papers_start, event_revisions.call_for_papers_end AS call_for_papers_end, event_revisions.frontpage_spotlight_date AS frontpage_spotlight_date, event_revisions.speakers_visible_from AS speakers_visible_from, event_revisions.sponsors_visible_from AS sponsors_visible_from, event_revisions.media_partners_visible_from AS media_partners_visible_from, event_revisions.team_members_visible_from AS team_members_visible_from, event_revisions.schedule_visible_from AS schedule_visible_from, event_revisions.state AS state, event_revisions.action AS action, event_revisions.created_at AS created_at, event_revisions.created_by AS created_by
+    FROM event_revisions
+    WHERE event_revisions.state IN ('published', 'removed') ORDER BY event_revisions.event_id, event_revisions.revision DESC) AS latest
+    WHERE latest.state IN ('published')) AS current_revisions ON event_translation_revisions.event_id = current_revisions.event_id AND event_translation_revisions.revision = current_revisions.revision;""")
+    # ### end Alembic commands ###
+
+
+def downgrade() -> None:
+    """Downgrade schema."""
+    # ### commands auto generated by Alembic - please adjust! ###
+    op.execute("""DROP VIEW event_translations""")
+    op.execute("""DROP VIEW event_history""")
+    op.execute("""DROP VIEW events""")
+    op.execute("""DROP VIEW static_page_translations""")
+    op.execute("""DROP VIEW static_page_history""")
+    op.execute("""DROP VIEW static_pages""")
+    op.execute("""DROP VIEW global_value_translations""")
+    op.execute("""DROP VIEW global_value_history""")
+    op.execute("""DROP VIEW global_values""")
+    op.execute("""DROP TRIGGER "event_translation_revisions_append_only_truncate" ON "event_translation_revisions";""")
+    op.execute("""DROP TRIGGER "event_translation_revisions_append_only" ON "event_translation_revisions";""")
+    op.execute("""DROP TRIGGER "event_revisions_append_only_truncate" ON "event_revisions";""")
+    op.execute("""DROP TRIGGER "event_revisions_append_only" ON "event_revisions";""")
+    op.execute(
+        """DROP TRIGGER "static_page_translation_revisions_append_only_truncate" ON "static_page_translation_revisions";"""
+    )
+    op.execute(
+        """DROP TRIGGER "static_page_translation_revisions_append_only" ON "static_page_translation_revisions";"""
+    )
+    op.execute("""DROP TRIGGER "static_page_revisions_append_only_truncate" ON "static_page_revisions";""")
+    op.execute("""DROP TRIGGER "static_page_revisions_append_only" ON "static_page_revisions";""")
+    op.execute(
+        """DROP TRIGGER "global_value_translation_revisions_append_only_truncate" ON "global_value_translation_revisions";"""
+    )
+    op.execute(
+        """DROP TRIGGER "global_value_translation_revisions_append_only" ON "global_value_translation_revisions";"""
+    )
+    op.execute("""DROP TRIGGER "global_value_revisions_append_only_truncate" ON "global_value_revisions";""")
+    op.execute("""DROP TRIGGER "global_value_revisions_append_only" ON "global_value_revisions";""")
+    op.drop_table("static_page_translation_revisions")
+    op.drop_table("reported_regional_settings")
+    op.drop_table("regional_settings_suggestions")
+    op.drop_table("global_value_translation_revisions")
+    op.drop_table("event_translation_revisions")
+    op.drop_table("user_preferences")
+    op.drop_table("user_display_language_preferences")
+    op.drop_table("static_page_revisions")
+    op.drop_table("sessions")
+    op.drop_table("global_value_revisions")
+    op.drop_table("event_revisions")
+    op.drop_table("accounts")
+    op.drop_table("users")
+    op.drop_table("oidc_login_transactions")
+    op.drop_table("event_identities")
+    op.drop_table("content_languages")
+    op.execute("""DROP FUNCTION reject_append_only_changes();""")
+    # ### end Alembic commands ###

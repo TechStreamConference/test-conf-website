@@ -5,11 +5,14 @@ trigger that keeps revisions append-only, the default view, the history view and
 import re
 import types
 import typing
+from collections.abc import Callable
 from collections.abc import Iterable
+from collections.abc import Mapping
 from collections.abc import Sequence
 from datetime import date
 from enum import Enum
 from enum import StrEnum
+from typing import Annotated
 from typing import Any
 from typing import Final
 from typing import NamedTuple
@@ -76,15 +79,34 @@ class GeneratedIdentity(NamedTuple):
     """
 
     natural_key: tuple[_AnyColumn, ...] = ()
+    # Further columns that never change for an entity, but don't identify it, such as the event of a talk.
+    columns: tuple[_AnyColumn, ...] = ()
 
 
 @final
 class ExternalIdentity(NamedTuple):
-    """An identity that exists outside of the entity, such as a row of another table or a value of an enum. The column
-    becomes the identity column of the revisions, and no identity table is generated.
+    """An identity that exists outside of the entity, such as a row of another table. The column becomes the identity
+    column of the revisions, and no identity table is generated.
     """
 
     column: _AnyColumn
+
+
+@final
+class EnumIdentity(NamedTuple):
+    """An identity that is a member of an enum. The identity column of the revisions is named `column_name`, and no
+    identity table is generated.
+    """
+
+    column_name: str
+    enum: type[StrEnum]
+
+
+type _Identity = GeneratedIdentity | ExternalIdentity | EnumIdentity
+
+
+# The values of all columns of the rows of a child table, by the values of their `key` columns.
+type ChildRows = Mapping[tuple[object, ...], Mapping[str, object]]
 
 
 @final
@@ -101,6 +123,15 @@ class ChildTable(NamedTuple):
     plural: str | None = None
     columns: tuple[_AnyColumn, ...] = ()
     constraints: tuple[sa.Constraint, ...] = ()
+    # The rows that every public revision must have, given by the values of their `key` columns.
+    required_keys: frozenset[tuple[object, ...]] = frozenset()
+    # The names of the fields that must not be empty in a public revision.
+    required_fields: frozenset[str] = frozenset()
+    # Whether every public revision needs at least one row.
+    requires_rows: bool = False
+    # Further rows that a public revision must have, if they depend on the other content of the revision. Gets the rows
+    # of all child tables by the name of the table, and returns the values of the `key` columns.
+    find_required_keys: Callable[[Mapping[str, ChildRows]], frozenset[tuple[object, ...]]] | None = None
 
 
 # A generated identity table without a natural key.
@@ -119,6 +150,14 @@ def _require_snake_case(name: str) -> str:
         message: Final = f"`{name}` is not a snake_case name."
         raise ValueError(message)
     return name
+
+
+def _require_field_names(fields: type[BaseModel], names: frozenset[str]) -> frozenset[str]:
+    unknown_names: Final = sorted(names - fields.model_fields.keys())
+    if unknown_names:
+        message: Final = f"`{fields.__name__}` has no fields with the names {unknown_names}."
+        raise ValueError(message)
+    return names
 
 
 def _enum_values(enum: type[Enum]) -> list[str]:
@@ -143,6 +182,11 @@ def _in_check(table_name: str, column_name: str, values: Sequence[str]) -> sa.Ch
     )
 
 
+def enum_column(name: str, enum: type[StrEnum]) -> sa.Column[str]:
+    """A column of an identity table for a member of an enum. The table gets a check constraint for its values."""
+    return sa.Column(name, _enum_type(enum), nullable=False)
+
+
 def _without_none(annotation: object) -> tuple[object, bool]:
     """Splits `T | None` into `T` and whether `None` was part of the annotation."""
     if typing.get_origin(annotation) in {typing.Union, types.UnionType}:
@@ -153,8 +197,8 @@ def _without_none(annotation: object) -> tuple[object, bool]:
     return annotation, False
 
 
-def _max_length(field: FieldInfo) -> int | None:
-    for item in field.metadata:
+def _max_length(metadata: Iterable[object]) -> int | None:
+    for item in metadata:
         if isinstance(item, StringConstraints | annotated_types.MaxLen) and item.max_length is not None:
             return item.max_length
     return None
@@ -163,6 +207,11 @@ def _max_length(field: FieldInfo) -> int | None:
 def _field_column(table_name: str, name: str, field: FieldInfo) -> tuple[_AnyColumn, list[sa.CheckConstraint]]:
     """Derives the column of a field from its type and its constraints."""
     annotation, nullable = _without_none(field.annotation)
+    metadata: Final = [*field.metadata]
+    if typing.get_origin(annotation) is Annotated:
+        # In `Annotated[T, ...] | None`, the constraints belong to the type and not to the field.
+        annotation, *constraints = typing.get_args(annotation)
+        metadata.extend(constraints)
     checks: Final[list[sa.CheckConstraint]] = []
     column_type: sa.types.TypeEngine[Any]
     if annotation is bool:
@@ -170,7 +219,7 @@ def _field_column(table_name: str, name: str, field: FieldInfo) -> tuple[_AnyCol
     elif annotation is int:
         column_type = sa.Integer()
     elif annotation is str:
-        max_length: Final = _max_length(field)
+        max_length: Final = _max_length(metadata)
         column_type = sa.Text() if max_length is None else sa.String(max_length)
     elif annotation is AwareDatetime:
         column_type = sa.DateTime(timezone=True)
@@ -270,6 +319,7 @@ class VersionedEntity:
     @param children: Tables whose rows belong to one revision, such as translations.
     @param columns: Further columns of the revision table that are not part of `fields`.
     @param constraints: Further constraints of the revision table.
+    @param required_fields: The names of the fields that must not be empty in a public revision.
     @param change_id: Whether the revision table gets the column `change_id`, which takes its values from a sequence.
     @param metadata: The metadata that gets the tables, the triggers and the views.
     """
@@ -280,11 +330,12 @@ class VersionedEntity:
         name: str,
         workflow: Workflow,
         fields: type[BaseModel],
-        identity: GeneratedIdentity | ExternalIdentity = _NO_NATURAL_KEY,
+        identity: _Identity = _NO_NATURAL_KEY,
         plural: str | None = None,
         children: Sequence[ChildTable] = (),
         columns: Sequence[_AnyColumn] = (),
         constraints: Sequence[sa.Constraint] = (),
+        required_fields: frozenset[str] = frozenset(),
         change_id: bool = False,
         metadata: sa.MetaData = SQLModel.metadata,
     ) -> None:
@@ -292,8 +343,11 @@ class VersionedEntity:
         self.plural: Final = _plural(name, plural)
         self.workflow: Final = workflow
         self.fields: Final = fields
+        self.required_fields: Final = _require_field_names(fields, required_fields)
+        for child in children:
+            _ = _require_field_names(child.fields, child.required_fields)
 
-        identity_table, identity_column = self._identity(identity, metadata)
+        identity_table, identity_column, identity_checks = self._identity(identity, metadata)
         self.identity_table: Final = identity_table
         # The column of the revision table that refers to the identity.
         self.identity_column: Final = identity_column
@@ -301,7 +355,7 @@ class VersionedEntity:
             workflow,
             fields,
             columns,
-            constraints,
+            [*identity_checks, *constraints],
             change_id,
             metadata,
         )
@@ -330,16 +384,32 @@ class VersionedEntity:
         for child in children:
             _register_view(metadata, self.child_views[child.name], self._child_view_definition(child))
 
+    @property
+    def identities(self) -> sa.Table:
+        """The generated identity table. Raises a `ValueError` if the identity exists outside of the entity."""
+        if self.identity_table is None:
+            message: Final = f"The entity `{self.name}` has no identity table."
+            raise ValueError(message)
+        return self.identity_table
+
     def _identity(
         self,
-        identity: GeneratedIdentity | ExternalIdentity,
+        identity: _Identity,
         metadata: sa.MetaData,
-    ) -> tuple[sa.Table | None, _AnyColumn]:
-        """The identity table, if one is generated, and the column of the revision table that refers to the identity."""
+    ) -> tuple[sa.Table | None, _AnyColumn, list[sa.CheckConstraint]]:
+        """The identity table, if one is generated, the column of the revision table that refers to the identity, and
+        the check constraints of that column.
+        """
         match identity:
             case ExternalIdentity(column=column):
-                return None, column
-            case GeneratedIdentity(natural_key=natural_key):
+                return None, column, []
+            case EnumIdentity(column_name=column_name, enum=enum):
+                return (
+                    None,
+                    sa.Column(_require_snake_case(column_name), _enum_type(enum), nullable=False),
+                    [_in_check(_identifier(f"{self.name}_revisions"), column_name, _enum_values(enum))],
+                )
+            case GeneratedIdentity(natural_key=natural_key, columns=columns):
                 name: Final = _identifier(f"{self.name}_identities")
                 unique: Final = (
                     [
@@ -356,13 +426,23 @@ class VersionedEntity:
                     metadata,
                     sa.Column("id", sa.Integer, primary_key=True),
                     *natural_key,
+                    *columns,
                     *unique,
+                    *(
+                        _in_check(name, column.name, column.type.enums)
+                        for column in (*natural_key, *columns)
+                        if isinstance(column.type, sa.Enum)
+                    ),
                 )
-                return table, sa.Column(
-                    f"{self.name}_id",
-                    sa.Integer,
-                    sa.ForeignKey(table.c.id, ondelete="RESTRICT"),
-                    nullable=False,
+                return (
+                    table,
+                    sa.Column(
+                        f"{self.name}_id",
+                        sa.Integer,
+                        sa.ForeignKey(table.c.id, ondelete="RESTRICT"),
+                        nullable=False,
+                    ),
+                    [],
                 )
 
     def _revision_table(

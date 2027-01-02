@@ -22,6 +22,7 @@ from sqlalchemy_declarative_extensions import Views
 from backend.versioned_entities import REVISION_TABLE_INFO_KEY
 from backend.versioned_entities import VIEW_SOURCES_INFO_KEY
 from backend.versioned_entities import ChildTable
+from backend.versioned_entities import EnumIdentity
 from backend.versioned_entities import ExternalIdentity
 from backend.versioned_entities import GeneratedIdentity
 from backend.versioned_entities import VersionedEntity
@@ -34,6 +35,12 @@ from backend.workflows import Workflow
 class _Format(StrEnum):
     TALK = auto()
     PANEL = auto()
+
+
+@final
+class _PageKind(StrEnum):
+    IMPRINT = auto()
+    PRIVACY = auto()
 
 
 @final
@@ -141,6 +148,7 @@ def test_column_types_are_derived_from_the_fields() -> None:
         title: Annotated[str, StringConstraints(max_length=200)]
         description: str
         subtitle: str | None = Field(default=None, max_length=50)
+        website: Annotated[str, StringConstraints(max_length=100)] | None
         format: _Format
         duration_minutes: int
         is_keynote: bool
@@ -161,6 +169,9 @@ def test_column_types_are_derived_from_the_fields() -> None:
     assert isinstance(columns.subtitle.type, sa.String)
     assert columns.subtitle.type.length == 50
     assert columns.subtitle.nullable
+    assert isinstance(columns.website.type, sa.String)
+    assert columns.website.type.length == 100
+    assert columns.website.nullable
     assert not columns.title.nullable
     assert isinstance(columns.format.type, sa.Enum)
     assert not columns.format.type.native_enum
@@ -241,6 +252,19 @@ def test_generated_identity_has_a_unique_natural_key() -> None:
     assert [[column.name for column in constraint.columns] for constraint in unique] == [["user_id", "kind"]]
 
 
+def test_generated_identity_can_have_columns_that_are_not_unique() -> None:
+    entity: Final = _simple_entity(
+        _metadata_with_users(),
+        identity=GeneratedIdentity(
+            columns=(sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id"), nullable=False),),
+        ),
+    )
+
+    assert entity.identity_table is not None
+    assert [column.name for column in entity.identity_table.columns] == ["id", "user_id"]
+    assert not any(isinstance(constraint, sa.UniqueConstraint) for constraint in entity.identity_table.constraints)
+
+
 def test_external_identity_creates_no_identity_table() -> None:
     entity: Final = VersionedEntity(
         name="administrator",
@@ -253,6 +277,27 @@ def test_external_identity_creates_no_identity_table() -> None:
     assert entity.identity_table is None
     assert entity.identity_column.name == "user_id"
     assert [column.name for column in entity.revision_table.primary_key.columns] == ["user_id", "revision"]
+
+
+def test_enum_identity_accepts_only_the_members_of_the_enum() -> None:
+    entity: Final = VersionedEntity(
+        name="page",
+        workflow=Workflow.AUTO_PUBLISH,
+        fields=_SimpleFields,
+        identity=EnumIdentity("kind", _PageKind),
+        metadata=_metadata_with_users(),
+    )
+
+    assert entity.identity_table is None
+    assert entity.identity_column.name == "kind"
+    assert not entity.identity_column.nullable
+    assert [column.name for column in entity.revision_table.primary_key.columns] == ["kind", "revision"]
+    checks: Final = {
+        constraint.name: str(constraint.sqltext.compile(compile_kwargs={"literal_binds": True}))
+        for constraint in entity.revision_table.constraints
+        if isinstance(constraint, sa.CheckConstraint)
+    }
+    assert checks["ck_page_revisions_kind"] == "kind IN ('imprint', 'privacy')"
 
 
 def test_child_table_belongs_to_one_revision() -> None:
@@ -505,3 +550,14 @@ async def test_latest_revision_rejects_a_non_integer() -> None:
 
     with pytest.raises(TypeError, match="integer"):
         _ = await entity.latest_revision(session, 7)
+
+
+def test_required_fields_have_to_exist() -> None:
+    with pytest.raises(ValueError, match="no fields with the names.*'unknown'"):
+        _ = VersionedEntity(
+            name="talk",
+            workflow=Workflow.AUTO_PUBLISH,
+            fields=_TranslationFields,
+            required_fields=frozenset({"unknown"}),
+            metadata=sa.MetaData(),
+        )

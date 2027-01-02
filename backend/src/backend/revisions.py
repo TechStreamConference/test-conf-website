@@ -26,6 +26,12 @@ type _Values = dict[str, object]
 # The values of the key columns of a child row, in the order of the key columns.
 type _Key = tuple[object, ...]
 
+# The keys of required rows that may be missing, by the name of the child table. A table that is named here may also be
+# empty, even if the entity requires any row.
+type AllowedGaps = Mapping[str, frozenset[tuple[object, ...]]]
+
+NO_GAPS: AllowedGaps = MappingProxyType({})
+
 _NO_VALUES: Mapping[str, object] = MappingProxyType({})
 
 
@@ -71,6 +77,32 @@ class StateChangeNotAllowedError(Exception):
         super().__init__(f"The workflow doesn't allow a change of state from `{from_state}` to `{to_state}`.")
         self.from_state: Final = from_state
         self.to_state: Final = to_state
+
+
+@final
+class MissingChildRowsError(Exception):
+    """The content lacks rows that the child table requires. `missing_keys` are the keys of these rows. It is empty if
+    any row would be enough.
+    """
+
+    def __init__(self, child_name: str, missing_keys: frozenset[_Key]) -> None:
+        rows: Final = f"rows with the keys {sorted(missing_keys, key=repr)}" if missing_keys else "a row"
+        super().__init__(f"The child table `{child_name}` lacks {rows}.")
+        self.child_name: Final = child_name
+        self.missing_keys: Final = missing_keys
+
+
+@final
+class MissingValuesError(Exception):
+    """The content lacks values that a public revision requires. `child_name` is the child table that lacks them, or
+    `None` if they belong to the entity itself. `field_names` are the names of the empty fields.
+    """
+
+    def __init__(self, child_name: str | None, field_names: frozenset[str]) -> None:
+        place: Final = "The entity" if child_name is None else f"A row of the child table `{child_name}`"
+        super().__init__(f"{place} lacks values for the fields {sorted(field_names)}.")
+        self.child_name: Final = child_name
+        self.field_names: Final = field_names
 
 
 @final
@@ -125,6 +157,31 @@ def _child_values(child: ChildTable, rows: Sequence[ChildRow]) -> dict[_Key, _Va
             raise ValueError(message)
         values[key] = {**row.key, **row.fields.model_dump(), **row.columns}
     return values
+
+
+def _require_values(child_name: str | None, required_fields: frozenset[str], values: _Values) -> None:
+    empty_names: Final = frozenset(
+        name
+        for name in required_fields
+        if (value := values[name]) is None or (isinstance(value, str) and not value.strip())
+    )
+    if empty_names:
+        raise MissingValuesError(child_name, empty_names)
+
+
+def _require_complete(entity: VersionedEntity, snapshot: _Snapshot, allowed_gaps: AllowedGaps) -> None:
+    """Checks that the content has everything that a public revision needs, except for the allowed gaps."""
+    _require_values(None, entity.required_fields, snapshot.values)
+    for name, child in entity.children.items():
+        rows = snapshot.children[name]
+        required_keys = child.required_keys
+        if child.find_required_keys is not None:
+            required_keys |= child.find_required_keys(snapshot.children)
+        missing_keys = required_keys - rows.keys() - allowed_gaps.get(name, frozenset())
+        if missing_keys or (child.requires_rows and not rows and name not in allowed_gaps):
+            raise MissingChildRowsError(name, missing_keys)
+        for values in rows.values():
+            _require_values(name, child.required_fields, values)
 
 
 def _snapshot(entity: VersionedEntity, content: RevisionContent) -> _Snapshot:
@@ -217,6 +274,19 @@ async def _insert(
             )
 
 
+async def add_identity(session: AsyncSession, entity: VersionedEntity, **columns: object) -> int:
+    """Adds an entity without any revision to its generated identity table and returns its ID.
+
+    @param columns: The values of the columns of the identity table, except the ID.
+    """
+    identities: Final = entity.identities
+    identity: Final[object] = await session.scalar(identities.insert().values(columns).returning(identities.c.id))
+    if not isinstance(identity, int):
+        message: Final = f"Expected the ID of the new {entity.name} to be an integer, but got `{identity!r}`."
+        raise TypeError(message)
+    return identity
+
+
 async def add_revision(
     session: AsyncSession,
     entity: VersionedEntity,
@@ -226,6 +296,7 @@ async def add_revision(
     action: RevisionAction,
     created_by: int | None,
     content: RevisionContent | None = None,
+    allowed_gaps: AllowedGaps = NO_GAPS,
 ) -> WrittenRevision:
     """Adds the next revision of an entity, unless it would change neither the content nor the state.
 
@@ -239,7 +310,11 @@ async def add_revision(
     @param action: What the new revision does, such as `RevisionAction.SUBMITTED`.
     @param created_by: The user who makes the change, or `None` for a seeder or another automatic process.
     @param content: The complete content of the new revision. `None` copies the content of the latest revision, which
-        is how a change of state keeps the content. Required for the first revision.
+        is how a change of state keeps the content. Required for the first revision. If the new revision is public,
+        this raises `MissingChildRowsError` or `MissingValuesError` if the content lacks rows or values that the entity
+        requires. Other revisions, such as drafts, may be incomplete.
+    @param allowed_gaps: The required rows that a public revision may lack. Only for data of the old website, which has
+        no English texts, for example.
     """
     latest: Final = await _latest_revision(session, entity, identity)
     snapshot: _Snapshot
@@ -257,6 +332,8 @@ async def add_revision(
     from_state: Final = latest.state if latest is not None else None
     if not entity.workflow.allows(from_state, state):
         raise StateChangeNotAllowedError(from_state, state)
+    if state in entity.workflow.public_states:
+        _require_complete(entity, snapshot, allowed_gaps)
 
     revision: Final = latest.revision + 1 if latest is not None else 1
     await _insert(session, entity, identity, revision, snapshot, state, action, created_by)

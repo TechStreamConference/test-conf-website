@@ -10,7 +10,14 @@ from typing import final
 import typer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.config import DEVELOPMENT_DATA_ENVIRONMENTS
+from backend.config import SETTINGS
 from backend.database import ASYNC_SESSION_FACTORY
+from backend.seed.administrators import AdministratorLists
+from backend.seed.administrators import SeededAdministrator
+from backend.seed.administrators import parse_administrators
+from backend.seed.administrators import seed_administrators
+from backend.seed.content import is_content_seeded
 from backend.seed.dev import seed_dev
 from backend.seed.prod import seed_prod
 
@@ -29,9 +36,31 @@ def run(
     num_users: int = 10,
     seed: int = 12345,
 ) -> None:
+    if environment is Environment.DEV and SETTINGS.environment not in DEVELOPMENT_DATA_ENVIRONMENTS:
+        message: Final = (
+            f"The development data can only be added if `ENVIRONMENT` is {sorted(DEVELOPMENT_DATA_ENVIRONMENTS)}, "
+            + f"but it is `{SETTINGS.environment}`."
+        )
+        raise typer.BadParameter(message)
+    lists: Final = AdministratorLists()
+    allow_example_id: Final = SETTINGS.environment == "dev"
+    match environment:
+        case Environment.DEV:
+            administrators = parse_administrators(
+                "SEED_ADMINISTRATORS_DEV",
+                lists.seed_administrators_dev,
+                allow_example_id=allow_example_id,
+            )
+        case Environment.PROD:
+            administrators = parse_administrators(
+                "SEED_ADMINISTRATORS_PROD",
+                lists.seed_administrators_prod,
+                allow_example_id=allow_example_id,
+            )
     asyncio.run(
         _run(
             environment=environment,
+            administrators=administrators,
             num_users=num_users,
             seed=seed,
         ),
@@ -41,12 +70,18 @@ def run(
 async def _run(
     *,
     environment: Environment,
+    administrators: list[SeededAdministrator],
     num_users: int,
     seed: int,
     session_factory_override: Optional[Callable[[], AbstractAsyncContextManager[AsyncSession]]] = None,
 ) -> None:
     factory: Final = ASYNC_SESSION_FACTORY if session_factory_override is None else session_factory_override
     async with factory() as session:
+        await seed_administrators(session, administrators)
+        await session.commit()
+        if await is_content_seeded(session):
+            print("The database already has content, so only the administrators were seeded.")
+            return
         match environment:
             case Environment.DEV:
                 await seed_dev(session, num_users=num_users, seed=seed)

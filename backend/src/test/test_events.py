@@ -2,6 +2,7 @@ from collections.abc import AsyncGenerator
 from datetime import UTC
 from datetime import date
 from datetime import datetime
+from datetime import timedelta
 from typing import Final
 from typing import Literal
 from unittest.mock import AsyncMock
@@ -18,8 +19,8 @@ from backend.main import app
 from backend.models.responses import ContentLanguageV1
 from backend.models.responses import EventResponseV1
 from backend.models.responses import RequestValidationErrorResponseV1
-from backend.models.tables import Event
-from backend.models.tables import EventTranslation
+from backend.models.tables import EventFields
+from backend.models.tables import EventTranslationFields
 from backend.routes.v1.events import get_current_event
 from backend.routes.v1.events import get_event_by_year_and_sequence_number
 
@@ -29,52 +30,58 @@ def _event(
     start_date: date,
     *,
     frontpage_spotlight_date: datetime | None = None,
-) -> Event:
-    return Event(
-        id=event_id,
-        start_date=start_date,
-        end_date=start_date,
-        discord_url=None,
-        twitch_url=None,
-        youtube_channel_url=None,
-        publish_date=None,
-        call_for_papers_start=None,
-        call_for_papers_end=None,
-        frontpage_spotlight_date=frontpage_spotlight_date,
-        speakers_visible_from=None,
-        sponsors_visible_from=None,
-        media_partners_visible_from=None,
-        team_members_visible_from=None,
-        schedule_visible_from=None,
-    )
+) -> dict[str, object]:
+    return {
+        "event_id": event_id,
+        **EventFields(
+            start_date=start_date,
+            end_date=start_date,
+            discord_url=None,
+            twitch_url=None,
+            youtube_channel_url=None,
+            publish_date=None,
+            call_for_papers_start=None,
+            call_for_papers_end=None,
+            frontpage_spotlight_date=frontpage_spotlight_date,
+            schedule_visible_from=None,
+        ).model_dump(),
+    }
 
 
-def _translation(event_id: int, language_tag: str) -> EventTranslation:
-    return EventTranslation(
-        event_id=event_id,
-        language_tag=language_tag,
-        title=f"Title {event_id} ({language_tag})",
-        subtitle="Subtitle",
-        presskit_url=None,
-        trailer_url=None,
-        trailer_poster_url=None,
-        trailer_subtitles_url=None,
-        description_headline="Headline",
-        description="Description",
-    )
+def _translation(event_id: int, language_tag: str) -> dict[str, object]:
+    return {
+        "language_tag": language_tag,
+        **EventTranslationFields(
+            title=f"Title {event_id} ({language_tag})",
+            subtitle="Subtitle",
+            presskit_id=None,
+            trailer_id=None,
+            trailer_poster_id=None,
+            trailer_subtitles_id=None,
+            description_headline="Headline",
+            description="Description",
+        ).model_dump(),
+    }
 
 
 def _language(language_tag: str) -> ContentLanguageV1:
     return ContentLanguageV1(language_tag=language_tag, name=f"Language ({language_tag})")
 
 
-def _row(event: Event, translation: EventTranslation) -> tuple[Event, EventTranslation, str]:
-    return (event, translation, f"Language ({translation.language_tag})")
+def _row(event: dict[str, object], translation: dict[str, object]) -> dict[str, object]:
+    return {**event, **translation, "revision": 1, "language_name": f"Language ({translation['language_tag']})"}
 
 
-def _session_with_rows(rows: list[tuple[Event, EventTranslation, str]]) -> AsyncMock:
+def _session_with_rows(rows: list[dict[str, object]], numbers: list[tuple[int, int, int]]) -> AsyncMock:
+    """A session that returns the rows of the translations first, and then the numbers of the events.
+
+    @param numbers: The ID, the year and the number in this year of each event.
+    """
     session: Final = AsyncMock()
-    session.execute.return_value = Mock(all=Mock(return_value=rows))
+    session.execute.side_effect = [
+        Mock(mappings=Mock(return_value=Mock(all=Mock(return_value=rows)))),
+        Mock(tuples=Mock(return_value=Mock(all=Mock(return_value=numbers)))),
+    ]
     return session
 
 
@@ -85,10 +92,13 @@ async def test_current_event_returns_spotlighted_event_and_requested_translation
         date(2026, 9, 1),
         frontpage_spotlight_date=datetime(2026, 8, 1, tzinfo=UTC),
     )
-    session: Final = _session_with_rows([
-        _row(event, _translation(2, "de")),
-        _row(event, _translation(2, "en")),
-    ])
+    session: Final = _session_with_rows(
+        [
+            _row(event, _translation(2, "de")),
+            _row(event, _translation(2, "en")),
+        ],
+        [(2, 2026, 1)],
+    )
 
     result: Final = await get_current_event(session, ["en"], Response())
 
@@ -97,12 +107,12 @@ async def test_current_event_returns_spotlighted_event_and_requested_translation
     assert result.language_details.available_languages == [_language("de"), _language("en")]
     assert result.language_details.language_tag == "en"
     assert result.language_details.is_language_fallback is False
-    session.execute.assert_awaited_once()
+    assert session.execute.await_count == 2
 
 
 @pytest.mark.asyncio
 async def test_current_event_returns_not_found_when_no_event_is_applicable() -> None:
-    session: Final = _session_with_rows([])
+    session: Final = _session_with_rows([], [])
 
     with pytest.raises(HTTPException) as exc_info:
         _ = await get_current_event(session, ["de"], Response())
@@ -112,14 +122,37 @@ async def test_current_event_returns_not_found_when_no_event_is_applicable() -> 
 
 
 @pytest.mark.asyncio
+async def test_current_event_ignores_spotlight_dates_that_are_not_reached() -> None:
+    now: Final = datetime.now(UTC)
+    events: Final = [
+        _event(1, date(2024, 5, 1), frontpage_spotlight_date=now - timedelta(days=2)),
+        _event(2, date(2025, 5, 1), frontpage_spotlight_date=now - timedelta(days=1)),
+        _event(3, date(2026, 5, 1), frontpage_spotlight_date=now + timedelta(days=1)),
+        _event(4, date(2027, 5, 1)),
+    ]
+    session: Final = _session_with_rows(
+        [_row(event, _translation(index, "de")) for index, event in enumerate(events)],
+        [(1, 2024, 1), (2, 2025, 1), (3, 2026, 1), (4, 2027, 1)],
+    )
+
+    result: Final = await get_current_event(session, ["de"], Response())
+
+    assert result.id == 2
+    assert (result.year, result.sequence_number) == (2025, 1)
+
+
+@pytest.mark.asyncio
 async def test_event_returns_requested_numbered_event_and_translation() -> None:
     first_event: Final = _event(1, date(2024, 5, 1))
     second_event: Final = _event(2, date(2024, 9, 1))
-    session: Final = _session_with_rows([
-        _row(first_event, _translation(1, "de")),
-        _row(second_event, _translation(2, "de")),
-        _row(second_event, _translation(2, "en")),
-    ])
+    session: Final = _session_with_rows(
+        [
+            _row(first_event, _translation(1, "de")),
+            _row(second_event, _translation(2, "de")),
+            _row(second_event, _translation(2, "en")),
+        ],
+        [(1, 2024, 1), (2, 2024, 2)],
+    )
 
     result: Final = await get_event_by_year_and_sequence_number(
         session,
@@ -137,13 +170,16 @@ async def test_event_returns_requested_numbered_event_and_translation() -> None:
 
 
 @pytest.mark.asyncio
-async def test_event_returns_before_processing_later_events() -> None:
+async def test_event_returns_first_of_several_events_in_a_year() -> None:
     first_event: Final = _event(1, date(2024, 5, 1))
     second_event: Final = _event(2, date(2024, 9, 1))
-    session: Final = _session_with_rows([
-        _row(first_event, _translation(1, "en")),
-        _row(second_event, _translation(2, "en")),
-    ])
+    session: Final = _session_with_rows(
+        [
+            _row(first_event, _translation(1, "en")),
+            _row(second_event, _translation(2, "en")),
+        ],
+        [(1, 2024, 1), (2, 2024, 2)],
+    )
 
     result: Final = await get_event_by_year_and_sequence_number(
         session,
@@ -163,10 +199,13 @@ async def test_event_returns_before_processing_later_events() -> None:
 @pytest.mark.asyncio
 async def test_event_latest_falls_back_to_english() -> None:
     event: Final = _event(1, date(2024, 5, 1))
-    session: Final = _session_with_rows([
-        _row(event, _translation(1, "de")),
-        _row(event, _translation(1, "en")),
-    ])
+    session: Final = _session_with_rows(
+        [
+            _row(event, _translation(1, "de")),
+            _row(event, _translation(1, "en")),
+        ],
+        [(1, 2024, 1)],
+    )
 
     result: Final = await get_event_by_year_and_sequence_number(
         session,
@@ -183,7 +222,7 @@ async def test_event_latest_falls_back_to_english() -> None:
 @pytest.mark.asyncio
 async def test_event_falls_back_to_first_available_translation() -> None:
     event: Final = _event(1, date(2024, 5, 1))
-    session: Final = _session_with_rows([_row(event, _translation(1, "de"))])
+    session: Final = _session_with_rows([_row(event, _translation(1, "de"))], [(1, 2024, 1)])
 
     result: Final = await get_event_by_year_and_sequence_number(
         session,
@@ -200,11 +239,14 @@ async def test_event_falls_back_to_first_available_translation() -> None:
 @pytest.mark.asyncio
 async def test_event_matches_regional_requests_and_does_not_depend_on_the_order_of_translations() -> None:
     event: Final = _event(1, date(2024, 5, 1))
-    session: Final = _session_with_rows([
-        _row(event, _translation(1, "es")),
-        _row(event, _translation(1, "en")),
-        _row(event, _translation(1, "de")),
-    ])
+    session: Final = _session_with_rows(
+        [
+            _row(event, _translation(1, "es")),
+            _row(event, _translation(1, "en")),
+            _row(event, _translation(1, "de")),
+        ],
+        [(1, 2024, 1)],
+    )
 
     result: Final = await get_event_by_year_and_sequence_number(
         session,
@@ -241,7 +283,7 @@ async def test_event_rejects_invalid_sequence_number() -> None:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("sequence_number", [1, "latest"])
 async def test_event_returns_not_found_when_no_event_exists(sequence_number: int | Literal["latest"]) -> None:
-    session: Final = _session_with_rows([])
+    session: Final = _session_with_rows([], [])
 
     with pytest.raises(HTTPException) as exc_info:
         _ = await get_event_by_year_and_sequence_number(
@@ -293,10 +335,13 @@ def test_event_routes_send_content_language_and_vary(
     varies_by_accept_language: bool,
 ) -> None:
     event: Final = _event(1, date(2024, 5, 1), frontpage_spotlight_date=datetime(2024, 4, 1, tzinfo=UTC))
-    session: Final = _session_with_rows([
-        _row(event, _translation(1, "de")),
-        _row(event, _translation(1, "en")),
-    ])
+    session: Final = _session_with_rows(
+        [
+            _row(event, _translation(1, "de")),
+            _row(event, _translation(1, "en")),
+        ],
+        [(1, 2024, 1)],
+    )
 
     async def override_session() -> AsyncGenerator[AsyncSession]:
         yield session

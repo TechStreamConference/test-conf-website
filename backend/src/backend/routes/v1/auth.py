@@ -25,6 +25,7 @@ from backend.models.responses import MeResponseV1
 from backend.models.responses import NotAuthenticatedResponseV1
 from backend.models.responses import RegionalSettingsChangeV1
 from backend.models.responses import RegionalSettingsV1
+from backend.models.responses import RolesV1
 from backend.models.tables import OidcLoginTransaction
 from backend.models.tables import RegionalSettingsSuggestion
 from backend.models.tables import UserDisplayLanguagePreference
@@ -32,6 +33,8 @@ from backend.models.tables import UserPreferences
 from backend.oidc import LOGIN_TRANSACTION_LIFETIME
 from backend.oidc import create_authorization_request
 from backend.oidc import exchange_code
+from backend.roles import Role
+from backend.roles import fetch_permissions
 from backend.session import AuthenticatedSession
 from backend.session import create_session
 from backend.session import find_or_create_user
@@ -255,10 +258,19 @@ async def me(
     # No row means that the user hasn't chosen a display language.
     display_language_preference: Final = await session.get(UserDisplayLanguagePreference, current_account.user_id)
 
+    permissions: Final = await fetch_permissions(session, current_account.user_id)
+
     return MeResponseV1(
         id=current_account.user_id,
         email=current_account.email,
         username=current_account.username,
+        roles=RolesV1(
+            owner=Role.OWNER in permissions.roles,
+            admin=Role.ADMIN in permissions.roles,
+            speaker=Role.SPEAKER in permissions.roles,
+            team_member=Role.TEAM_MEMBER in permissions.roles,
+        ),
+        participation_banned=permissions.participation_banned,
         regional_settings=regional_settings,
         regional_settings_change=regional_settings_change,
         preferred_display_language=(

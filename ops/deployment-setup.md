@@ -74,6 +74,8 @@ Create `ops/deploy-<env>.sh` (copy `ops/deploy-staging.sh` and adapt):
 
 - Update the `cd` path to match the deployment directory on the server.
 - Set `ENVIRONMENT=<env>`.
+- For production, remove the steps that delete the volumes and run the seeder. The
+  production seeder is run only once, by hand, after the first deployment.
 
 Make it executable:
 
@@ -159,6 +161,8 @@ Required variables that are not pre-filled:
 |----------|---------------|
 | `ENVIRONMENT` | Set to `<env>` (e.g. `staging`, `prod`) |
 | `DATABASE_PASSWORD` | Generate: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"` |
+| `SEED_ADMINISTRATORS_DEV` | Only if the development data is seeded, e.g. on staging: `<ZITADEL user ID>:owner` |
+| `SEED_ADMINISTRATORS_PROD` | Only for production: `<ZITADEL user ID>:owner` |
 | `OAUTH2_PROXY_CLIENT_ID` | From the Zitadel application registration |
 | `OAUTH2_PROXY_CLIENT_SECRET` | From the Zitadel application registration |
 | `OAUTH2_PROXY_COOKIE_SECRET` | Generate: `python3 -c "import secrets, base64; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"` |
@@ -268,3 +272,24 @@ visibility setting.
       with every dependency listed as `"up"`
 - [ ] Merging a PR into `main` (while there is no integration branch) triggers the workflow and the running containers
       are updated automatically
+
+---
+
+## 8. Import of the old website's data
+
+The import runs once, by hand, after the migrations and the production seeder. The
+database must not have any events yet.
+
+Run it in the container of the backend. Only there, `FILES_DIRECTORY` points to the
+volume with the public files. If the command runs on the server itself, it fills the
+database, but the website doesn't find the images.
+
+```bash
+docker cp <export directory> backend-<env>:/tmp/old-website
+docker exec backend-<env> python -m backend.old_website.import_cli /tmp/old-website
+docker exec backend-<env> rm -r /tmp/old-website
+```
+
+Before it writes anything, the command prints the database and the directory for the
+files. The directory has to be `/var/lib/test-conf/files`. Production refuses
+anonymized data.

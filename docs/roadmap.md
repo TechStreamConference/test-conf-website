@@ -56,7 +56,7 @@ The targets are calculated from the deadline. They are not estimates.
 - Speakers can copy an old profile. It needs no approval if nothing was changed.
 - Users get notifications on the website and by email. They can turn off the emails. Each email links to this setting.
 - Applicants are notified when we receive, accept or reject their application. Panel guests are notified too.
-- Admins can remove or block speakers, and change or cancel accepted talks.
+- Admins can remove or ban speakers, and change or cancel accepted talks.
 - Users can delete their account. Their talks stay online without personal data.
 - There is a privacy policy page.
 - Admins can upload all files, such as trailers, press kits and logos.
@@ -71,7 +71,7 @@ The targets are calculated from the deadline. They are not estimates.
 
 **Existing designs to update**
 
-- Roles document: add a public date per speaker. Copied profiles with changes need approval.
+- Roles document: add a public date per speaker and team member. Copied profiles with changes need approval.
 - Epic #477: new profiles and talks need both languages.
 
 ## Blocks
@@ -87,18 +87,18 @@ No integration branch needed.
 
 ### 2. Backend for the front page
 
-- [ ] 2.1 Events, global values and static pages as versioned entities (M)
-- [ ] 2.2 Roles and permissions (L)
-- [ ] 2.3 Speaker and team member profiles (L)
-- [ ] 2.4 Social links (M)
-- [ ] 2.5 Talks and panel discussions (L)
-- [ ] 2.6 Time slots (M)
-- [ ] 2.7 Sponsors and media partners (S)
-- [ ] 2.8 File upload and image processing (M)
-- [ ] 2.9 Release dates: the API hides data until its date (M)
-- [ ] 2.10 Imprint and privacy policy (S)
-- [ ] 2.11 First version of the data import (L)
-- [ ] 2.12 Test the import of old accounts and passwords into ZITADEL (S)
+- [x] 2.1 Events, global values and static pages as versioned entities (M)
+- [x] 2.2 Roles and permissions (L)
+- [x] 2.3 Speaker and team member profiles (L)
+- [x] 2.4 Social links (M)
+- [x] 2.5 Talks and panel discussions (L)
+- [x] 2.6 Time slots (M)
+- [x] 2.7 Sponsors and media partners (S)
+- [x] 2.8 File upload and image processing (M)
+- [x] 2.9 Release dates: the API hides data until its date (M)
+- [x] 2.10 Imprint and privacy policy (S)
+- [x] 2.11 First version of the data import (L)
+- [x] 2.12 Test the import of old accounts and passwords into ZITADEL (S)
 
 ### 3. Low-level administration
 
@@ -160,17 +160,18 @@ Normal pull request to `main`. Can start at any time, must be approved before bl
 ### 7. Administrator dashboard
 
 - [ ] 7.1 Create and edit events (M)
-- [ ] 7.2 Set the public date of each speaker (S)
+- [ ] 7.2 Set the public dates of speakers and team members (S)
 - [ ] 7.3 Plan time slots (L)
 - [ ] 7.4 Change, move or cancel accepted talks (M)
 - [ ] 7.5 Panel discussions and guests (M)
 - [ ] 7.6 Add team members and people without an account (M)
 - [ ] 7.7 Invite people without an account to register (M)
-- [ ] 7.8 Remove or block users, manage admins (M)
+- [ ] 7.8 Remove or ban users, manage admins (M)
 - [ ] 7.9 Edit global values, such as the footer text (S)
 - [ ] 7.10 Translate old profiles and talks into English, with the help of AI (M)
+- [ ] 7.11 Manage sponsors and media partners, with their public dates and order (M)
 
-Everything else, such as sponsors and tags, stays in the low-level administration for now.
+Everything else, such as tags, stays in the low-level administration for now.
 
 ### 8. Production deployment
 

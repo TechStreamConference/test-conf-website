@@ -3,6 +3,8 @@
 import asyncio
 from collections.abc import AsyncGenerator
 from collections.abc import Generator
+from contextlib import AbstractContextManager
+from contextlib import nullcontext
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -25,11 +27,16 @@ from sqlalchemy_declarative_extensions import register_sqlalchemy_events
 from testcontainers.community.postgres import PostgresContainer
 
 from backend.revisions import ChildRow
+from backend.revisions import MissingChildRowsError
+from backend.revisions import MissingValuesError
 from backend.revisions import RevisionContent
 from backend.revisions import StateChangeNotAllowedError
 from backend.revisions import WrittenRevision
+from backend.revisions import add_identity
 from backend.revisions import add_revision
 from backend.versioned_entities import ChildTable
+from backend.versioned_entities import EnumIdentity
+from backend.versioned_entities import GeneratedIdentity
 from backend.versioned_entities import VersionedEntity
 from backend.workflows import RevisionAction
 from backend.workflows import RevisionState
@@ -43,6 +50,7 @@ _DRAFT = RevisionState.DRAFT
 _PENDING = RevisionState.PENDING
 _APPROVED = RevisionState.APPROVED
 _REJECTED = RevisionState.REJECTED
+_REMOVED = RevisionState.REMOVED
 _EDITED = RevisionAction.EDITED
 
 _STARTS_AT = datetime(2030, 5, 1, 10, 0, tzinfo=UTC)
@@ -76,14 +84,18 @@ _USERS: Final = sa.Table("users", _METADATA, sa.Column("id", sa.Integer, primary
 _TALK: Final = VersionedEntity(
     name="talk",
     workflow=Workflow.REVIEW_AND_APPROVE,
+    identity=GeneratedIdentity(columns=(sa.Column("room", sa.Text, nullable=False),)),
     fields=_TalkFields,
     columns=[sa.Column("track", sa.Text, nullable=False)],
+    required_fields=frozenset({"title", "starts_at"}),
     children=[
         ChildTable(
             name="translation",
             fields=_TranslationFields,
             key=(sa.Column("language_tag", sa.Text),),
             columns=(sa.Column("reviewed", sa.Boolean, nullable=False),),
+            required_keys=frozenset({("de",)}),
+            required_fields=frozenset({"summary"}),
         ),
     ],
     metadata=_METADATA,
@@ -136,9 +148,8 @@ async def engine(database_url: str) -> AsyncGenerator[AsyncEngine]:
 
 
 async def _new_talk(engine: AsyncEngine) -> int:
-    assert _TALK.identity_table is not None
     async with AsyncSession(engine) as session, session.begin():
-        return (await session.execute(_TALK.identity_table.insert().returning(_TALK.identity_table.c.id))).scalar_one()
+        return await add_identity(session, _TALK, room="Room 1")
 
 
 async def _add(
@@ -186,6 +197,34 @@ async def _translations(engine: AsyncEngine, talk_id: int, revision: int) -> dic
             ),
         )
         return {language_tag: (summary, reviewed) for language_tag, summary, reviewed in rows}
+
+
+@pytest.mark.asyncio
+async def test_new_identities_store_their_columns(engine: AsyncEngine) -> None:
+    identities: Final = _TALK.identity_table
+    assert identities is not None
+
+    talk_ids: Final = [await _new_talk(engine) for _ in range(2)]
+
+    async with AsyncSession(engine) as session:
+        rows: Final = await session.execute(sa.select(identities.c.id).where(identities.c.room == "Room 1"))
+        assert set(talk_ids) <= set(rows.scalars())
+    assert talk_ids[0] != talk_ids[1]
+
+
+@pytest.mark.asyncio
+async def test_entity_without_an_identity_table_has_no_new_identities(engine: AsyncEngine) -> None:
+    entity: Final = VersionedEntity(
+        name="page",
+        workflow=Workflow.AUTO_PUBLISH,
+        fields=_OtherFields,
+        identity=EnumIdentity("format", _Format),
+        metadata=sa.MetaData(),
+    )
+
+    async with AsyncSession(engine) as session:
+        with pytest.raises(ValueError, match="no identity table"):
+            _ = await add_identity(session, entity)
 
 
 @pytest.mark.asyncio
@@ -388,6 +427,72 @@ async def test_content_that_does_not_fit_the_entity_is_rejected(
         _ = await _add(engine, talk_id, _DRAFT, content)
 
     assert await _revisions(engine, talk_id) == []
+
+
+@pytest.mark.parametrize(
+    ("content", "error", "match"),
+    [
+        (_content(translations=(_translation("en", "Title"),)), MissingChildRowsError, "'de'"),
+        (_content(" "), MissingValuesError, "'title'"),
+        (_content(starts_at=None), MissingValuesError, "'starts_at'"),
+        (
+            _content(translations=(_translation("de", "Titel"), _translation("en", ""))),
+            MissingValuesError,
+            "`translation`.*'summary'",
+        ),
+    ],
+    ids=["missing language", "blank text", "no value", "blank text in a child row"],
+)
+@pytest.mark.asyncio
+async def test_only_public_revisions_have_to_be_complete(
+    engine: AsyncEngine,
+    content: RevisionContent,
+    error: type[Exception],
+    match: str,
+) -> None:
+    talk_id: Final = await _new_talk(engine)
+    for state in (_DRAFT, _PENDING):
+        _ = await _add(engine, talk_id, state, content)
+
+    with pytest.raises(error, match=match):
+        _ = await _add(engine, talk_id, _APPROVED)
+    with pytest.raises(error, match=match):
+        _ = await _add(engine, talk_id, _APPROVED, content)
+
+    assert (await _add(engine, talk_id, _REJECTED)).added
+    assert (await _add(engine, talk_id, _REMOVED)).added
+    with pytest.raises(error, match=match):
+        _ = await _add(engine, talk_id, _APPROVED)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("translation", "error"),
+    [
+        pytest.param(_translation("de", "Titel"), nullcontext(), id="allowed gap"),
+        pytest.param(_translation("en", "Title"), pytest.raises(MissingChildRowsError), id="other missing language"),
+        pytest.param(_translation("de", ""), pytest.raises(MissingValuesError), id="blank text"),
+    ],
+)
+async def test_only_the_allowed_rows_may_be_missing(
+    engine: AsyncEngine,
+    translation: ChildRow,
+    error: AbstractContextManager[object],
+) -> None:
+    talk_id: Final = await _new_talk(engine)
+
+    async with AsyncSession(engine) as session, session.begin():
+        with error:
+            _ = await add_revision(
+                session,
+                _TALK,
+                talk_id,
+                state=_APPROVED,
+                action=RevisionAction.CREATED,
+                created_by=None,
+                content=_content(translations=(translation,)),
+                allowed_gaps={"translation": frozenset({("en",)})},
+            )
 
 
 @pytest.mark.asyncio

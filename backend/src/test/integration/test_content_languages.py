@@ -1,4 +1,5 @@
 from collections.abc import AsyncGenerator
+from datetime import date
 from typing import Final
 
 import pytest
@@ -8,19 +9,29 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.ext.asyncio import create_async_engine
-from sqlmodel import col
 from sqlmodel import select
 
 from backend.content_languages import SUPPORTED_DISPLAY_LANGUAGES
+from backend.models.tables import EVENT
+from backend.models.tables import GLOBAL_VALUE
+from backend.models.tables import STATIC_PAGE
 from backend.models.tables import ContentLanguage
-from backend.models.tables import Event
-from backend.models.tables import EventTranslation
 from backend.models.tables import GlobalKey
-from backend.models.tables import GlobalTranslation
-from backend.models.tables import StaticPage
+from backend.models.tables import GlobalValueFields
+from backend.models.tables import GlobalValueTranslationFields
+from backend.models.tables import StaticPageFields
 from backend.models.tables import StaticPageKind
+from backend.models.tables import StaticPageTranslationFields
+from backend.revisions import add_identity
+from backend.versioned_entities import VersionedEntity
+
+from .content import event_fields
+from .content import event_translation
+from .content import insert_revision
 
 pytestmark: Final = pytest.mark.integration
+
+_TRANSLATED_ENTITIES = [EVENT, GLOBAL_VALUE, STATIC_PAGE]
 
 
 @pytest_asyncio.fixture
@@ -32,25 +43,32 @@ async def session_factory(migrate_and_seed_database: str) -> AsyncGenerator[asyn
         await engine.dispose()
 
 
-def _translation(event_id: int, language_tag: str) -> EventTranslation:
-    return EventTranslation(
-        event_id=event_id,
-        language_tag=language_tag,
-        title="Title",
-        subtitle="Subtitle",
-        presskit_url=None,
-        trailer_url=None,
-        trailer_poster_url=None,
-        trailer_subtitles_url=None,
-        description_headline="Headline",
-        description="Description",
-    )
-
-
-async def _first_event_id(session: AsyncSession) -> int:
-    event_id: Final = (await session.execute(select(Event.id).order_by(col(Event.id)).limit(1))).scalar_one()
-    assert event_id is not None
-    return event_id
+async def _insert(session: AsyncSession, entity: VersionedEntity, language_tag: str) -> None:
+    """Inserts a revision of `entity` that is only translated into the given language."""
+    if entity is EVENT:
+        await insert_revision(
+            session,
+            entity,
+            await add_identity(session, EVENT),
+            event_fields(date(2030, 5, 1)),
+            {language_tag: event_translation("Title")},
+        )
+    elif entity is GLOBAL_VALUE:
+        await insert_revision(
+            session,
+            entity,
+            GlobalKey.FOOTER_TEXT,
+            GlobalValueFields(),
+            {language_tag: GlobalValueTranslationFields(value="Footer")},
+        )
+    else:
+        await insert_revision(
+            session,
+            entity,
+            StaticPageKind.IMPRINT,
+            StaticPageFields(),
+            {language_tag: StaticPageTranslationFields(content="Imprint")},
+        )
 
 
 @pytest.mark.asyncio
@@ -100,53 +118,29 @@ async def test_content_languages_are_named_in_themselves(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("entity", _TRANSLATED_ENTITIES, ids=lambda entity: entity.name)
 @pytest.mark.parametrize("language_tag", ["ja", "fil", "yue", "pt", "uk"])
 async def test_content_can_be_added_in_any_permitted_language(
     session_factory: async_sessionmaker[AsyncSession],
+    entity: VersionedEntity,
     language_tag: str,
 ) -> None:
     async with session_factory() as session:
-        session.add(StaticPage(kind=StaticPageKind.IMPRINT, language_tag=language_tag, content="Imprint"))
-        session.add(_translation(await _first_event_id(session), language_tag))
-        session.add(GlobalTranslation(key=GlobalKey.FOOTER_TEXT, language_tag=language_tag, value="Footer"))
-        await session.flush()
+        await _insert(session, entity, language_tag)
         await session.rollback()
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("entity", _TRANSLATED_ENTITIES, ids=lambda entity: entity.name)
 @pytest.mark.parametrize("language_tag", ["xx", "DE", "de-AT", "und"])
-async def test_static_pages_reject_languages_that_are_not_permitted(
+async def test_content_rejects_languages_that_are_not_permitted(
     session_factory: async_sessionmaker[AsyncSession],
+    entity: VersionedEntity,
     language_tag: str,
 ) -> None:
     async with session_factory() as session:
-        session.add(StaticPage(kind=StaticPageKind.IMPRINT, language_tag=language_tag, content="Imprint"))
-        with pytest.raises(IntegrityError, match="static_pages_language_tag_fkey"):
-            await session.flush()
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("language_tag", ["xx", "DE", "de-AT", "und"])
-async def test_event_translations_reject_languages_that_are_not_permitted(
-    session_factory: async_sessionmaker[AsyncSession],
-    language_tag: str,
-) -> None:
-    async with session_factory() as session:
-        session.add(_translation(await _first_event_id(session), language_tag))
-        with pytest.raises(IntegrityError, match="event_translations_language_tag_fkey"):
-            await session.flush()
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("language_tag", ["xx", "DE", "de-AT", "und"])
-async def test_global_translations_reject_languages_that_are_not_permitted(
-    session_factory: async_sessionmaker[AsyncSession],
-    language_tag: str,
-) -> None:
-    async with session_factory() as session:
-        session.add(GlobalTranslation(key=GlobalKey.FOOTER_TEXT, language_tag=language_tag, value="Footer"))
-        with pytest.raises(IntegrityError, match="global_translations_language_tag_fkey"):
-            await session.flush()
+        with pytest.raises(IntegrityError, match=f"{entity.name}_translation_revisions_language_tag_fkey"):
+            await _insert(session, entity, language_tag)
 
 
 @pytest.mark.asyncio
@@ -178,11 +172,7 @@ async def test_referenced_content_languages_cannot_be_deleted(
     async with session_factory() as session:
         with pytest.raises(
             IntegrityError,
-            match=(
-                "static_pages_language_tag_fkey"
-                + "|event_translations_language_tag_fkey"
-                + "|global_translations_language_tag_fkey"
-            ),
+            match="_translation_revisions_language_tag_fkey",
         ):
             _ = await session.execute(text("DELETE FROM content_languages WHERE tag = 'de'"))
 

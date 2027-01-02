@@ -1,89 +1,114 @@
-"""Every seeder has to provide the translated content in all supported display languages."""
+"""Tests the seeder of the production data and the helpers of all seeders."""
 
-from collections import defaultdict
-from collections.abc import Awaitable
-from collections.abc import Callable
+import itertools
 from typing import Final
 from unittest.mock import AsyncMock
 from unittest.mock import Mock
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend import social_links
 from backend.content_languages import SUPPORTED_DISPLAY_LANGUAGES
-from backend.models.tables import Event
-from backend.models.tables import EventTranslation
+from backend.models.tables import GLOBAL_VALUE
+from backend.models.tables import STATIC_PAGE
 from backend.models.tables import GlobalKey
-from backend.models.tables import GlobalTranslation
-from backend.models.tables import StaticPage
+from backend.models.tables import GlobalValueFields
+from backend.models.tables import GlobalValueTranslationFields
 from backend.models.tables import StaticPageKind
-from backend.seed.dev import seed_dev
+from backend.revisions import ChildRow
+from backend.revisions import MissingChildRowsError
+from backend.revisions import RevisionContent
+from backend.seed import content
+from backend.seed.content import seed_translated_content
 from backend.seed.prod import seed_prod
-
-type _Seeder = Callable[[AsyncSession], Awaitable[None]]
-
-_SEEDERS: dict[str, _Seeder] = {
-    "dev": lambda session: seed_dev(session, num_users=1, seed=1),
-    "prod": seed_prod,
-}
+from backend.versioned_entities import VersionedEntity
 
 
-async def _seed(seeder: _Seeder) -> list[object]:
-    """Runs the seeder against a session that records what is added to it."""
-    added: Final[list[object]] = []
+def _session(latest_revision: int | None = None) -> Mock:
     session: Final = Mock(spec=AsyncSession)
-    session.add = Mock(side_effect=added.append)
-    session.commit = AsyncMock()
+    session.execute = AsyncMock(return_value=Mock(mappings=Mock(return_value=Mock(first=Mock(return_value=None)))))
+    identities: Final = itertools.count(1)
 
-    async def assign_event_ids() -> None:
-        for index, row in enumerate(added, start=1):
-            if isinstance(row, Event) and row.id is None:
-                row.id = index
+    async def scalar(statement: object) -> int | None:
+        # The only statement with a scalar result besides the insert of an identity reads the latest revision.
+        return next(identities) if getattr(statement, "is_insert", False) else latest_revision
 
-    session.flush = AsyncMock(side_effect=assign_event_ids)
-    await seeder(session)
-    return added
+    session.scalar = AsyncMock(side_effect=scalar)
+    return session
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("seeder", _SEEDERS.values(), ids=_SEEDERS.keys())
-async def test_seeders_provide_every_static_page_in_all_supported_languages(seeder: _Seeder) -> None:
-    added: Final = await _seed(seeder)
-    languages_by_kind: Final[defaultdict[StaticPageKind, set[str]]] = defaultdict(set)
-    for row in added:
-        if isinstance(row, StaticPage):
-            languages_by_kind[row.kind].add(row.language_tag)
+async def test_prod_seeder_provides_every_static_page_and_global_value() -> None:
+    """In all supported display languages."""
+    with patch.object(content, "add_revision", wraps=content.add_revision) as add_revision:
+        await seed_prod(_session())
 
-    for kind in StaticPageKind:
-        missing = SUPPORTED_DISPLAY_LANGUAGES - languages_by_kind[kind]
-        assert not missing, f"The static page {kind} is not seeded in the supported languages {sorted(missing)}."
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("seeder", _SEEDERS.values(), ids=_SEEDERS.keys())
-async def test_seeders_provide_every_global_value_in_all_supported_languages(seeder: _Seeder) -> None:
-    added: Final = await _seed(seeder)
-    languages_by_key: Final[defaultdict[GlobalKey, set[str]]] = defaultdict(set)
-    for row in added:
-        if isinstance(row, GlobalTranslation):
-            languages_by_key[row.key].add(row.language_tag)
-
-    for key in GlobalKey:
-        missing = SUPPORTED_DISPLAY_LANGUAGES - languages_by_key[key]
-        assert not missing, f"The global value {key} is not seeded in the supported languages {sorted(missing)}."
+    languages: Final[dict[tuple[str, object], set[object]]] = {}
+    for call in add_revision.await_args_list:
+        entity: VersionedEntity = call.args[1]
+        rows: list[ChildRow] = call.kwargs["content"].children["translation"]
+        languages[entity.name, call.args[2]] = {row.key["language_tag"] for row in rows}
+    expected: Final = {
+        *((STATIC_PAGE.name, kind) for kind in StaticPageKind),
+        *((GLOBAL_VALUE.name, key) for key in GlobalKey),
+    }
+    assert expected <= languages.keys()
+    assert all(SUPPORTED_DISPLAY_LANGUAGES <= tags for tags in languages.values())
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("seeder", _SEEDERS.values(), ids=_SEEDERS.keys())
-async def test_seeders_provide_every_event_in_all_supported_languages(seeder: _Seeder) -> None:
-    added: Final = await _seed(seeder)
-    languages_by_event_id: Final[defaultdict[int, set[str]]] = defaultdict(set)
-    for row in added:
-        if isinstance(row, EventTranslation):
-            languages_by_event_id[row.event_id].add(row.language_tag)
-    event_ids: Final = {row.id for row in added if isinstance(row, Event) and row.id is not None}
+async def test_seeding_content_without_a_supported_display_language_is_rejected() -> None:
+    with pytest.raises(MissingChildRowsError) as exc_info:
+        await seed_translated_content(
+            _session(),
+            GLOBAL_VALUE,
+            GlobalKey.FOOTER_TEXT,
+            fields=GlobalValueFields(),
+            translations={"de": GlobalValueTranslationFields(value="Fußzeile")},
+        )
 
-    assert event_ids == languages_by_event_id.keys(), "Every seeded event needs at least one translation."
-    for event_id in event_ids:
-        missing = SUPPORTED_DISPLAY_LANGUAGES - languages_by_event_id[event_id]
-        assert not missing, f"The event {event_id} is not seeded in the supported languages {sorted(missing)}."
+    assert exc_info.value.child_name == "translation"
+    assert exc_info.value.missing_keys == {("en",)}
+
+
+@pytest.mark.asyncio
+async def test_seeding_never_overwrites_existing_content() -> None:
+    session: Final = _session(latest_revision=1)
+
+    with pytest.raises(RuntimeError, match="already exists"):
+        await seed_prod(session)
+
+    session.execute.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_prod_seeder_provides_every_type_of_links() -> None:
+    with patch.object(social_links, "add_revision", wraps=social_links.add_revision) as add_revision:
+        await seed_prod(_session())
+
+    contents: Final[list[RevisionContent]] = [call.kwargs["content"] for call in add_revision.await_args_list]
+    hosts: Final = {
+        content.fields.model_dump()["name"]: {row.key["host"] for row in content.children["host"]}
+        for content in contents
+    }
+    assert hosts == {
+        "Bluesky": {"bsky.app"},
+        "Codeberg": {"codeberg.org"},
+        "Discord": {"discord.com", "discord.gg"},
+        "Facebook": {"facebook.com"},
+        "Git": set(),
+        "GitHub": {"github.com"},
+        "GitLab": set(),
+        "Instagram": {"instagram.com"},
+        "LinkedIn": {"linkedin.com"},
+        "Mastodon": set(),
+        "Threads": {"threads.com", "threads.net"},
+        "TikTok": {"tiktok.com"},
+        "Twitch": {"twitch.tv"},
+        "Website": set(),
+        "X": {"twitter.com", "x.com"},
+        "Xing": {"xing.com"},
+        "YouTube": {"youtu.be", "youtube.com"},
+    }

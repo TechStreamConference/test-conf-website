@@ -4,7 +4,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { BackendDependencyHealthCheckData, BackendDependencyHealthCheckErrors, BackendDependencyHealthCheckResponses, BackendLivenessCheckData, BackendLivenessCheckResponses, ClearCurrentUserDisplayLanguageV1Data, ClearCurrentUserDisplayLanguageV1Errors, ClearCurrentUserDisplayLanguageV1Responses, DecideRegionalSettingsChangeV1Data, DecideRegionalSettingsChangeV1Errors, DecideRegionalSettingsChangeV1Responses, GetCurrentEventV1Data, GetCurrentEventV1Errors, GetCurrentEventV1Responses, GetCurrentUserV1Data, GetCurrentUserV1Errors, GetCurrentUserV1Responses, GetEventByYearAndSequenceNumberV1Data, GetEventByYearAndSequenceNumberV1Errors, GetEventByYearAndSequenceNumberV1Responses, GetGlobalsV1Data, GetGlobalsV1Errors, GetGlobalsV1Responses, GetImprintV1Data, GetImprintV1Errors, GetImprintV1Responses, LoginCallbackV1Data, LoginCallbackV1Errors, LoginCallbackV1Responses, LoginV1Data, LoginV1Errors, ReportRegionalSettingsV1Data, ReportRegionalSettingsV1Errors, ReportRegionalSettingsV1Responses, SetCurrentUserDisplayLanguageV1Data, SetCurrentUserDisplayLanguageV1Errors, SetCurrentUserDisplayLanguageV1Responses, UpdateCurrentUserPreferencesV1Data, UpdateCurrentUserPreferencesV1Errors, UpdateCurrentUserPreferencesV1Responses } from './types.gen';
+import type { BackendDependencyHealthCheckData, BackendDependencyHealthCheckErrors, BackendDependencyHealthCheckResponses, BackendLivenessCheckData, BackendLivenessCheckResponses, ClearCurrentUserDisplayLanguageV1Data, ClearCurrentUserDisplayLanguageV1Errors, ClearCurrentUserDisplayLanguageV1Responses, DecideRegionalSettingsChangeV1Data, DecideRegionalSettingsChangeV1Errors, DecideRegionalSettingsChangeV1Responses, GetCurrentEventV1Data, GetCurrentEventV1Errors, GetCurrentEventV1Responses, GetCurrentUserV1Data, GetCurrentUserV1Errors, GetCurrentUserV1Responses, GetEventByYearAndSequenceNumberV1Data, GetEventByYearAndSequenceNumberV1Errors, GetEventByYearAndSequenceNumberV1Responses, GetFileV1Data, GetFileV1Errors, GetFileV1Responses, GetGlobalsV1Data, GetGlobalsV1Errors, GetGlobalsV1Responses, GetImprintV1Data, GetImprintV1Errors, GetImprintV1Responses, GetMediaPartnersOfCurrentEventV1Data, GetMediaPartnersOfCurrentEventV1Errors, GetMediaPartnersOfCurrentEventV1Responses, GetMediaPartnersOfEventV1Data, GetMediaPartnersOfEventV1Errors, GetMediaPartnersOfEventV1Responses, GetPrivacyPolicyV1Data, GetPrivacyPolicyV1Errors, GetPrivacyPolicyV1Responses, GetScheduleOfCurrentEventV1Data, GetScheduleOfCurrentEventV1Errors, GetScheduleOfCurrentEventV1Responses, GetScheduleOfEventV1Data, GetScheduleOfEventV1Errors, GetScheduleOfEventV1Responses, GetSpeakersOfCurrentEventV1Data, GetSpeakersOfCurrentEventV1Errors, GetSpeakersOfCurrentEventV1Responses, GetSpeakersOfEventV1Data, GetSpeakersOfEventV1Errors, GetSpeakersOfEventV1Responses, GetSpeakerV1Data, GetSpeakerV1Errors, GetSpeakerV1Responses, GetSponsorsOfCurrentEventV1Data, GetSponsorsOfCurrentEventV1Errors, GetSponsorsOfCurrentEventV1Responses, GetSponsorsOfEventV1Data, GetSponsorsOfEventV1Errors, GetSponsorsOfEventV1Responses, GetTalkV1Data, GetTalkV1Errors, GetTalkV1Responses, GetTeamMembersOfCurrentEventV1Data, GetTeamMembersOfCurrentEventV1Errors, GetTeamMembersOfCurrentEventV1Responses, GetTeamMembersOfEventV1Data, GetTeamMembersOfEventV1Errors, GetTeamMembersOfEventV1Responses, GetTeamMemberV1Data, GetTeamMemberV1Errors, GetTeamMemberV1Responses, LoginCallbackV1Data, LoginCallbackV1Errors, LoginCallbackV1Responses, LoginV1Data, LoginV1Errors, ReportRegionalSettingsV1Data, ReportRegionalSettingsV1Errors, ReportRegionalSettingsV1Responses, SetCurrentUserDisplayLanguageV1Data, SetCurrentUserDisplayLanguageV1Errors, SetCurrentUserDisplayLanguageV1Responses, UpdateCurrentUserPreferencesV1Data, UpdateCurrentUserPreferencesV1Errors, UpdateCurrentUserPreferencesV1Responses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -42,23 +42,100 @@ export const loginCallbackV1 = <ThrowOnError extends boolean = false>(options?: 
 export const getCurrentUserV1 = <ThrowOnError extends boolean = false>(options?: Options<GetCurrentUserV1Data, ThrowOnError>): RequestResult<GetCurrentUserV1Responses, GetCurrentUserV1Errors, ThrowOnError> => (options?.client ?? client).get<GetCurrentUserV1Responses, GetCurrentUserV1Errors, ThrowOnError>({ url: '/v1/auth/me', ...options });
 
 /**
+ * Get the speakers of the current event
+ *
+ * Retrieve the public speakers of the event that is currently featured on the front page.
+ */
+export const getSpeakersOfCurrentEventV1 = <ThrowOnError extends boolean = false>(options?: Options<GetSpeakersOfCurrentEventV1Data, ThrowOnError>): RequestResult<GetSpeakersOfCurrentEventV1Responses, GetSpeakersOfCurrentEventV1Errors, ThrowOnError> => (options?.client ?? client).get<GetSpeakersOfCurrentEventV1Responses, GetSpeakersOfCurrentEventV1Errors, ThrowOnError>({ url: '/v1/event/speakers', ...options });
+
+/**
+ * Get the speakers of an event
+ *
+ * Retrieve the public speakers of the public event with this year and number.
+ */
+export const getSpeakersOfEventV1 = <ThrowOnError extends boolean = false>(options: Options<GetSpeakersOfEventV1Data, ThrowOnError>): RequestResult<GetSpeakersOfEventV1Responses, GetSpeakersOfEventV1Errors, ThrowOnError> => (options.client ?? client).get<GetSpeakersOfEventV1Responses, GetSpeakersOfEventV1Errors, ThrowOnError>({ url: '/v1/event/{year}/{sequence_number}/speakers', ...options });
+
+/**
+ * Get a speaker
+ *
+ * Retrieve the profile of a speaker for one event. A speaker who is not public is not found.
+ */
+export const getSpeakerV1 = <ThrowOnError extends boolean = false>(options: Options<GetSpeakerV1Data, ThrowOnError>): RequestResult<GetSpeakerV1Responses, GetSpeakerV1Errors, ThrowOnError> => (options.client ?? client).get<GetSpeakerV1Responses, GetSpeakerV1Errors, ThrowOnError>({ url: '/v1/speakers/{contributor_id}', ...options });
+
+/**
+ * Get the team members of the current event
+ *
+ * Retrieve the public team members of the event that is currently featured on the front page.
+ */
+export const getTeamMembersOfCurrentEventV1 = <ThrowOnError extends boolean = false>(options?: Options<GetTeamMembersOfCurrentEventV1Data, ThrowOnError>): RequestResult<GetTeamMembersOfCurrentEventV1Responses, GetTeamMembersOfCurrentEventV1Errors, ThrowOnError> => (options?.client ?? client).get<GetTeamMembersOfCurrentEventV1Responses, GetTeamMembersOfCurrentEventV1Errors, ThrowOnError>({ url: '/v1/event/team-members', ...options });
+
+/**
+ * Get the team members of an event
+ *
+ * Retrieve the public team members of the public event with this year and number.
+ */
+export const getTeamMembersOfEventV1 = <ThrowOnError extends boolean = false>(options: Options<GetTeamMembersOfEventV1Data, ThrowOnError>): RequestResult<GetTeamMembersOfEventV1Responses, GetTeamMembersOfEventV1Errors, ThrowOnError> => (options.client ?? client).get<GetTeamMembersOfEventV1Responses, GetTeamMembersOfEventV1Errors, ThrowOnError>({ url: '/v1/event/{year}/{sequence_number}/team-members', ...options });
+
+/**
+ * Get a team member
+ *
+ * Retrieve the profile of a team member for one event. A team member who is not public is not found.
+ */
+export const getTeamMemberV1 = <ThrowOnError extends boolean = false>(options: Options<GetTeamMemberV1Data, ThrowOnError>): RequestResult<GetTeamMemberV1Responses, GetTeamMemberV1Errors, ThrowOnError> => (options.client ?? client).get<GetTeamMemberV1Responses, GetTeamMemberV1Errors, ThrowOnError>({ url: '/v1/team-members/{contributor_id}', ...options });
+
+/**
  * Get the current event
  *
- * Retrieve the event that is currently featured on the front page.
+ * Retrieve the public event that is currently featured on the front page.
  */
 export const getCurrentEventV1 = <ThrowOnError extends boolean = false>(options?: Options<GetCurrentEventV1Data, ThrowOnError>): RequestResult<GetCurrentEventV1Responses, GetCurrentEventV1Errors, ThrowOnError> => (options?.client ?? client).get<GetCurrentEventV1Responses, GetCurrentEventV1Errors, ThrowOnError>({ url: '/v1/event', ...options });
 
 /**
  * Get event by year and sequence number
  *
- * Retrieve a specific event based on the provided year and sequence number.
+ * Retrieve a public event by its year and its number in that year. If the event was moved to another year, its old year and number still lead to it, and the response contains the new ones. Events that are not published yet are not found.
  */
 export const getEventByYearAndSequenceNumberV1 = <ThrowOnError extends boolean = false>(options: Options<GetEventByYearAndSequenceNumberV1Data, ThrowOnError>): RequestResult<GetEventByYearAndSequenceNumberV1Responses, GetEventByYearAndSequenceNumberV1Errors, ThrowOnError> => (options.client ?? client).get<GetEventByYearAndSequenceNumberV1Responses, GetEventByYearAndSequenceNumberV1Errors, ThrowOnError>({ url: '/v1/event/{year}/{sequence_number}', ...options });
 
 /**
+ * Get the sponsors of the current event
+ *
+ * Retrieve the sponsors of the event that is currently featured on the front page.
+ */
+export const getSponsorsOfCurrentEventV1 = <ThrowOnError extends boolean = false>(options?: Options<GetSponsorsOfCurrentEventV1Data, ThrowOnError>): RequestResult<GetSponsorsOfCurrentEventV1Responses, GetSponsorsOfCurrentEventV1Errors, ThrowOnError> => (options?.client ?? client).get<GetSponsorsOfCurrentEventV1Responses, GetSponsorsOfCurrentEventV1Errors, ThrowOnError>({ url: '/v1/event/sponsors', ...options });
+
+/**
+ * Get the sponsors of an event
+ *
+ * Retrieve the sponsors of the public event with this year and number.
+ */
+export const getSponsorsOfEventV1 = <ThrowOnError extends boolean = false>(options: Options<GetSponsorsOfEventV1Data, ThrowOnError>): RequestResult<GetSponsorsOfEventV1Responses, GetSponsorsOfEventV1Errors, ThrowOnError> => (options.client ?? client).get<GetSponsorsOfEventV1Responses, GetSponsorsOfEventV1Errors, ThrowOnError>({ url: '/v1/event/{year}/{sequence_number}/sponsors', ...options });
+
+/**
+ * Get the media partners of the current event
+ *
+ * Retrieve the media partners of the event that is currently featured on the front page.
+ */
+export const getMediaPartnersOfCurrentEventV1 = <ThrowOnError extends boolean = false>(options?: Options<GetMediaPartnersOfCurrentEventV1Data, ThrowOnError>): RequestResult<GetMediaPartnersOfCurrentEventV1Responses, GetMediaPartnersOfCurrentEventV1Errors, ThrowOnError> => (options?.client ?? client).get<GetMediaPartnersOfCurrentEventV1Responses, GetMediaPartnersOfCurrentEventV1Errors, ThrowOnError>({ url: '/v1/event/media-partners', ...options });
+
+/**
+ * Get the media partners of an event
+ *
+ * Retrieve the media partners of the public event with this year and number.
+ */
+export const getMediaPartnersOfEventV1 = <ThrowOnError extends boolean = false>(options: Options<GetMediaPartnersOfEventV1Data, ThrowOnError>): RequestResult<GetMediaPartnersOfEventV1Responses, GetMediaPartnersOfEventV1Errors, ThrowOnError> => (options.client ?? client).get<GetMediaPartnersOfEventV1Responses, GetMediaPartnersOfEventV1Errors, ThrowOnError>({ url: '/v1/event/{year}/{sequence_number}/media-partners', ...options });
+
+/**
+ * Get a file
+ *
+ * Retrieve an image, a video, captions or a press kit. Other responses contain the addresses of the files. An image is only found while something public shows it, so clients can cache it for one hour and have to ask again afterwards. With `If-None-Match`, the response is 304 if the client has the image already. Other files can be cached forever. A file never changes.
+ */
+export const getFileV1 = <ThrowOnError extends boolean = false>(options: Options<GetFileV1Data, ThrowOnError>): RequestResult<GetFileV1Responses, GetFileV1Errors, ThrowOnError> => (options.client ?? client).get<GetFileV1Responses, GetFileV1Errors, ThrowOnError>({ url: '/v1/files/{name}', ...options });
+
+/**
  * Get global configuration values
  *
- * Retrieve the global configuration values stored in the database in one language. The requested `language` is matched by its primary language subtag (`de-AT` delivers `de`). If it is not available, English is returned instead, or, if that is not available either, the lexicographically first available language.
+ * Retrieve the global configuration values stored in the database in one language, and the list of all public events. The requested `language` is matched by its primary language subtag (`de-AT` delivers `de`). If it is not available, English is returned instead, or, if that is not available either, the lexicographically first available language.
  */
 export const getGlobalsV1 = <ThrowOnError extends boolean = false>(options?: Options<GetGlobalsV1Data, ThrowOnError>): RequestResult<GetGlobalsV1Responses, GetGlobalsV1Errors, ThrowOnError> => (options?.client ?? client).get<GetGlobalsV1Responses, GetGlobalsV1Errors, ThrowOnError>({ url: '/v1/globals', ...options });
 
@@ -68,6 +145,34 @@ export const getGlobalsV1 = <ThrowOnError extends boolean = false>(options?: Opt
  * Retrieve the markdown contents of the imprint page stored in the database. The requested `language` is matched by its primary language subtag (`de-AT` delivers `de`). If it is not available, English is returned instead, or, if that is not available either, the lexicographically first available language.
  */
 export const getImprintV1 = <ThrowOnError extends boolean = false>(options?: Options<GetImprintV1Data, ThrowOnError>): RequestResult<GetImprintV1Responses, GetImprintV1Errors, ThrowOnError> => (options?.client ?? client).get<GetImprintV1Responses, GetImprintV1Errors, ThrowOnError>({ url: '/v1/imprint', ...options });
+
+/**
+ * Get the markdown contents of the privacy policy
+ *
+ * Retrieve the markdown contents of the privacy policy stored in the database. The requested `language` is matched by its primary language subtag (`de-AT` delivers `de`). If it is not available, English is returned instead, or, if that is not available either, the lexicographically first available language.
+ */
+export const getPrivacyPolicyV1 = <ThrowOnError extends boolean = false>(options?: Options<GetPrivacyPolicyV1Data, ThrowOnError>): RequestResult<GetPrivacyPolicyV1Responses, GetPrivacyPolicyV1Errors, ThrowOnError> => (options?.client ?? client).get<GetPrivacyPolicyV1Responses, GetPrivacyPolicyV1Errors, ThrowOnError>({ url: '/v1/privacy-policy', ...options });
+
+/**
+ * Get the schedule of the current event
+ *
+ * Retrieve the talks, panels and pause blocks of the event that is currently featured on the front page. Talks that are not public yet are left out. The link to the recording of a public talk is public as soon as it is entered, even before the talk starts.
+ */
+export const getScheduleOfCurrentEventV1 = <ThrowOnError extends boolean = false>(options?: Options<GetScheduleOfCurrentEventV1Data, ThrowOnError>): RequestResult<GetScheduleOfCurrentEventV1Responses, GetScheduleOfCurrentEventV1Errors, ThrowOnError> => (options?.client ?? client).get<GetScheduleOfCurrentEventV1Responses, GetScheduleOfCurrentEventV1Errors, ThrowOnError>({ url: '/v1/event/schedule', ...options });
+
+/**
+ * Get the schedule of an event
+ *
+ * Retrieve the talks, panels and pause blocks of the public event with this year and number. Talks that are not public yet are left out. The link to the recording of a public talk is public as soon as it is entered, even before the talk starts.
+ */
+export const getScheduleOfEventV1 = <ThrowOnError extends boolean = false>(options: Options<GetScheduleOfEventV1Data, ThrowOnError>): RequestResult<GetScheduleOfEventV1Responses, GetScheduleOfEventV1Errors, ThrowOnError> => (options.client ?? client).get<GetScheduleOfEventV1Responses, GetScheduleOfEventV1Errors, ThrowOnError>({ url: '/v1/event/{year}/{sequence_number}/schedule', ...options });
+
+/**
+ * Get a talk
+ *
+ * Retrieve a talk or a panel with its time. A talk that is not public is not found. The link to the recording of a public talk is public as soon as it is entered, even before the talk starts.
+ */
+export const getTalkV1 = <ThrowOnError extends boolean = false>(options: Options<GetTalkV1Data, ThrowOnError>): RequestResult<GetTalkV1Responses, GetTalkV1Errors, ThrowOnError> => (options.client ?? client).get<GetTalkV1Responses, GetTalkV1Errors, ThrowOnError>({ url: '/v1/talks/{talk_id}', ...options });
 
 /**
  * Update current-user preferences

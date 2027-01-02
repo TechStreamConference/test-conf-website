@@ -30,8 +30,6 @@ from backend.models.responses import ImprintPageContentNotFoundResponseV1
 from backend.models.responses import ImprintResponseV1
 from backend.models.responses import UnsupportedLanguageTagResponseV1
 from backend.models.tables import Account
-from backend.models.tables import StaticPage
-from backend.models.tables import StaticPageKind
 from backend.models.tables import UserDisplayLanguagePreference
 from backend.models.tables import UserSession
 from backend.session import AuthenticatedSession
@@ -217,12 +215,8 @@ def test_parse_accept_language_considers_the_32_most_preferred_entries() -> None
     assert parse_accept_language(accept_language) == entries[:32]
 
 
-def _page(language_tag: str) -> StaticPage:
-    return StaticPage(
-        kind=StaticPageKind.IMPRINT,
-        language_tag=language_tag,
-        content=f"Imprint ({language_tag})",
-    )
+def _page(language_tag: str) -> tuple[str, str, str]:
+    return (language_tag, f"Imprint ({language_tag})", f"Language ({language_tag})")
 
 
 def _authenticated_session() -> AuthenticatedSession:
@@ -270,7 +264,7 @@ def _get(
     """
     session: Final = AsyncMock(spec=AsyncSession)
     session.execute.return_value = Mock(
-        all=Mock(return_value=[(_page(tag), f"Language ({tag})") for tag in available_languages]),
+        all=Mock(return_value=[_page(tag) for tag in available_languages]),
     )
     session.get.return_value = (
         None if stored_language is None else UserDisplayLanguagePreference(user_id=42, language_tag=stored_language)
